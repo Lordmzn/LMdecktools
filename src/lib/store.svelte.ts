@@ -1103,7 +1103,7 @@ function definedOnly<T extends object>(value: T): Partial<T> {
  * removes the decks made since.
  *
  * Going back to one deck does not change how many cards there are: it takes the
- * copies it had from Unsorted, and those that are elsewhere now are to buy (#20).
+ * copies it had from Unsorted, and those that are elsewhere now are missing (#20).
  */
 export async function restoreVersion(version: Version, target?: string): Promise<void> {
 	assertWritable();

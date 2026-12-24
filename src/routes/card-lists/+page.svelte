@@ -499,7 +499,7 @@
 	</div>
 {/if}
 
-<!-- Everything to buy has been bought (#20) -->
+<!-- The user has everything that was missing (#20) -->
 {#if showOwnAllModal}
 	<div
 		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
