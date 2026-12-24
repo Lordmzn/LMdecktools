@@ -831,7 +831,47 @@ export const search_show_all_prints = () => `Mostra tutte le versioni stampate`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const search_results_found = (params) => `${params.count} risultati trovati`
+export const search_results_found_one = (params) => `${params.count} risultato trovato`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_results_found_other = (params) => `${params.count} risultati trovati`
+
+
+/**
+ * @param {{ shown: NonNullable<unknown>, count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_results_subset = (params) => `Sono mostrati i primi ${params.shown} di ${params.count} risultati`
+
+
+/**
+ * @param {{ details: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_syntax_error = (params) => `Scryfall non è riuscito a leggere questa ricerca. ${params.details}`
+
+
+/**
+ * @param {{ details: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_warning = (params) => `Una parte di questa ricerca è stata ignorata. ${params.details}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_failed = () => `La ricerca non ha raggiunto Scryfall. Controlla la connessione e riprova.`
 
 
 /**
@@ -840,22 +880,6 @@ export const search_results_found = (params) => `${params.count} risultati trova
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const search_no_results = () => `Nessun risultato`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_found_cards = (params) => `Trovate ${params.count} carte`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_failed = () => `Ricerca fallita`
 
 
 /**

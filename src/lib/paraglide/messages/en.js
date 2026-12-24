@@ -831,7 +831,47 @@ export const search_show_all_prints = () => `Show all print versions`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const search_results_found = (params) => `${params.count} results found`
+export const search_results_found_one = (params) => `${params.count} result found`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_results_found_other = (params) => `${params.count} results found`
+
+
+/**
+ * @param {{ shown: NonNullable<unknown>, count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_results_subset = (params) => `Showing the first ${params.shown} of ${params.count} results`
+
+
+/**
+ * @param {{ details: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_syntax_error = (params) => `Scryfall could not read this search. ${params.details}`
+
+
+/**
+ * @param {{ details: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_warning = (params) => `Part of this search was ignored. ${params.details}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_failed = () => `The search could not reach Scryfall. Check the connection and try again.`
 
 
 /**
@@ -840,22 +880,6 @@ export const search_results_found = (params) => `${params.count} results found`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const search_no_results = () => `No results found`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_found_cards = (params) => `Found ${params.count} cards`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_failed = () => `Search failed`
 
 
 /**

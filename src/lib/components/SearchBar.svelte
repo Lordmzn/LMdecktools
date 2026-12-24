@@ -1,19 +1,19 @@
 <script lang="ts">
+	import { buildQuery } from '$lib/scryfall';
 	import * as m from '$lib/paraglide/messages';
 
-	let { isSearching, resultCount, onSearch } = $props();
+	let { isSearching, onSearch }: { isSearching: boolean; onSearch: (query: string) => void } =
+		$props();
 
 	let searchInput = $state('');
 	let showAllPrints = $state(false);
 
 	function handleSearch() {
-		let querystring = searchInput;
-		if (showAllPrints) querystring = `${querystring} unique:prints`;
-		onSearch(querystring);
+		onSearch(buildQuery({ text: searchInput, allPrints: showAllPrints }));
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.keyCode === 13) {
+		if (e.key === 'Enter') {
 			handleSearch();
 		}
 	}
@@ -70,9 +70,4 @@
 			<span class="mt-1 text-xs text-slate-500">{m.search_show_all_prints()}</span>
 		</label>
 	</div>
-	{#if resultCount > 0}
-		<div class="mt-2 text-sm text-slate-400">
-			{m.search_results_found({ count: resultCount })}
-		</div>
-	{/if}
 </div>

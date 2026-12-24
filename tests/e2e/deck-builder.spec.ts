@@ -142,7 +142,6 @@ async function addCardViaSearch(
 			(btn as HTMLElement).click();
 		});
 	// Wait for the "Added …" notification toast, confirming the async DB write completed.
-	// Using hasText to avoid a false-positive from the collection page's "Found X cards" toast.
 	await expect(page.locator('.animate-slide-in').filter({ hasText: /added/i })).toBeVisible({
 		timeout: 3000
 	});

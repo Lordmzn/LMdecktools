@@ -1,7 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import SearchBar from '$lib/components/SearchBar.svelte';
-	import SearchResults from '$lib/components/SearchResults.svelte';
+	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CardListCard from './CardListCard.svelte';
 	import {
 		store,
@@ -37,8 +36,6 @@
 		logAppError(category, error, context);
 	}
 
-	let searchResults = $state<any[]>([]);
-	let isSearching = $state(false);
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
 	let showImportModal = $state(false);
@@ -55,28 +52,6 @@
 	const PAGE_SIZE = 50;
 	let visibleCount = $state(PAGE_SIZE);
 	let sentinelEl = $state<HTMLDivElement | null>(null);
-
-	async function queryScryfall(querystring: string) {
-		if (!querystring.trim()) return;
-		isSearching = true;
-		const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(querystring)}`;
-		const headers = { 'User-Agent': 'LMdecktools/0.1', Accept: '*/*' };
-		try {
-			const response = await fetch(url, { headers });
-			if (response.ok) {
-				const json = await response.json();
-				searchResults = json.data;
-			} else {
-				searchResults = [];
-				notify(m.search_no_results(), 'error');
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, { operation: 'search', query: querystring });
-			notify(m.search_failed(), 'error');
-		} finally {
-			isSearching = false;
-		}
-	}
 
 	async function handleAddCard(card: any) {
 		try {
@@ -344,13 +319,7 @@
 				</button>
 			</div>
 			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<SearchBar {isSearching} resultCount={searchResults.length} onSearch={queryScryfall} />
-				<SearchResults
-					{isSearching}
-					results={searchResults}
-					onAddCard={handleAddCard}
-					target="cardList"
-				/>
+				<CardSearch target="cardList" onAddCard={handleAddCard} />
 			</div>
 		</div>
 	</div>
