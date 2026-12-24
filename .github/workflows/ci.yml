@@ -17,7 +17,9 @@ jobs:
       - run: pnpm test
 
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.58 cannot install browsers on the Ubuntu 26.04 that
+    # `ubuntu-latest` now resolves to. Unpin once Playwright supports it.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

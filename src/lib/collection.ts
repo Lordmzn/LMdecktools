@@ -70,6 +70,11 @@ export function buildCollectionIndex(collection: CollectionCard[]): CollectionIn
 /**
  * Whether each card in a list is covered by the collection, and whether the list
  * is covered as a whole.
+ *
+ * Under generic matching several printings of one card draw on the same owned
+ * copies, so each copy is handed out once (#115): first to the row naming that
+ * exact printing, then to the remaining rows in list order. Only the rows left
+ * short are reported as unowned.
  */
 export function checkOwnership(
 	listCards: Card[],
@@ -77,14 +82,39 @@ export function checkOwnership(
 	params: OwnershipCheckParams
 ): OwnershipCheckResult {
 	const { cardMatching, languageMatching } = params;
-	const target = cardMatching === 'generic' ? index.byName : index.byId;
+	const langKey = (card: Card) => (languageMatching === 'strict' ? (card.lang ?? '') : ANY_LANG);
+	const ownedOfPrinting = (card: Card) => index.byId.get(card.id)?.get(langKey(card)) ?? 0;
 
-	const cardResults = listCards.map((card) => {
-		const langs = target.get(cardMatching === 'generic' ? card.name : card.id);
-		const totalOwned =
-			langs?.get(languageMatching === 'strict' ? (card.lang ?? '') : ANY_LANG) ?? 0;
-		return { card, owned: totalOwned >= card.LM_quantity };
-	});
+	let cardResults: OwnershipCheckResult['cards'];
+
+	if (cardMatching === 'generic') {
+		const poolKey = (card: Card) => `${card.name}\0${langKey(card)}`;
+		const pool = new Map<string, number>();
+		for (const card of listCards) {
+			pool.set(poolKey(card), index.byName.get(card.name)?.get(langKey(card)) ?? 0);
+		}
+
+		/** Hand over up to `wanted` copies, returning how many there were. */
+		const take = (card: Card, wanted: number) => {
+			const left = pool.get(poolKey(card)) ?? 0;
+			const taken = Math.min(left, wanted);
+			pool.set(poolKey(card), left - taken);
+			return taken;
+		};
+
+		const exact = listCards.map((card) =>
+			take(card, Math.min(card.LM_quantity, ownedOfPrinting(card)))
+		);
+		cardResults = listCards.map((card, i) => {
+			const wanted = card.LM_quantity - exact[i];
+			return { card, owned: take(card, wanted) >= wanted };
+		});
+	} else {
+		cardResults = listCards.map((card) => ({
+			card,
+			owned: ownedOfPrinting(card) >= card.LM_quantity
+		}));
+	}
 
 	return {
 		owned: cardResults.every((r) => r.owned),

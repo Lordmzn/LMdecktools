@@ -81,6 +81,9 @@ async function setupWithDB(page: import('@playwright/test').Page) {
 	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
 	// Confirm the destructive create-new action
 	await page.getByRole('button', { name: 'Delete and Create New' }).click();
+	// The header turns active before the modal closes, and its button is a toggle:
+	// clicking it in between would close the modal instead of opening it (#112).
+	await expect(page.getByRole('button', { name: 'In-browser DB', exact: true })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Database', exact: true })).toBeVisible();
 }
 

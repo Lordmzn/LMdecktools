@@ -26,6 +26,18 @@ describe('detectSourceType', () => {
 		expect(detectSourceType('4 Lightning Bolt\n2 Mountain')).toBe('text');
 	});
 
+	it('reads a decklist line as text even when the card name has a comma', () => {
+		expect(detectSourceType("1 Atraxa, Praetors' Voice\n4 Lightning Bolt")).toBe('text');
+		expect(detectSourceType("1x Atraxa, Praetors' Voice")).toBe('text');
+		expect(detectSourceType("SB: 1 Atraxa, Praetors' Voice")).toBe('text');
+	});
+
+	it('still reads headerless CSV rows as CSV', () => {
+		expect(detectSourceType('4,Lightning Bolt,M11')).toBe('csv');
+		expect(detectSourceType('4 , Lightning Bolt , M11')).toBe('csv');
+		expect(detectSourceType('"4","Lightning Bolt"')).toBe('csv');
+	});
+
 	it('returns unknown for empty input', () => {
 		expect(detectSourceType('')).toBe('unknown');
 		expect(detectSourceType('   \n  ')).toBe('unknown');
@@ -194,7 +206,55 @@ describe('parsePlainText', () => {
 	});
 });
 
+describe('parsePlainText line forms (#114)', () => {
+	const only = (line: string) => parsePlainText(line).cards;
+
+	it('reads the 4x quantity form', () => {
+		expect(only('4x Lightning Bolt')).toEqual([{ quantity: 4, name: 'Lightning Bolt' }]);
+		expect(only('4X Lightning Bolt')).toEqual([{ quantity: 4, name: 'Lightning Bolt' }]);
+		expect(only('SB: 2x Negate')).toEqual([{ quantity: 2, name: 'Negate' }]);
+	});
+
+	it('keeps an x that belongs to the name', () => {
+		expect(only('1 Xenagos, the Reveler')).toEqual([{ quantity: 1, name: 'Xenagos, the Reveler' }]);
+	});
+
+	it('separates the set code and collector number from the name', () => {
+		const bolt = { quantity: 4, name: 'Lightning Bolt', setCode: '2X2' };
+		expect(only('4 Lightning Bolt (2X2) 117')).toEqual([{ ...bolt, collectorNumber: '117' }]);
+		expect(only('4 Lightning Bolt (2X2)')).toEqual([bolt]);
+		expect(only('4x Lightning Bolt (2x2) 117')).toEqual([
+			{ ...bolt, setCode: '2x2', collectorNumber: '117' }
+		]);
+		expect(only('1 Sol Ring (PLST) C21-263')).toEqual([
+			{ quantity: 1, name: 'Sol Ring', setCode: 'PLST', collectorNumber: 'C21-263' }
+		]);
+	});
+
+	it("drops Moxfield's foil marker after the printing", () => {
+		expect(only('1 Sol Ring (C21) 263 *F*')).toEqual([
+			{ quantity: 1, name: 'Sol Ring', setCode: 'C21', collectorNumber: '263' }
+		]);
+	});
+
+	it('leaves brackets that are part of a card name alone', () => {
+		for (const name of ['Hazmat Suit (Used)', "Erase (Not the Urza's Legacy One)"]) {
+			expect(only(`1 ${name}`)).toEqual([{ quantity: 1, name }]);
+		}
+	});
+});
+
 describe('parseImportInput', () => {
+	it('imports the whole deck when the first card has a comma in its name (#114)', () => {
+		const result = parseImportInput("1 Atraxa, Praetors' Voice\n4 Lightning Bolt\n1 Sol Ring");
+		expect(result.cards).toEqual([
+			{ quantity: 1, name: "Atraxa, Praetors' Voice" },
+			{ quantity: 4, name: 'Lightning Bolt' },
+			{ quantity: 1, name: 'Sol Ring' }
+		]);
+		expect(result.warnings).toEqual([]);
+	});
+
 	it('auto-detects and parses CSV', () => {
 		const result = parseImportInput('Count,Name\n4,Lightning Bolt');
 		expect(result.cards).toHaveLength(1);

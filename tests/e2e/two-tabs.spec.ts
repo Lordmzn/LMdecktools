@@ -60,6 +60,9 @@ async function createDatabase(page: Page) {
 	await expect(page.getByText('Start from scratch')).toBeVisible({ timeout: 5000 });
 	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
 	await page.getByRole('button', { name: 'Delete and Create New' }).click();
+	// The header turns active before the modal closes, and its button is a toggle:
+	// clicking it in between would close the modal instead of opening it (#112).
+	await expect(page.getByRole('button', { name: 'In-browser DB', exact: true })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Database', exact: true })).toBeVisible();
 }
 
