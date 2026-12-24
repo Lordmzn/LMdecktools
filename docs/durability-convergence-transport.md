@@ -9,6 +9,8 @@ staged cutover, no legacy stores kept alive, no v1.0 snapshot support. This
 removes roughly half the work #47 scoped and reorders everything below: build on
 the final schema first, then build on top of it.
 
+> **Changed by [`desktop-app.md`](desktop-app.md):** the format changes once more (#121), then has to survive every update. M4 and M5 are replaced by the issues under #126.
+
 ---
 
 ## 1. Problem
@@ -63,6 +65,8 @@ this document landed; `project-vision.md` §4.2 had already been corrected
 in #58.
 
 ### D1 — Durability is a copy count, not a storage setting
+
+> **Changed by [`desktop-app.md`](desktop-app.md):** only synced devices would count as copies, not exports or linked files (proposed, #124).
 
 `navigator.storage.persist()` defends against eviction under disk pressure.
 That is not what kills collections.
@@ -285,6 +289,8 @@ handshake-then-diff viable over a QR code.
 
 ### T1 — QWBP (QR-WebRTC Bootstrap Protocol)
 
+> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so there is no scan per session (#11).
+
 | | Chrome desk | Safari desk | Firefox desk | iPhone | Android |
 | --- | --- | --- | --- | --- | --- |
 | WebRTC + `getUserMedia` | yes | yes | yes | yes (≥15.1 third-party) | yes |
@@ -408,6 +414,8 @@ lifetimes; do not let them collapse.
 ## 5. Scope
 
 ### S1 — Anchor and replica
+
+> **Changed by [`desktop-app.md`](desktop-app.md):** the desktop keeps readable JSON files next to the sync data, and serving the app over the LAN is ruled out (#92).
 
 | Role | Platform | Rationale |
 | --- | --- | --- |

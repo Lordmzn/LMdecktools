@@ -272,6 +272,8 @@ Task advancement is tracked via **GitHub Issues** on [`Lordmzn/LMdecktools`](htt
 - Before starting a task, check if an issue already exists (`gh issue list`); if not, create one with `gh issue create`
 - **Always add new issues to the project board** (`gh project item-add 2 --owner Lordmzn --url <issue-url>`)
 - Reference the issue number in commit messages (e.g. `fix: resolve silent failure (#12)`)
-- Keep issue status current: open issues are in progress or pending; close an issue when the work is merged
+- Keep issue status current. The issues are the source of truth and the board is a view of them: a closed issue is done, the `in progress` label marks what is being worked on, `needs you` marks what waits for the maintainer, and an open issue with neither has not started
+- Record a decision as a comment on the issue it affects
+- The desktop app is tracked in #126, with its issues as sub-issues in build order, and designed in `docs/desktop-app.md`, which wins where the older docs differ
 - The GitHub Project board reflects issue status — update labels/milestones as needed so the board stays accurate
 - Use `gh issue view <number>` to inspect an issue before starting work

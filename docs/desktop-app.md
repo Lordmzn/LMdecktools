@@ -1,0 +1,284 @@
+# Desktop app, saved versions and phone sync
+
+**Status: decided on 24 December 2026, not built yet.** Tracked in
+[#126](https://github.com/Lordmzn/LMdecktools/issues/126), with one issue per
+piece of work. Parts marked _proposed_ are not final.
+
+This document wins where it differs from the older ones. See
+[What this changes](#what-this-changes-in-the-older-documents).
+
+A desktop app keeps decks in readable files, and the user decides when a deck or
+the collection becomes a saved version. The phone stays a web app and syncs over
+Wi-Fi after a single QR scan. The app settles everything it safely can and asks
+about real clashes.
+
+## How the parts fit
+
+| Part | Job |
+| --- | --- |
+| Yjs, the current sync engine | Holds the current decks and collection on both devices, and carries changes between them |
+| Files on the desktop | A readable copy of the current state, updated on every edit |
+| Hidden git on the desktop | Keeps the saved versions, and nothing else |
+| Phone web app | Views and edits everything, saves versions, and syncs when it meets the desktop |
+
+The first release is for two people, one on a Mac and one on Windows. Each has a
+separate collection. Sync connects one person's own devices; anything another
+person sends is imported, never synced.
+
+## Versions (#122)
+
+**A version is created on purpose, with an optional name.** Each deck has its own
+versions, and so does the collection. Editing never creates one. Edits are still
+saved as they are made, so closing the app loses nothing.
+
+- **Unsaved changes stay visible.** Each deck, and the collection, shows what
+  changed since its last version, card by card, however long ago. This is what
+  `git status` and `git diff` do, without the git words.
+- **Going back:** open an old version, compare it with today's deck, restore it,
+  or keep it as a separate deck. If restoring would replace unsaved changes, the
+  app first offers to save them as a version.
+- **On the phone:** a version can be saved there too. It joins the history at the
+  next sync, with the date it was saved.
+- **Decks and collection are independent.** Restoring a deck never changes the
+  cards owned, and restoring the collection never changes a deck.
+
+### When the app suggests a version
+
+The suggestion is a line on the deck, never a pop-up that blocks. For example:
+"14 cards changed since 'Before Friday night'. Last edit 9 days ago. Save a
+version?"
+
+| Trigger | Starting point |
+| --- | --- |
+| The last edit is old | Unsaved changes, and no edit for 7 days |
+| Many edits | 10 or more cards changed since the last version, or 50 for the collection |
+| A big change is about to happen | Before an import replaces a deck or the collection |
+| Another device changed the deck or collection | After a sync brings in changes from the phone |
+
+"Not now" keeps it quiet until as many cards change again, or another week
+passes. The numbers are guesses, to adjust with use.
+
+## Clashes (#123)
+
+**The app settles everything that is not a clash, and asks about the rest.** To
+tell them apart, it compares both devices with the state they last shared.
+
+| What happened | Result |
+| --- | --- |
+| Only one device changed a card | Settled |
+| Both made the same change | Settled |
+| Both changed the same count differently | Asks |
+| One removed a card, the other changed its count | Asks |
+| Both renamed a deck differently | Asks |
+| One deleted a deck, the other edited it | Asks |
+
+A clash shows the last shared count and both new ones, for example "was 2,
+desktop 3, phone 4". The answer can be 3, 4, or 5 if both changes were real.
+
+An open clash does not hold up the rest of the sync. Both counts stay visible on
+both devices until it is answered on either one. The card cases were tested on
+the current sync engine, 100 runs each:
+
+- Real clashes stayed open while the other changes went through.
+- A later answer on the phone reached the desktop and closed the clash.
+- Two different answers given while apart became a new question.
+
+Deck renames and deletions are designed but not tested.
+
+## Pairing with one scan (#11)
+
+**One QR scan exchanges long-lived keys.** The code gives the phone the desktop's
+key and address, plus a one-time secret. The phone sends back its own key. After
+that, each recognises the other without a scan. It works because the desktop app
+can listen for connections, which a web page cannot. The technique is
+[known from libp2p](https://blog.libp2p.io/libp2p-webrtc-browser-to-server).
+
+Tested on 24 December 2026 with a real iPhone and Mac over home Wi-Fi, with no
+server in between. How it works, and the full results, are in
+[`spikes/pairing-test/README.md`](../spikes/pairing-test/README.md).
+
+| Check | Result |
+| --- | --- |
+| Paired with one scan | Passed in a Safari tab, a Chrome tab and a Home Screen icon |
+| Recognised after the phone page was reopened | Passed in all three |
+| Recognised after the desktop program restarted | Passed in all three |
+| 428 KB sent each way, the size of a 2,000-card collection | Undamaged, in 0.4 seconds |
+| A phone that was never paired | Refused |
+| Found the Mac by a fixed local name, without its address | Passed from the Home Screen icon. Not tried from the tabs. |
+
+What remains:
+
+- **Not tried yet:** a Windows desktop, an Android phone, other networks, or a
+  pairing left alone for days. If pairing fails somewhere, the fallback is a quick
+  scan at each sync.
+- **The desktop's address can change.** The fixed local name should make a new
+  scan unnecessary, but an actual change was not tried. The name has to be a random
+  identifier, because the iPhone refused the Mac's ordinary name.
+- **Sync needs both apps open** on the same network. Clearing the phone's data
+  also removes its key.
+
+Having the desktop serve the app to the phone is ruled out: it would be a second
+app with its own empty storage, and without HTTPS.
+
+## List of synced devices (#124, proposed)
+
+**Every app, on phone and desktop, lists the devices that hold the decks and
+collection.** A device joins the list when it completes a sync. Exports, imports
+and loose files do not count.
+
+| Device | What the list says |
+| --- | --- |
+| Mac | This device |
+| iPhone | Last seen 3 days ago. Changes made here since then are not on it. |
+
+- **"Last seen" means the last completed sync.** The app cannot know what happened
+  to a device after that, so it never says a copy is safe now.
+- **The list travels with each sync.** With three devices, the phone can learn from
+  the Mac when a second computer was last seen.
+- **A lost or sold device** can be removed from the list, which also ends its
+  pairing.
+
+## Files on the desktop (#92)
+
+Everything sits in one ordinary folder, for example in Documents:
+
+```
+LM Deck Tools/
+  Decks/
+    Burn.json
+    Atraxa.json
+  Collection.json
+  .history/          hidden, holds the saved versions
+```
+
+Each card takes one line, so a file reads like a decklist. Lines in a deck file
+also name the section:
+
+```json
+{"count": 4, "name": "Lightning Bolt", "set": "lea", "number": "161", "foil": false, "section": "main"}
+```
+
+- **Opening and copying** the files works with any program, and normal backups
+  cover the whole folder.
+- **Editing by hand** also works. The app notices the change, shows it like any
+  other edit, and asks if it clashes with one made in the app.
+- **A broken file** is left alone. The app says what is wrong and keeps its own
+  copy of the deck.
+- **File names:** Windows does not allow some characters, such as `:` and `?`, and
+  ignores upper and lower case. The app adjusts the file name and keeps the real
+  deck name inside the file.
+- **Git comes built into the app,** since it may not be installed.
+
+## Installing and updating (#125)
+
+Plain downloads built by GitHub, without paying for an Apple account or a Windows
+certificate.
+
+| | Mac | Windows |
+| --- | --- | --- |
+| First opening | [Has to be allowed in Privacy & Security settings](https://v2.tauri.app/distribute/sign/macos/) | [Warns that the app is not trusted](https://v2.tauri.app/distribute/sign/windows/), which has to be accepted |
+| Can it be blocked entirely? | Not found in the sources checked | Yes, on Windows 11 with Smart App Control on. Assumed off for the first release. |
+| Effect on phone sync | macOS [recognises apps by their signature](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), so it may ask for local network access again after an update | The firewall may ask about incoming connections. Not tested. |
+
+Every release needs a check on a real Windows computer.
+
+**Updating starts with a button, and nothing large downloads until the user
+confirms.**
+
+1. The user presses "Check for updates". The app fetches a small release file and
+   nothing else.
+2. It shows the new version, the download size, and a link to the changelog, which
+   gives the reason for each change.
+3. The user confirms, and the app downloads the update.
+4. The app checks the update's signature, saves a safety copy of the data, and
+   installs it. On Windows
+   [the app closes itself to install](https://v2.tauri.app/plugin/updater/).
+
+[Tauri's updater](https://v2.tauri.app/reference/javascript/updater/) reports a
+size only once the download has started, so each release file has to state it. It
+also requires its own signature on every update, separate from the Apple and
+Windows ones.
+
+This fits the rule against background requests in `project-vision.md` §5.5. Its
+table of contacted hosts gains one entry when the button ships. That host sees an
+internet address, but no deck data.
+
+## Data format: what to break now (#121)
+
+Breaking the format is cheap today and expensive once a second person has data in
+it. Two changes go in before the first release:
+
+| Today | First release | Why now |
+| --- | --- | --- |
+| A printing has one entry in the collection, with one foil mark | Foil and non-foil copies are separate entries | It changes how every collection entry is identified |
+| A deck is one flat list, and importing drops the sideboard label | Each card in a deck belongs to a section: main, sideboard or commander | It changes how every deck entry is identified, and lost labels cannot be recovered later |
+
+Five _proposed_ rules keep later changes safe:
+
+1. Every file, saved version and sync message states its format number.
+2. An app that meets a newer format changes nothing and asks for an update. The
+   phone web app updates itself and the desktop waits for the button, so the two
+   will differ at times. Sync pauses until they match.
+3. An app that meets an older format makes a safety copy first, then converts it.
+4. Later formats add fields. They never reuse an old name for a new meaning.
+5. Sample files from every released format stay in the automatic tests, so a
+   release that cannot read them fails before it ships.
+
+Tracking which physical copy sits in which deck (#20) can wait. It could be added
+later as new fields.
+
+## Still open
+
+- Does one-scan pairing also work with a Windows computer?
+- Do the suggestion triggers feel right: 7 days, 10 cards for a deck, 50 for the
+  collection?
+
+## What this changes in the older documents
+
+The older text stays until the matching issue ships and rewrites it.
+
+| Older design | Now | Where the older text is |
+| --- | --- | --- |
+| One device's count wins without notice | Clashes are asked about | `persistent-ydoc.md`, Decision 1 |
+| A scan every session | Pairing is remembered | `durability-convergence-transport.md` T1 and M4, `project-vision.md` §4.3 |
+| A single Yjs file on the desktop | Readable JSON files next to the sync data | `durability-convergence-transport.md` S1 and M5 |
+| Exports and linked files count as copies | Only synced devices count (_proposed_) | `durability-convergence-transport.md` D1 |
+| Breaking changes are free while nobody else uses the app | The format changes once more, then has to survive every update | `durability-convergence-transport.md`, governing constraint |
+| Not covered | Saved versions and the update button are new | |
+
+## Why git keeps versions but does not merge
+
+Git compares lines of text, so it asks about edits that do not clash. These are
+results from its real merge on small deck files, next to a merge that compares
+each card's count:
+
+| What happened on the two devices | Git, cards in the order added | Git, one sorted card per line | Card-aware merge |
+| --- | --- | --- | --- |
+| Changed two unrelated cards | Merges | Merges | Merges |
+| Changed two neighbouring cards | Merges | False conflict | Merges |
+| Each added a different new card | False conflict | Merges | Merges |
+| Both added the same new card | **Card silently listed twice** | Merges | Merges |
+| Same card, two different counts | Conflict | Conflict | Asks once |
+| One removed it, the other changed its count | Conflict | Conflict | Asks once |
+
+The gap grows with time apart. With 2,000 made-up cards and 100 random edits on
+each device, every one of 20 git merges hit a conflict, averaging 2.6 to 8.6
+blocks depending on the file layout. The card-aware merge found 0.3 real clashes
+per merge. Real use would clash more than random edits do, because people return
+to the same decks.
+
+## Why Wi-Fi and not Bluetooth
+
+Speed does not decide it: a first sync of 5,000 cards packed to about 195 KB.
+Reach does. [No iPhone browser supports Web Bluetooth](https://caniuse.com/web-bluetooth),
+and the libraries for connecting two desktops are uneven, especially on Windows.
+Bluetooth's real advantage is working without a shared network. The merge does not
+care how the data arrives, so it can be added later without touching it.
+
+## How this was tested
+
+The tests used made-up cards with git 2.43, Yjs 13.6.33 and Chromium, in short
+throwaway scripts. Reading every version of one deck took 0.8 seconds with one
+file per deck, in a test with 300 saved versions across 20 decks. Only the pairing
+test used a real phone. Its desktop side was a small test program written in Go,
+not the planned app.

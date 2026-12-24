@@ -83,6 +83,8 @@ The Android half carries a caveat of its own, not yet verified on a device: hand
 
 ### 4.3 P2P QR Sync (planned)
 
+> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so pairing is no longer per session (#11).
+
 Two devices running LM Deck Tools sync directly over the local network. One shows a QR code, the other scans it, and a WebRTC data channel carries Yjs CRDT updates between them. No application server, no signaling server, no data leaving the two devices.
 
 This section previously called the feature experimental and listed three blockers. All three are now resolved on paper, and the design is `docs/durability-convergence-transport.md` §4.
@@ -104,6 +106,8 @@ Storage on a phone is not durable, and installation is what changes that. This i
 **iOS gets a different app until it is installed.** Storage there is isolated three ways: Safari has one container, each Home Screen icon has its own, and nothing crosses between them. Data entered in a Safari tab is invisible from the installed icon, which is indistinguishable from data loss. So the app detects the context and, in an iOS browser tab, shows an install wall over a **preview mode** — the whole UI running against an in-memory store that never writes to IndexedDB. A visitor from a forum link can still look around; nothing can be stranded in the wrong container, because nothing is written to it. The trap is removed by construction rather than by prompt timing.
 
 ### 4.5 The desktop anchor
+
+The full design is in [`desktop-app.md`](desktop-app.md), tracked in #126.
 
 Phones are replicas: expendable, syncing on contact, made safe by redundancy rather than by durability. What redundancy needs is something durable to be redundant *with*, and that is a desktop build (Tauri wrapping the existing SvelteKit output).
 
