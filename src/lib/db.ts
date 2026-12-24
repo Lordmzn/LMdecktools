@@ -50,7 +50,7 @@ const DB_VERSION = 6;
  */
 const LEGACY_LISTS_STORE = 'card_lists';
 const LEGACY_COLLECTION_STORE = 'collection';
-const METADATA_STORE = 'metadata';
+export const METADATA_STORE = 'metadata';
 export const ERROR_JOURNAL_STORE = 'error_journal';
 export const CARD_FACTS_STORE = 'card_facts';
 

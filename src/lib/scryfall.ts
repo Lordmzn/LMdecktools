@@ -13,11 +13,14 @@
 
 const SEARCH_URL = 'https://api.scryfall.com/cards/search';
 
+/** Structured controls that compose the query, or the query typed by hand (#80). */
+export type SearchMode = 'basic' | 'advanced';
 export type ManaColor = 'w' | 'u' | 'b' | 'r' | 'g';
 /** How the picked colours constrain the card: `=`, `>=` or `<=`. */
 export type ColorMode = 'exactly' | 'including' | 'atMost';
 export type PriceCurrency = 'eur' | 'usd';
-export type SortOrder = 'name' | 'cmc' | 'eur' | 'usd' | 'released' | 'rarity' | 'edhrec';
+/** `price` sorts by whichever currency is picked. */
+export type SortOrder = 'name' | 'cmc' | 'price' | 'released' | 'rarity' | 'edhrec';
 
 /** Structured search terms. Every one is optional; an empty object is an empty query. */
 export interface QueryTerms {
@@ -63,6 +66,7 @@ function hasValue(value: string | undefined): value is string {
 /** Compose terms into a Scryfall query. Terms that select nothing are left out. */
 export function buildQuery(terms: QueryTerms): string {
 	const filters: string[] = [];
+	const currency = terms.priceCurrency ?? 'eur';
 
 	const types = (terms.types ?? []).filter(hasValue).map((type) => `t:${quoteValue(type)}`);
 	if (types.length === 1) filters.push(types[0]);
@@ -79,7 +83,7 @@ export function buildQuery(terms: QueryTerms): string {
 	}
 
 	if (typeof terms.maxPrice === 'number' && terms.maxPrice >= 0) {
-		filters.push(`${terms.priceCurrency ?? 'eur'}<=${terms.maxPrice}`);
+		filters.push(`${currency}<=${terms.maxPrice}`);
 	}
 
 	let text = (terms.text ?? '').trim();
@@ -92,12 +96,17 @@ export function buildQuery(terms: QueryTerms): string {
 	if (parts.length === 0) return '';
 
 	if (terms.sort) {
-		parts.push(`order:${terms.sort}`);
+		parts.push(`order:${terms.sort === 'price' ? currency : terms.sort}`);
 		if (terms.sortDirection) parts.push(`dir:${terms.sortDirection}`);
 	}
 	if (terms.allPrints) parts.push('unique:prints');
 
 	return parts.join(' ');
+}
+
+/** Whether a query is only words, with nothing Scryfall would read as syntax. */
+export function isPlainText(query: string): boolean {
+	return !/[:<>=()"/]|(^|\s)(-\S|or(\s|$))/i.test(query);
 }
 
 export interface SearchResult {

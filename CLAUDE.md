@@ -53,10 +53,10 @@ Since #47 the runes are **projections of the document, not the source of truth**
 
 **There are two databases** (#47), and forgetting the second one is the mistake this section exists to prevent:
 
-| Database           | Holds                                                                                                                             | Written by                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `LMdecktools` (v6) | device-local state only — `metadata` (auto-load preference, linked-file handle, **document guid**), `error_journal`, `card_facts` | `src/lib/db.ts`                      |
-| `lmdecktools-doc`  | the user's lists and collection, as a log of Yjs updates                                                                          | `y-indexeddb`, via `src/lib/ydoc.ts` |
+| Database           | Holds                                                                                                                                                          | Written by                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `LMdecktools` (v6) | device-local state only — `metadata` (auto-load preference, linked-file handle, **document guid**, search history, search mode), `error_journal`, `card_facts` | `src/lib/db.ts`                      |
+| `lmdecktools-doc`  | the user's lists and collection, as a log of Yjs updates                                                                                                       | `y-indexeddb`, via `src/lib/ydoc.ts` |
 
 Nothing in `LMdecktools` may ever sync. Everything in the document does.
 
@@ -79,6 +79,10 @@ An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in
 - The E2E `mobile` project uses an **Android** descriptor: an iPhone user agent now means preview mode, and that project is about pointers and pixel widths. The iOS context has its own project, `ios-browser` / `install-wall.spec.ts`.
 
 ### Card Data
+
+Search has one home, `src/lib/scryfall.ts` (#79): `buildQuery()` composes and quotes, `searchCards()` fetches and keeps "nothing matched", "Scryfall refused the query" (`SearchSyntaxError`) and "could not reach Scryfall" apart. `CardSearch.svelte` holds the state for both pages; don't add a third copy of the fetch. In the search box **the query string is the only thing sent** (#80): basic mode composes one from controls, advanced mode types it, and there is deliberately no way back from text to controls.
+
+Search history (#81, `src/lib/search-history.ts`) is one row in `metadata`, not a store. Unlike the error journal it is the user's data: `clearDB()` erases it. It never enters the document or an export, and recording a search never opens a database.
 
 Live Scryfall API calls (`api.scryfall.com/cards/search`, `/cards/named`, and `/cards/collection` for batch lookups). No local card database.
 

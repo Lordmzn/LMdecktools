@@ -176,6 +176,8 @@ Absolute Privacy is a claim about *where data goes*, so the set of hosts this ap
 
 Collection contents, card lists, and the linked file are never transmitted to any of them — a card name leaves the device only because resolving it is the whole point of the request. No analytics, no automatic error reporting, no fonts or scripts from a CDN: the build is fully self-hosted and static. The error journal behind /diagnostics (#30) is written to local IndexedDB and stays there; reporting one is a navigation the user initiates, having read exactly what it carries, not a background upload.
 
+Recent card searches are kept in local IndexedDB too (#81), as the last 50 queries that found something. They are in neither the backup file nor the synced document, they go when the user erases their data, and the search box that lists them can clear them.
+
 **Two features move collection data off the device without adding a host, and both belong in this section rather than in a footnote — one shipped (#91), one still planned.**
 
 *Peer sync (§4.3)* contacts nothing. The QR code replaces the signaling server, the app ships with no STUN or TURN configured, and both peers connect over the local network via host candidates. If a network cannot carry a direct connection, the sync fails and says so — it does not fall back to a relay. That is why this table gains no row for it, and adding one later would mean the design changed. Still planned (M4).

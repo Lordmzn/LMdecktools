@@ -13,6 +13,14 @@ import {
 import { detectInstallContext, type InstallContext } from './install-context';
 import { requestPersistentStorage } from './storage-persistence';
 import { getOrCreateDeviceId, getCopyRegistry, recordCopy, type CopyEntry } from './copy-registry';
+import {
+	addSearch,
+	clearSearches,
+	loadSearches,
+	removeSearch,
+	type SearchEntry
+} from './search-history';
+import type { SearchMode } from './scryfall';
 export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
@@ -696,6 +704,8 @@ export async function clearDB() {
 	const guid = crypto.randomUUID();
 	await putMetadata(_db, GUID_KEY, guid);
 	await putMetadata(_db, 'last_clear', Date.now());
+	// What the user searched for is a record of them, unlike the two caches above.
+	await clearSearches(_db);
 
 	store.currentCardListId = null;
 	await openDocument({ persist: store.dbMode === 'active' || store.dbMode === 'peek' });
@@ -1479,6 +1489,58 @@ async function fetchCardsByIds(
 	}
 
 	return { found, notFound };
+}
+
+// ==================== SEARCH HISTORY (#81) ====================
+//
+// None of these calls `ensureDB()`: searching works with no database at all, and
+// a search is no reason to create one. None throws either, because a lost entry
+// is not worth interrupting a search for.
+
+async function searchHistory(
+	operation: string,
+	run: (target: IDBDatabase) => Promise<SearchEntry[]>
+): Promise<SearchEntry[]> {
+	if (!db) return [];
+	try {
+		return await run(db);
+	} catch (error) {
+		logAppError('indexeddb', error, { operation });
+		return [];
+	}
+}
+
+/** Recent searches, most recent first. */
+export function loadSearchHistory(): Promise<SearchEntry[]> {
+	return searchHistory('loadSearchHistory', loadSearches);
+}
+
+/** Remember a search. A database opened read-only records nothing. */
+export async function recordSearch(query: string): Promise<void> {
+	if (store.isReadOnly) return;
+	await searchHistory('recordSearch', (target) => addSearch(target, query));
+}
+
+export function forgetSearch(query: string): Promise<SearchEntry[]> {
+	return searchHistory('forgetSearch', (target) => removeSearch(target, query));
+}
+
+export function clearSearchHistory(): Promise<SearchEntry[]> {
+	return searchHistory('clearSearchHistory', clearSearches);
+}
+
+/** The search mode last used on this device; basic until one is chosen (#80). */
+export async function loadSearchMode(): Promise<SearchMode> {
+	if (!db) return 'basic';
+	const saved = await getMetadata(db, 'searchMode').catch(() => null);
+	return saved?.value === 'advanced' ? 'advanced' : 'basic';
+}
+
+export async function saveSearchMode(mode: SearchMode): Promise<void> {
+	if (!db || store.isReadOnly) return;
+	await putMetadata(db, 'searchMode', mode).catch((error) =>
+		logAppError('indexeddb', error, { operation: 'saveSearchMode' })
+	);
 }
 
 // ==================== COLLECTION FUNCTIONS ====================

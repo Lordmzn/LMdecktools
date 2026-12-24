@@ -6,7 +6,7 @@
 <script lang="ts">
 	import SearchBar from '$lib/components/SearchBar.svelte';
 	import SearchResults from '$lib/components/SearchResults.svelte';
-	import { logAppError } from '$lib/store.svelte';
+	import { logAppError, recordSearch } from '$lib/store.svelte';
 	import { searchCards, SearchSyntaxError, type SearchResult } from '$lib/scryfall';
 	import { languageTag } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
@@ -31,6 +31,8 @@
 		failure = null;
 		try {
 			const found = await searchCards(query);
+			// Only a search that found something is worth offering again.
+			if (found.totalCards > 0) void recordSearch(query);
 			if (current === latest) result = found;
 		} catch (error) {
 			if (current !== latest) return;

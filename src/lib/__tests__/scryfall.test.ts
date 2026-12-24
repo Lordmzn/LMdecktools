@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildQuery, searchCards, SearchSyntaxError } from '../scryfall';
+import { buildQuery, isPlainText, searchCards, SearchSyntaxError } from '../scryfall';
 
 function answering(status: number, body: unknown) {
 	return vi.fn(
@@ -30,7 +30,7 @@ describe('buildQuery', () => {
 				colorIdentity: true,
 				maxPrice: 5,
 				priceCurrency: 'eur',
-				sort: 'eur',
+				sort: 'price',
 				sortDirection: 'asc',
 				allPrints: true
 			})
@@ -70,6 +70,17 @@ describe('buildQuery', () => {
 		expect(buildQuery({ maxPrice: 0, priceCurrency: 'usd' })).toBe('usd<=0');
 		expect(buildQuery({ text: 'bolt', maxPrice: null })).toBe('bolt');
 		expect(buildQuery({ text: 'bolt', maxPrice: NaN })).toBe('bolt');
+	});
+});
+
+describe('isPlainText', () => {
+	it('tells a card name from Scryfall syntax', () => {
+		for (const name of ['Lightning Bolt', "Urza's Saga", 'lord of atlantis', 'Will-o-the-Wisp']) {
+			expect(isPlainText(name), name).toBe(true);
+		}
+		for (const query of ['t:goblin', 'c>=r', 'bolt -shock', 'bolt or shock', '"draw a card"']) {
+			expect(isPlainText(query), query).toBe(false);
+		}
 	});
 });
 

@@ -34,7 +34,10 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 
 - **[done]** As a user, I want to search for cards by name using the Scryfall API, so that I can find cards to add to my collection.
 - **[done]** As a user, I want to toggle between unique cards and all print versions, so that I can find the exact printing I own.
-- **[done]** As a user, I want to see the number of search results, so that I know how many cards matched my query.
+- **[done]** As a user, I want to see how many cards matched my query, and to be told when only the first page is shown, so that I know whether to narrow it. _(#79)_
+- **[done]** As a user, I want a mistyped query to say what is wrong with it, so that I don't take it for an empty result. _(#79)_
+- **[done]** As a user, I want to search by type, rules text, colour and price without knowing Scryfall syntax, and to see the query that makes, so that I can learn it and continue by hand. _(#80)_
+- **[done]** As a user, I want my recent searches offered under the search box, and to forget one or all of them, so that I can refine a query without retyping it. _(#81)_
 - **[done]** As a user, I want a link to Scryfall search syntax documentation, so that I can write advanced queries.
 
 ---

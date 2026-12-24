@@ -188,6 +188,23 @@ test.describe('Phone usability', () => {
 		});
 	}
 
+	test('the search filters fit the search window', async ({ page }) => {
+		await setupWithDB(page);
+		await spaGoto(page, '/collection');
+		await page.getByRole('button', { name: 'Add Cards' }).click();
+		await page.getByRole('button', { name: 'Filters' }).click();
+		const filters = page.getByTestId('search-filters');
+		await filters.getByRole('button', { name: 'Red' }).click();
+
+		const outside = await filters.evaluate((panel) => {
+			const edge = panel.getBoundingClientRect().right;
+			return [...panel.querySelectorAll('input, select, button')]
+				.filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+				.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim());
+		});
+		expect(outside, 'controls past the edge of the panel').toEqual([]);
+	});
+
 	test('every non-inline control reaches 44px', async ({ page }) => {
 		// The issue counted 15 / 60 / 76 / 26 / 17 sub-44px targets per page. What
 		// survives is the three links inside the footer's disclaimer sentences,

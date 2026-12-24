@@ -623,9 +623,12 @@ itself as a Mac.
 | Add Cards to Collection                            [X]   |
 |----------------------------------------------------------|
 |                                                          |
-| [magnifier] [Search for cards...         ] [Search]      |
-|                                         [unique | all prints] |
-|             12 results found                             |
+| [Basic|Advanced]               [ ] Show all print versions |
+| [Search for cards...                       ] [Search]    |
+| [Filters (2) v] [Reset filters]                          |
+| Scryfall query: bolt t:instant c>=r  Edit as text        |
+|                                                          |
+| Showing the first 175 of 1,240 results                   |
 |                                                          |
 | +----------+ +----------+ +----------+ +----------+     |
 | | [img]    | | [img]    | | [img]    | | [img]    |     |
@@ -636,6 +639,21 @@ itself as a Mac.
 |                                                          |
 +----------------------------------------------------------+
 ```
+
+**Search modes (#80).** Basic composes the query from controls and shows it as
+it is built; Advanced is the same query typed by hand. "Edit as text" goes from
+the first to the second, and nothing goes back: controls cannot represent all of
+Scryfall's syntax. The last mode used is remembered on the device. The Filters
+panel holds card type (any of the picked ones), subtype, rules text, colours or
+colour identity, maximum price and sort order.
+
+**Recent searches (#81).** Focusing the box lists them, most recent first. Each
+can be run again or forgotten, and "Clear history" removes them all. Searches
+that found nothing are not kept.
+
+**When there is no result (#79),** the line above the cards says which case it is:
+nothing matched, Scryfall refused the query (with its reason), or Scryfall could
+not be reached.
 
 **Empty state (no search yet):**
 
