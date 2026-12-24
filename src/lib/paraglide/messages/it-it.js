@@ -1687,7 +1687,7 @@ export const lists_add_all_to_collection = () => `Aggiungi tutto alla collezione
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const lists_add_all_to_collection_title = () => `Aggiungi alla collezione tutte le carte della lista`
+export const lists_add_all_to_collection_title = () => `Aggiungi alla collezione tutte le carte della lista, tra quelle sciolte`
 
 
 /**
@@ -5757,3 +5757,259 @@ export const desktop_why_warnings = () => `Entrambi i sistemi avvisano quando ch
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const desktop_updates = () => `L'app non cerca mai aggiornamenti da sola. Lo fa "Controlla aggiornamenti" in fondo alla finestra, che mostra la dimensione prima di scaricare qualsiasi cosa.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_fill = (params) => `Prendi ${params.count} dalle carte sciolte`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_filled = (params) => `Prese dalle carte sciolte: ${params.count}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all = () => `Le possiedo tutte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_delete_physical_note = () => `Le sue carte restano nella collezione, tra quelle sciolte.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_owned = () => `Possedute`
+
+
+/**
+ * @param {{ lists: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_also_in = (params) => `Ne hai una in ${params.lists}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_place = (params) => `${params.count} in ${params.name}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_unsorted = () => `Sciolte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_where_label = () => `Dove sono le carte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_where_all = () => `Ovunque`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_all_in_lists = () => `Tutte le copie sono in una lista. Toglila prima da lì.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_edit_placed = (params) => `${params.count} di queste sono in liste, quindi il totale non può essere minore.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const merge_delta_copies = () => `copie possedute aggiornate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_now_physical = () => `è diventata fisica`
+
+
+/**
+ * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_owned_change = (params) => `possedute ${params.before} → ${params.after}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_physical = () => `Fisica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_physical_title = () => `Una scatola o un mazzo vero. Le sue carte sono lì dentro, e da nessun'altra parte.`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_option_physical = (params) => `${params.name} (fisica)`
+
+
+/**
+ * @param {{ taken: NonNullable<unknown>, missing: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_now_physical = (params) => `Ora è fisica. Dalle carte sciolte: ${params.taken}. Mancanti: ${params.missing}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_not_physical = () => `Non è più fisica. Le sue carte sono tra quelle sciolte.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_title = () => `Non manca niente?`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_body = (params) => `Copie mancanti in questa lista: ${params.count}. Conteranno tutte come possedute. Quelle tra le carte sciolte vengono prese da lì, le altre si aggiungono alla collezione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_owned_more = () => `Una posseduta in più`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_owned_fewer = () => `Una posseduta in meno`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_not_physical = () => `non è più fisica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_title = () => `In più liste di quante copie hai`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_banner_one = (params) => `${params.count} carta è in più liste fisiche di quante copie ne hai.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_banner_other = (params) => `${params.count} carte sono in più liste fisiche di quante copie ne hai.`
+
+
+/**
+ * @param {{ total: NonNullable<unknown>, places: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_body = (params) => `Ne hai ${params.total}, ma le liste dicono: ${params.places}.`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_not_in = (params) => `Non è in ${params.name}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_only_in = (params) => `Solo ${params.count} in ${params.name}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_own_all = (params) => `Ne ho ${params.count}`

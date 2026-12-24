@@ -22,6 +22,8 @@ export interface CardList {
 	cards: Card[];
 	cardMatching: CardMatching;
 	languageMatching: LanguageMatching;
+	/** Stands for a real box or deck, so its owned copies are in it (#20). Absent: it does not. */
+	physical?: boolean;
 	created_at: number;
 	updated_at: number;
 }
@@ -37,6 +39,8 @@ export interface Card extends StoredCard {
 	/** Where in the deck it sits (#121). Absent means the main deck. */
 	section?: Section;
 	LM_quantity: number;
+	/** In a physical list, how many of these copies the user has. Absent means none (#20). */
+	owned?: number;
 }
 
 export interface CollectionCard extends StoredCard {

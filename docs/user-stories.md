@@ -28,6 +28,11 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 - **[done]** As a user, I want to see an ownership badge ("Own: N") on search results, so that I know which cards I already have.
 - **[done]** As a user, I want to receive a toast notification when I add, remove, or update a card, so that I get feedback on my actions.
 - **[done]** As a user, I want foil and non-foil copies of a card counted separately, so that my collection says what I really own. _(#121)_
+- **[done]** As a user, I want to mark a list as physical when it is a real deck or box, so that the app knows which cards are in it, and other lists claim nothing. _(#20)_
+- **[done]** As a user, I want my collection to show where each copy is, in a physical list or unsorted, so that I can find it. _(#20)_
+- **[done]** As a user, I want a physical deck to say which copies are not owned, whether I play a proxy or still have to buy them, so that the deck can be complete on paper before it is in the box. _(#20)_
+- **[done]** As a user adding a card whose copies are all in other decks, I want to be told which ones, so that I can move it, print a proxy or buy another. _(#20)_
+- **[done]** As a user, I want to be asked which deck has a card when two devices put the same copy in different decks, so that no copy is ever counted twice. _(#20)_
 
 ---
 

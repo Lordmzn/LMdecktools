@@ -3,8 +3,9 @@
 	 * One question for each thing two devices changed differently (#123): what it
 	 * was, what each made of it, and for a count also both changes together.
 	 */
-	import { answerClashWith, logAppError, store } from '$lib/store.svelte';
+	import { answerClashWith, logAppError, settleDispute, store } from '$lib/store.svelte';
 	import type { ClashValue, OpenClash } from '$lib/store.svelte';
+	import type { Dispute } from '$lib/holdings';
 	import { parseEntryKey, sectionOf } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
 	import { sumOf } from '$lib/sync/clashes';
@@ -35,7 +36,8 @@
 		const place = subject.list === null ? m.clashes_in_collection() : deckName(subject.list);
 		const section = sectionOf(parseEntryKey(subject.key));
 		const part = section === 'main' ? '' : sectionName(section);
-		return [place, part, printing.trim()].filter(Boolean).join(' · ');
+		const what = subject.kind === 'owned' ? m.card_copies_owned() : '';
+		return [place, part, printing.trim(), what].filter(Boolean).join(' · ');
 	}
 
 	function wasOf(clash: OpenClash): string {
@@ -60,6 +62,20 @@
 		const known =
 			store.devices.find(({ id }) => id === by) ?? store.peers.find(({ device }) => device === by);
 		return known?.name || m.clashes_by_other();
+	}
+
+	/** The list keeps the others, where it has more than there are too many. */
+	const without = (dispute: Dispute, count: number) =>
+		Math.max(0, count - (dispute.placed - dispute.total));
+
+	async function settle(dispute: Dispute, notIn: string | null) {
+		failed = false;
+		try {
+			await settleDispute(dispute.key, notIn);
+		} catch (error) {
+			failed = true;
+			logAppError('indexeddb', error, { operation: 'settleDispute' });
+		}
 	}
 
 	async function answer(clash: OpenClash, value: ClashValue) {
@@ -102,7 +118,11 @@
 			class="flex items-start justify-between gap-3 border-b border-orange-500/[0.08] px-5 py-4 sm:px-6"
 		>
 			<div class="min-w-0">
-				<h2 id="clashes-title" class="text-xl font-bold text-slate-100">{m.clashes_title()}</h2>
+				<h2 id="clashes-title" class="text-xl font-bold text-slate-100">
+					{store.clashes.length === 0 && store.disputes.length > 0
+						? m.disputes_title()
+						: m.clashes_title()}
+				</h2>
 				<p class="text-sm text-slate-400">{m.clashes_intro()}</p>
 			</div>
 			<button onclick={onclose} class="btn btn-sm btn-quiet shrink-0">{m.common_close()}</button>
@@ -131,9 +151,39 @@
 						{/if}
 					</div>
 				</li>
-			{:else}
-				<li class="text-sm text-slate-300">{m.clashes_done()}</li>
 			{/each}
+			{#each store.disputes as dispute (dispute.key)}
+				{@const { card, total, placed, places } = dispute}
+				<li data-testid="dispute">
+					<p class="font-semibold text-slate-100">
+						{card.is_foil ? `${card.name} (${m.clashes_foil()})` : card.name}
+					</p>
+					<p class="text-sm text-slate-400">
+						{m.disputes_body({
+							total,
+							places: places.map(({ name, count }) => m.card_place({ count, name })).join(', ')
+						})}
+					</p>
+					<div class="mt-2 flex flex-wrap gap-2">
+						{#each places as { listId, name, count } (listId)}
+							<button
+								onclick={() => settle(dispute, listId)}
+								class="btn btn-subtle h-auto min-h-11 max-w-full"
+							>
+								{without(dispute, count) === 0
+									? m.disputes_not_in({ name })
+									: m.disputes_only_in({ name, count: without(dispute, count) })}
+							</button>
+						{/each}
+						<button onclick={() => settle(dispute, null)} class="btn btn-subtle h-auto min-h-11">
+							{m.disputes_own_all({ count: placed })}
+						</button>
+					</div>
+				</li>
+			{/each}
+			{#if store.clashes.length + store.disputes.length === 0}
+				<li class="text-sm text-slate-300">{m.clashes_done()}</li>
+			{/if}
 		</ul>
 	</div>
 </div>

@@ -14,6 +14,7 @@ import {
 	upsertCollectionCard,
 	upsertListCard
 } from '../../ydoc';
+import { setPhysical } from '../../boxes';
 import type { FileCard } from '../deck-files';
 import { FolderSync, type FileClash, type FileProblem } from '../folder-sync';
 import { MemoryBackend } from './memory-backend';
@@ -241,5 +242,52 @@ describe('starting over', () => {
 		await open().start();
 		expect(readLists(doc)).toHaveLength(1);
 		expect(clashes).toEqual([]);
+	});
+});
+
+describe('physical lists (#20)', () => {
+	const inBurn = () => readList(doc, burn)!.cards.map((c) => [c.name, c.LM_quantity, c.owned ?? 0]);
+	const bolts = () => readCollection(doc).find((c) => c.id === '1')?.quantity_owned;
+
+	beforeEach(async () => {
+		setPhysical(doc, burn, true);
+		await sync.flush();
+	});
+
+	it('say in the file which copies are owned', () => {
+		const text = disk.files.get('Decks/Burn.json')!;
+		expect(text).toContain('"physical": true');
+		expect(text).toContain('"count": 4, "owned": 3, "name": "Lightning Bolt"');
+		expect(disk.files.get('Collection.json')).toContain('"count": 3');
+	});
+
+	it('follow an edit of the owned copies', async () => {
+		edit('Decks/Burn.json', '"count": 4, "owned": 3', '"count": 4, "owned": 2');
+		await sync.folderChanged();
+		expect(inBurn()).toEqual([
+			['Lightning Bolt', 4, 2],
+			['Shock', 2, 0]
+		]);
+		expect(clashes).toEqual([]);
+	});
+
+	it('do not multiply their cards when the file is copied', async () => {
+		disk.files.set('Decks/Copy.json', disk.files.get('Decks/Burn.json')!);
+		await sync.folderChanged();
+		expect(readLists(doc)).toHaveLength(2);
+		expect(readLists(doc).find((list) => list.name === 'Copy')!.physical).toBeUndefined();
+		expect(bolts()).toBe(3);
+	});
+
+	it('are rebuilt from the files alone', async () => {
+		await sync.stop();
+		doc = createDocument();
+		disk.index = null;
+		await open().start();
+		expect(inBurn()).toEqual([
+			['Lightning Bolt', 4, 3],
+			['Shock', 2, 0]
+		]);
+		expect(bolts()).toBe(3);
 	});
 });

@@ -5,9 +5,33 @@
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
 	import { collectionKey } from '$lib/card-entry';
 	import CardPrice from '$lib/components/CardPrice.svelte';
+	import type { Place } from '$lib/holdings';
 	import * as m from '$lib/paraglide/messages';
 
-	let { card, onAdd, onRemove, onUpdate, onFinish } = $props();
+	let {
+		card,
+		places = [],
+		onAdd,
+		onRemove,
+		onUpdate,
+		onFinish
+	} = $props<{
+		card: any;
+		/** Where its copies are (#20). */
+		places?: Place[];
+		onAdd: (card: any) => void;
+		onRemove: (card: any) => void;
+		onUpdate: (card: any, quantity: number) => Promise<void>;
+		onFinish: (card: any, isFoil: boolean) => Promise<void>;
+	}>();
+	/** Copies in lists. Only the others can be changed here. */
+	const placed = $derived(
+		places.reduce(
+			(sum: number, { listId, count }: Place) => (listId === null ? sum : sum + count),
+			0
+		)
+	);
+	const allPlaced = $derived(placed >= card.quantity_owned);
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -117,9 +141,10 @@
 			>
 				<button
 					onclick={handleRemove}
-					class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:shadow-none flex items-center justify-center rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition"
+					disabled={allPlaced}
+					class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:shadow-none flex items-center justify-center rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
 					aria-label={m.card_remove_single()}
-					title={m.card_remove_single()}
+					title={allPlaced ? m.collection_all_in_lists() : m.card_remove_single()}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -179,6 +204,18 @@
 			</div>
 		</div>
 	</div>
+	{#if placed > 0}
+		<ul class="mt-1 text-xs text-slate-400" data-testid="places">
+			{#each places as place (place.listId)}
+				<li>
+					{m.card_place({
+						count: place.count,
+						name: place.listId === null ? m.collection_unsorted() : place.name
+					})}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	<CardPrice {card} />
 </div>
 
@@ -199,12 +236,21 @@
 
 			<div class="mb-6 flex items-center gap-3">
 				<label class="text-sm font-medium text-slate-300">{m.card_quantity_label()}</label>
-				<input type="number" bind:value={editQuantity} min="0" class="field flex-1" />
+				<input type="number" bind:value={editQuantity} min={placed} class="field flex-1" />
 				<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
-					<input type="checkbox" bind:checked={editFoil} class="h-4 w-4 accent-orange-500" />
+					<input
+						type="checkbox"
+						bind:checked={editFoil}
+						disabled={allPlaced}
+						class="h-4 w-4 accent-orange-500"
+					/>
 					{m.card_foil()}
 				</label>
 			</div>
+
+			{#if placed > 0}
+				<p class="mb-6 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
+			{/if}
 
 			<div class="flex gap-3">
 				<button onclick={saveEdit} class="btn btn-primary flex-1">{m.common_save()}</button>

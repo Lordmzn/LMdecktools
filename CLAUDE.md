@@ -219,13 +219,19 @@ ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
 ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
 ├── versions      Y.Map<version id, Y.Map>    name, saved_at, contents? (#122)
-├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
-                       cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
+├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps, physical?
+                       cards: Y.Map<entry key, Y.Map>  LM_quantity, owned? + whitelist
 ├── clashes       Y.Map    questions for the user, by what they are about (#123)
 └── devices       Y.Map<device id, { name, kind, seen }>   (#11, #124)
 ```
 
 **An entry is a printing, a finish and (in a deck) a section** (#121). `src/lib/card-entry.ts` owns the key: `<scryfall id>[:f]` in the collection, `<scryfall id>[:f][:s|:c]` in a deck. Compare, look up and `{#each}` by `collectionKey()` / `listKey()`, **never by `card.id`**: two entries can share an id. The id, `is_foil` and `section` are stored in the key only. Card facts are still per printing, keyed by the bare id.
+
+**Physical lists** (#20). A list is `physical` or not. A physical one is a real deck or box, and its entries say how many copies are `owned`. The rest is missing: to buy or a proxy, which the app does not tell apart on purpose.
+
+- **`collection` holds the total**, wherever the copies are. What is in no list, `store.unsorted`, is worked out and never stored. That is what makes a double count impossible, so do not store it.
+- **Moving a card only changes `owned`.** Edits go through `src/lib/boxes.ts`, which hands out free copies only; `acquire: true` is the one way to raise the total. The writers in `ydoc.ts` do not check, and are for replaying a file or a version as it was.
+- **Lists can hold more than there are** after two devices were apart. `disputesOf()` (`holdings.ts`) finds it, `ClashesNotice` / `ClashesModal` ask, and `settleDispute()` answers. Never settle one silently.
 
 **The format number** is `DOC_SCHEMA_VERSION`, stated by every file, share envelope and tab message. A newer format is refused before anything is written (`NewerFormatError`, `store.newerFormat`), an older one is copied aside and converted (`settleFormat()` → `upgradeDocument()`). To change the format: bump it, teach `upgradeDocument()` the step, add `fixtures/format-<n>.*`, never regenerate the old fixtures, and never reuse a field name for a new meaning.
 

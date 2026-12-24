@@ -38,6 +38,8 @@ export interface Snapshot {
 	name: string;
 	cardMatching: CardMatching;
 	languageMatching: LanguageMatching;
+	/** It stood for a real box or deck (#20). */
+	physical?: boolean;
 	cards: FileCard[];
 }
 
@@ -62,16 +64,23 @@ interface HeldCard {
 	section?: string;
 	LM_quantity?: number;
 	quantity_owned?: number;
+	owned?: number;
 }
 
 export function snapshotOf(
 	cards: HeldCard[],
-	list?: { name: string; cardMatching: CardMatching; languageMatching: LanguageMatching }
+	list?: {
+		name: string;
+		cardMatching: CardMatching;
+		languageMatching: LanguageMatching;
+		physical?: boolean;
+	}
 ): Snapshot {
 	return {
 		name: list?.name ?? '',
 		cardMatching: list?.cardMatching ?? 'generic',
 		languageMatching: list?.languageMatching ?? 'any',
+		...(list?.physical ? { physical: true } : {}),
 		cards: cards.map((card) => ({
 			count: (list ? card.LM_quantity : card.quantity_owned) ?? 0,
 			name: card.name,
@@ -80,6 +89,7 @@ export function snapshotOf(
 			foil: card.is_foil === true,
 			lang: card.lang,
 			section: sectionOf(card),
+			...(list && card.owned ? { owned: card.owned } : {}),
 			id: card.id
 		}))
 	};
@@ -94,6 +104,7 @@ export function contentsOf(
 		created_at: number;
 		cardMatching: CardMatching;
 		languageMatching: LanguageMatching;
+		physical?: boolean;
 		cards: HeldCard[];
 	}[]
 ): Contents {
@@ -116,7 +127,8 @@ export function toCard(line: FileCard): HeldCard & { section: Section } {
 		collector_number: line.number,
 		lang: line.lang,
 		is_foil: line.foil ? true : undefined,
-		section: line.section
+		section: line.section,
+		...(line.owned ? { owned: line.owned } : {})
 	};
 }
 
@@ -125,38 +137,48 @@ const keyOf = (line: FileCard, inDeck: boolean) =>
 
 // ==================== ENCODING ====================
 
-type Row = [key: string, count: number, name: string, set?: string, number?: string, lang?: string];
+type Row = [
+	key: string,
+	count: number,
+	name: string,
+	set?: string,
+	number?: string,
+	lang?: string,
+	owned?: number
+];
 
 type Rows = [
 	name: string,
 	cardMatching: CardMatching,
 	languageMatching: LanguageMatching,
-	cards: Row[]
+	cards: Row[],
+	physical?: boolean
 ];
 
 /** Rows rather than objects: this travels to the phone. */
 function toRows(snapshot: Snapshot): Rows {
-	return [
+	const rows: Rows = [
 		snapshot.name,
 		snapshot.cardMatching,
 		snapshot.languageMatching,
-		snapshot.cards.map((line) => [
-			keyOf(line, true),
-			line.count,
-			line.name,
-			line.set,
-			line.number,
-			line.lang
-		])
+		snapshot.cards.map((line) => {
+			const row: Row = [keyOf(line, true), line.count, line.name, line.set, line.number, line.lang];
+			// Left out where there is nothing to say, which is most rows.
+			if (line.owned) row.push(line.owned);
+			return row;
+		})
 	];
+	if (snapshot.physical) rows.push(true);
+	return rows;
 }
 
-function fromRows([name, cardMatching, languageMatching, rows]: Rows): Snapshot {
+function fromRows([name, cardMatching, languageMatching, rows, physical]: Rows): Snapshot {
 	return {
 		name,
 		cardMatching,
 		languageMatching,
-		cards: rows.map(([key, count, name, set, number, lang]) => {
+		...(physical ? { physical: true } : {}),
+		cards: rows.map(([key, count, name, set, number, lang, owned]) => {
 			const { id, is_foil, section } = parseEntryKey(key);
 			return {
 				count,
@@ -167,6 +189,7 @@ function fromRows([name, cardMatching, languageMatching, rows]: Rows): Snapshot 
 				foil: is_foil === true,
 				lang: lang ?? undefined,
 				section: section ?? 'main',
+				...(owned ? { owned } : {}),
 				id
 			};
 		})
@@ -201,6 +224,8 @@ export interface CardChange {
 	/** Zero when it was not there. */
 	before: number;
 	after: number;
+	/** The same for the copies owned, in a physical list (#20). */
+	owned: [before: number, after: number];
 }
 
 /** What it takes to get from one to the other, card by card. */
@@ -212,14 +237,27 @@ export function changesBetween(
 	const changes = new Map<string, CardChange>();
 	for (const card of before?.cards ?? []) {
 		const key = keyOf(card, inDeck);
-		changes.set(key, { key, card, before: card.count, after: 0 });
+		changes.set(key, {
+			key,
+			card,
+			before: card.count,
+			after: 0,
+			owned: [card.owned ?? 0, 0]
+		});
 	}
 	for (const card of after.cards) {
 		const key = keyOf(card, inDeck);
-		changes.set(key, { key, card, before: changes.get(key)?.before ?? 0, after: card.count });
+		const old = changes.get(key);
+		changes.set(key, {
+			key,
+			card,
+			before: old?.before ?? 0,
+			after: card.count,
+			owned: [old?.owned[0] ?? 0, card.owned ?? 0]
+		});
 	}
 	return [...changes.values()]
-		.filter((change) => change.before !== change.after)
+		.filter(({ before, after, owned }) => before !== after || owned[0] !== owned[1])
 		.sort(
 			(a, b) =>
 				SECTIONS.indexOf(a.card.section) - SECTIONS.indexOf(b.card.section) ||
@@ -237,6 +275,8 @@ export interface PartChange {
 	renamedFrom?: string;
 	/** A deck that only one of the two has. */
 	deck?: 'added' | 'removed';
+	/** Whether it is physical now, for a deck where that changed (#20). */
+	physical?: boolean;
 	cards: CardChange[];
 }
 
@@ -258,6 +298,10 @@ export function contentChanges(before: Contents | null, after: Contents): PartCh
 			name: deck.name,
 			renamedFrom: old && old.name !== deck.name ? old.name : undefined,
 			deck: old ? undefined : 'added',
+			physical:
+				old && Boolean(old.physical) !== Boolean(deck.physical)
+					? Boolean(deck.physical)
+					: undefined,
 			cards: changesBetween(old ?? null, deck, true)
 		});
 	}
@@ -271,7 +315,11 @@ export function contentChanges(before: Contents | null, after: Contents): PartCh
 	}
 	const [collection, ...decks] = parts;
 	return [collection, ...decks.sort((a, b) => a.name.localeCompare(b.name))].filter(
-		(part) => part.cards.length > 0 || part.deck || part.renamedFrom !== undefined
+		(part) =>
+			part.cards.length > 0 ||
+			part.deck ||
+			part.physical !== undefined ||
+			part.renamedFrom !== undefined
 	);
 }
 

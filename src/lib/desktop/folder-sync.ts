@@ -18,7 +18,8 @@
 
 import * as Y from 'yjs';
 import { collectionKey, listKey } from '../card-entry';
-import type { StoredCard } from '../card-fields';
+import { toStoredCard, type StoredCard } from '../card-fields';
+import { claimFromUnsorted } from '../boxes';
 import { compareThreeWay, type Clash } from '../three-way';
 import {
 	LOCAL_ORIGIN,
@@ -28,6 +29,7 @@ import {
 	readLists,
 	removeCollectionCard,
 	removeListCard,
+	setListCardOwned,
 	updateFor,
 	updateList,
 	upsertCollectionCard,
@@ -88,6 +90,8 @@ export interface FileProblem {
 export interface FileClash {
 	/** Null for the collection. */
 	listId: string | null;
+	/** What the numbers are: copies, or how many of them are owned (#20). */
+	field: 'count' | 'owned';
 	counts: Clash<number>[];
 	/** The cards the file names, for one the app no longer has. */
 	cards: Map<string, StoredCard>;
@@ -253,7 +257,7 @@ export class FolderSync {
 		if (file.text === null) throw new DeckFileError('not-json');
 		const parsed = parseDeckFile(file.text);
 		const inDeck = file.path !== COLLECTION_FILE;
-		const { counts, cards } = await this.identify(parsed.cards, inDeck);
+		const { counts, cards, identified } = await this.identify(parsed.cards, inDeck);
 
 		const entry = this.index.get(file.path);
 		const before = entry?.text ? parseDeckFile(entry.text) : null;
@@ -271,11 +275,15 @@ export class FolderSync {
 				}
 			}, LOCAL_ORIGIN);
 			this.index.set(file.path, { list: null, text: file.text });
-			if (clashes.length > 0) this.options.onClash?.({ listId: null, counts: clashes, cards });
+			if (clashes.length > 0) {
+				this.options.onClash?.({ listId: null, field: 'count', counts: clashes, cards });
+			}
 			return;
 		}
 
-		const { listId, created } = this.listFor(file.path, parsed);
+		const { listId, created, isCopy } = this.listFor(file.path, parsed);
+		// Its cards may be in another deck since it was deleted, so it takes what is free.
+		const cameBack = created && entry?.list !== undefined;
 		// A deck deleted in the app and edited on disk since comes back whole, not
 		// as only the lines that were edited.
 		if (created) base.clear();
@@ -291,21 +299,58 @@ export class FolderSync {
 				else upsertListCard(this.doc, listId, cards.get(key), count);
 			}
 		}, LOCAL_ORIGIN);
+		if (clashes.length > 0)
+			this.options.onClash?.({ listId, field: 'count', counts: clashes, cards });
+
+		if (cameBack) claimFromUnsorted(this.doc, listId);
+		// A copied file does not make a second copy of the cards.
+		else if (!isCopy) {
+			const was = created || !before ? new Map() : countsOf(before.cards, inDeck, 'owned');
+			this.readOwned(listId, was, countsOf(identified, inDeck, 'owned'), cards);
+		}
 		this.index.set(file.path, { list: listId, text: file.text });
-		if (clashes.length > 0) this.options.onClash?.({ listId, counts: clashes, cards });
+	}
+
+	/** How many copies are owned, where the file was edited to say something else. */
+	private readOwned(
+		listId: string,
+		base: Map<string, number>,
+		theirs: Map<string, number>,
+		cards: Map<string, StoredCard>
+	): void {
+		const mine = new Map<string, number>();
+		for (const card of readList(this.doc, listId)!.cards) {
+			if (card.owned) mine.set(keyIn(card, true), card.owned);
+		}
+		const { incoming, clashes } = compareThreeWay(base, mine, theirs);
+		this.doc.transact(() => {
+			for (const [key, count] of incoming) {
+				setListCardOwned(this.doc, listId, key, count ?? 0);
+			}
+		}, LOCAL_ORIGIN);
+		// A line that is gone from the app is already asked about.
+		const counts = clashes.filter(({ key }) =>
+			readList(this.doc, listId)!.cards.some((card) => keyIn(card, true) === key)
+		);
+		if (counts.length > 0) this.options.onClash?.({ listId, field: 'owned', counts, cards });
 	}
 
 	/** Which deck a file is about, creating it when it is about none we have. */
-	private listFor(path: string, file: DeckFile): { listId: string; created: boolean } {
+	private listFor(
+		path: string,
+		file: DeckFile
+	): { listId: string; created: boolean; isCopy: boolean } {
 		const known = this.index.get(path)?.list;
-		if (known && readList(this.doc, known)) return { listId: known, created: false };
+		if (known && readList(this.doc, known)) {
+			return { listId: known, created: false, isCopy: false };
+		}
 
 		// A copied file still carries the original's id. Both are decks now, and only
 		// one can keep it.
 		const holder = file.id ? this.pathOf(file.id) : null;
 		const isCopy = holder !== null && holder !== path;
 		if (file.id && !isCopy && readList(this.doc, file.id)) {
-			return { listId: file.id, created: false };
+			return { listId: file.id, created: false, isCopy };
 		}
 
 		const name = isCopy ? stemOf(path) : (file.name ?? stemOf(path));
@@ -313,9 +358,10 @@ export class FolderSync {
 			id: isCopy ? undefined : file.id,
 			cardMatching: file.cardMatching,
 			languageMatching: file.languageMatching,
+			physical: isCopy ? undefined : file.physical,
 			created_at: isCopy ? undefined : file.created_at
 		});
-		return { listId, created: true };
+		return { listId, created: true, isCopy };
 	}
 
 	/**
@@ -326,7 +372,11 @@ export class FolderSync {
 	private async identify(
 		lines: FileCard[],
 		inDeck: boolean
-	): Promise<{ counts: Map<string, number>; cards: Map<string, StoredCard> }> {
+	): Promise<{
+		counts: Map<string, number>;
+		cards: Map<string, StoredCard>;
+		identified: FileCard[];
+	}> {
 		const known = new Map<string, StoredCard>();
 		for (const card of [
 			...readCollection(this.doc),
@@ -371,10 +421,11 @@ export class FolderSync {
 		const cards = new Map<string, StoredCard>();
 		const identified = lines.map((line, i) => ({ ...line, id: found[i]!.id }));
 		identified.forEach((line, i) => {
-			const card = { ...found[i]!, is_foil: line.foil, section: line.section };
+			// Only what the card is. How many are owned here is not for another list to say.
+			const card = { ...toStoredCard(found[i]), is_foil: line.foil, section: line.section };
 			cards.set(keyIn(card, inDeck), card);
 		});
-		return { counts: countsOf(identified, inDeck), cards };
+		return { counts: countsOf(identified, inDeck), cards, identified };
 	}
 
 	// ==================== DOCUMENT → DISK ====================
@@ -481,7 +532,9 @@ function says(line: FileCard, card: StoredCard): boolean {
 
 /** The deck's own fields, where the file was edited and the edit is not there yet. */
 function changedSettings(before: DeckFile | null, now: DeckFile, list: DocumentList) {
-	const patch: Partial<Pick<DocumentList, 'name' | 'cardMatching' | 'languageMatching'>> = {};
+	const patch: Partial<
+		Pick<DocumentList, 'name' | 'cardMatching' | 'languageMatching' | 'physical'>
+	> = {};
 	if (!before) return patch;
 	if (now.name && now.name !== before.name && now.name !== list.name) patch.name = now.name;
 	if (now.cardMatching && now.cardMatching !== before.cardMatching) {
@@ -490,6 +543,8 @@ function changedSettings(before: DeckFile | null, now: DeckFile, list: DocumentL
 	if (now.languageMatching && now.languageMatching !== before.languageMatching) {
 		patch.languageMatching = now.languageMatching;
 	}
+	const physical = now.physical === true;
+	if (physical !== (before.physical === true)) patch.physical = physical;
 	return patch;
 }
 

@@ -22,6 +22,8 @@ export interface FileCard {
 	foil: boolean;
 	lang?: string;
 	section: Section;
+	/** In a physical list, how many of `count` are owned (#20). */
+	owned?: number;
 	/** The Scryfall id. Absent on a line somebody typed. */
 	id?: string;
 }
@@ -31,6 +33,7 @@ export interface DeckFile {
 	name?: string;
 	cardMatching?: CardMatching;
 	languageMatching?: LanguageMatching;
+	physical?: boolean;
 	created_at?: number;
 	cards: FileCard[];
 }
@@ -51,9 +54,15 @@ export class DeckFileError extends Error {
 
 // ==================== WRITING ====================
 
-function cardLine(card: Card | CollectionCard, count: number, section?: Section): string {
+function cardLine(
+	card: Card | CollectionCard,
+	count: number,
+	section?: Section,
+	owned?: number
+): string {
 	const fields: [string, unknown][] = [
 		['count', count],
+		['owned', owned],
 		['name', card.name],
 		['set', card.set],
 		['number', card.collector_number],
@@ -97,6 +106,7 @@ export function formatDeckFile(list: {
 	cards: Card[];
 	cardMatching: CardMatching;
 	languageMatching: LanguageMatching;
+	physical?: boolean;
 	created_at: number;
 }): string {
 	const cards = [...list.cards].sort(
@@ -106,12 +116,21 @@ export function formatDeckFile(list: {
 		[
 			['format', DOC_SCHEMA_VERSION],
 			['name', list.name],
+			['physical', list.physical || undefined],
 			['cardMatching', list.cardMatching],
 			['languageMatching', list.languageMatching],
 			['created_at', list.created_at],
 			['id', list.id]
 		],
-		cards.map((card) => cardLine(card, card.LM_quantity, sectionOf(card)))
+		cards.map((card) =>
+			// Always said in a physical list, so that a missing card stands out.
+			cardLine(
+				card,
+				card.LM_quantity,
+				sectionOf(card),
+				list.physical ? (card.owned ?? 0) : undefined
+			)
+		)
 	);
 }
 
@@ -141,6 +160,10 @@ function lineOfCard(source: string, index: number): number | undefined {
 	return undefined;
 }
 
+function isCount(value: unknown): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 function parseCard(raw: unknown): FileCard | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const card = raw as Record<string, unknown>;
@@ -150,7 +173,8 @@ function parseCard(raw: unknown): FileCard | null {
 	// A key must survive being built from the id (`card-entry.ts`).
 	if (!name || id?.includes(':')) return null;
 	const count = card.count ?? 1;
-	if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;
+	const owned = card.owned ?? 0;
+	if (!isCount(count) || !isCount(owned)) return null;
 	if (card.foil !== undefined && typeof card.foil !== 'boolean') return null;
 	if (card.section !== undefined && !SECTIONS.includes(card.section as Section)) return null;
 
@@ -163,6 +187,8 @@ function parseCard(raw: unknown): FileCard | null {
 		foil: card.foil === true,
 		lang: text(card.lang),
 		section: (card.section as Section | undefined) ?? 'main',
+		// Lowering the count alone is enough to take a copy out.
+		owned: Math.min(owned, count) || undefined,
 		id
 	};
 }
@@ -203,19 +229,25 @@ export function parseDeckFile(source: string): DeckFile {
 			file.languageMatching === 'strict' || file.languageMatching === 'any'
 				? file.languageMatching
 				: undefined,
+		physical: file.physical === true ? true : undefined,
 		created_at: typeof file.created_at === 'number' ? file.created_at : undefined,
 		cards
 	};
 }
 
 /** Counts by entry key. A card on two lines adds up; one at zero is not there. */
-export function countsOf(cards: FileCard[], inDeck: boolean): Map<string, number> {
+export function countsOf(
+	cards: FileCard[],
+	inDeck: boolean,
+	field: 'count' | 'owned' = 'count'
+): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const card of cards) {
-		if (!card.id || card.count === 0) continue;
+		const count = card[field];
+		if (!card.id || !count) continue;
 		const identity = { id: card.id, is_foil: card.foil, section: card.section };
 		const key = inDeck ? listKey(identity) : collectionKey(identity);
-		counts.set(key, (counts.get(key) ?? 0) + card.count);
+		counts.set(key, (counts.get(key) ?? 0) + count);
 	}
 	return counts;
 }

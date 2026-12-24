@@ -11,9 +11,11 @@ import {
 	initDB,
 	quietVersion,
 	removeCardFromList,
+	removeFromCollection,
 	restoreVersion,
 	saveVersion,
 	setCollectionFinish,
+	setListPhysical,
 	store,
 	updateListName,
 	versionStatus,
@@ -153,5 +155,64 @@ describe('the current list', () => {
 		await addCardToList(bolt);
 		await removeCardFromList(bolt as never);
 		expect(cards()).toEqual([]);
+	});
+});
+
+describe('versions and physical lists (#20)', () => {
+	const owned = () => store.collection.map((c) => [c.name, c.quantity_owned]);
+	const unsorted = () => store.unsorted.map((c) => [c.name, c.quantity_owned]);
+
+	it('moving cards into a deck changes the deck, not the collection', async () => {
+		await saveVersion();
+		await setListPhysical(true);
+		const [part, ...others] = versionStatus(Date.now()).parts;
+		expect(others).toEqual([]);
+		expect(part).toMatchObject({ target: deck, physical: true, cards: [{ owned: [0, 2] }] });
+	});
+
+	it('going back to everything puts each card where it was', async () => {
+		await setListPhysical(true);
+		await saveVersion();
+		await deleteCardList();
+		expect(unsorted()).toEqual([['Lightning Bolt', 3]]);
+		await restoreVersion(store.versions[0]);
+		expect(store.savedCardLists[0]).toMatchObject({ physical: true, cards: [{ owned: 2 }] });
+		expect(unsorted()).toEqual([['Lightning Bolt', 1]]);
+	});
+
+	it('going back to one deck takes only copies that are free', async () => {
+		await setListPhysical(true);
+		await saveVersion();
+		await setListPhysical(false);
+		await removeFromCollection(bolt, 2);
+		await restoreVersion(store.versions[0], deck);
+		expect(store.savedCardLists[0].cards[0]).toMatchObject({ LM_quantity: 2, owned: 1 });
+		expect(owned()).toEqual([['Lightning Bolt', 1]]);
+	});
+
+	it('going back to the collection does not count cards in decks again', async () => {
+		await saveVersion();
+		await setListPhysical(true);
+		await removeFromCollection(bolt, 1);
+		await restoreVersion(store.versions[0], COLLECTION_TARGET);
+		expect(owned()).toEqual([['Lightning Bolt', 3]]);
+		expect(unsorted()).toEqual([['Lightning Bolt', 1]]);
+	});
+
+	it('going back to before the deck was physical frees its cards', async () => {
+		await saveVersion();
+		await setListPhysical(true);
+		await restoreVersion(store.versions[0]);
+		expect(store.savedCardLists[0].physical).toBeUndefined();
+		expect(unsorted()).toEqual([['Lightning Bolt', 3]]);
+	});
+
+	it('a version kept as another deck is not physical', async () => {
+		await setListPhysical(true);
+		await saveVersion();
+		await versionToNewDeck(store.versions[0], deck, 'Old Burn');
+		expect(store.currentCardList).toMatchObject({ name: 'Old Burn' });
+		expect(store.currentCardList!.physical).toBeUndefined();
+		expect(owned()).toEqual([['Lightning Bolt', 3]]);
 	});
 });
