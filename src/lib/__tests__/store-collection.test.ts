@@ -173,6 +173,58 @@ describe('checkOwnership', () => {
 		);
 	});
 
+	it('counts each owned copy once when a list has several printings (#115)', () => {
+		const list = [
+			listCard('bolt-m10', 'Lightning Bolt', 2),
+			listCard('bolt-lea', 'Lightning Bolt', 2)
+		];
+		const check = (quantity: number) =>
+			checkOwnership(
+				list,
+				buildCollectionIndex([owned('bolt-2xm', 'Lightning Bolt', quantity)]),
+				generic
+			);
+
+		expect(check(2).owned).toBe(false);
+		expect(check(2).cards.map((r) => r.owned)).toEqual([true, false]);
+		expect(check(3).owned).toBe(false);
+		expect(check(4).owned).toBe(true);
+	});
+
+	it('gives owned copies to their own printing first, wherever it sits in the list', () => {
+		const result = checkOwnership(
+			[listCard('bolt-m10', 'Lightning Bolt', 2), listCard('bolt-lea', 'Lightning Bolt', 2)],
+			buildCollectionIndex([owned('bolt-lea', 'Lightning Bolt', 2)]),
+			generic
+		);
+
+		expect(result.cards.map((r) => r.owned)).toEqual([false, true]);
+	});
+
+	it('shares copies across languages only when language is ignored', () => {
+		const list = [
+			listCard('bolt-en', 'Lightning Bolt', 2, 'en'),
+			listCard('bolt-it', 'Lightning Bolt', 2, 'it')
+		];
+		const index = buildCollectionIndex([
+			owned('bolt-en', 'Lightning Bolt', 3, 'en'),
+			owned('bolt-it', 'Lightning Bolt', 1, 'it')
+		]);
+
+		expect(checkOwnership(list, index, generic).owned).toBe(true);
+		expect(checkOwnership(list, index, strict).cards.map((r) => r.owned)).toEqual([true, false]);
+	});
+
+	it('leaves specific matching per printing when a list has several', () => {
+		const list = [
+			listCard('bolt-m10', 'Lightning Bolt', 2),
+			listCard('bolt-lea', 'Lightning Bolt', 2)
+		];
+		const index = buildCollectionIndex([owned('bolt-m10', 'Lightning Bolt', 4)]);
+
+		expect(checkOwnership(list, index, specific).cards.map((r) => r.owned)).toEqual([true, false]);
+	});
+
 	it('counts only the exact printing under specific matching', () => {
 		const index = buildCollectionIndex([
 			owned('bolt-lea', 'Lightning Bolt', 1),
