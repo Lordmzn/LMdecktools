@@ -13,7 +13,12 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { resetDatabases } from './reset';
 import type { CollectionCard } from '../db';
-import { buildCollectionIndex, checkOwnership, mergeCardsIntoCollection } from '../collection';
+import {
+	buildCollectionIndex,
+	checkOwnership,
+	formatMissingCards,
+	mergeCardsIntoCollection
+} from '../collection';
 import {
 	addAllToCollection,
 	addToCollection,
@@ -25,6 +30,7 @@ import {
 	closeDB,
 	store
 } from '../store.svelte';
+import { parseDeckLine } from '../import-parser';
 
 /** How many document transactions `run` produces. */
 async function countTransactions(run: () => Promise<unknown>): Promise<number> {
@@ -390,5 +396,46 @@ describe('createListFromCards', () => {
 			languageMatching: 'strict',
 			cards: [{ id: 'bolt', LM_quantity: 4 }]
 		});
+	});
+});
+
+describe('what a list is short of (#48)', () => {
+	const owned = buildCollectionIndex([
+		{ id: 'lea', name: 'Lightning Bolt', lang: 'en', quantity_owned: 1 }
+	]);
+	const list = [
+		{ ...listCard('lea', 'Lightning Bolt', 2), set: 'lea', collector_number: '161' },
+		{ ...listCard('m10', 'Lightning Bolt', 3), set: 'm10', collector_number: '146' },
+		listCard('shock', 'Shock', 1)
+	];
+
+	it('counts the shortfall under generic matching and merges printings', () => {
+		const { cards } = checkOwnership(list, owned, {
+			cardMatching: 'generic',
+			languageMatching: 'any'
+		});
+		expect(cards.map((c) => c.missing)).toEqual([1, 3, 1]);
+		expect(formatMissingCards(cards, 'generic')).toBe('4 Lightning Bolt\n1 Shock');
+	});
+
+	it('names the printing under specific matching, in a form the importer reads', () => {
+		const { cards } = checkOwnership(list, owned, {
+			cardMatching: 'specific',
+			languageMatching: 'any'
+		});
+		const text = formatMissingCards(cards, 'specific');
+		expect(text).toBe('1 Lightning Bolt (LEA) 161\n3 Lightning Bolt (M10) 146\n1 Shock');
+		expect(parseDeckLine(text.split('\n')[0])).toMatchObject({
+			quantity: 1,
+			name: 'Lightning Bolt'
+		});
+	});
+
+	it('is empty when nothing is missing', () => {
+		const { cards } = checkOwnership([listCard('lea', 'Lightning Bolt', 1)], owned, {
+			cardMatching: 'generic',
+			languageMatching: 'any'
+		});
+		expect(formatMissingCards(cards, 'generic')).toBe('');
 	});
 });

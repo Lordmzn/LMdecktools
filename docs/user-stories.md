@@ -105,8 +105,8 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 
 ## Missing Cards
 
-- **[planned]** As a user, I want a view listing every card my selected list is short of, with the number of copies missing, so that I know exactly what to acquire. _(#48 — ownership is already computed per card; this consolidates it.)_
-- **[planned]** As a user, I want to copy or export the missing cards as text, so that I can take the shortfall to a shop, a proxy printer, or another tool.
+- **[done]** As a user, I want a view listing every card my selected list is short of, with the number of copies missing, so that I know exactly what to acquire. _(#48 — "Show only missing" on the card-lists page.)_
+- **[done]** As a user, I want to copy or export the missing cards as text, so that I can take the shortfall to a shop, a proxy printer, or another tool.
 - **[planned]** As a user, I want a buy link next to each missing card, so that I can acquire it in one click. _(#48 — a static affiliate deep-link; no price data, no third-party script, no request until clicked. See the carve-out under Out of Scope → Card Prices & Market.)_
 - **[planned]** As a user, I want the affiliate relationship disclosed where those links appear, so that I know how the project is funded.
 

@@ -1539,11 +1539,11 @@ export const card_owned = () => `✓ Posseduta`
 
 
 /**
- * 
+ * @param {{ count: NonNullable<unknown> }} params
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const card_missing = () => `✗ Mancante`
+export const card_missing = (params) => `✗ Mancano ${params.count}`
 
 
 /**
@@ -1858,6 +1858,22 @@ export const lists_notify_added_partial = (params) => `Aggiunte ${params.added},
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const lists_owned_banner = () => `✓ Completa — hai tutte le carte di questa lista`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_missing_only = () => `Mostra solo le mancanti`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_missing_as_text = () => `Carte mancanti come testo`
 
 
 /**

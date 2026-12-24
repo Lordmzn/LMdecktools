@@ -4214,16 +4214,16 @@ export const card_owned = (params = {}, options = {}) => {
  * 
  * - The params are NonNullable<unknown> because the inlang SDK does not provide information on the type of a param (yet).
  * 
- * @param {{}} params
+ * @param {{ count: NonNullable<unknown> }} params
  * @param {{ languageTag?: "en" | "it-it" }} options
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const card_missing = (params = {}, options = {}) => {
+export const card_missing = (params , options = {}) => {
 	return {
 		en: en.card_missing,
 		"it-it": it_it.card_missing
-	}[options.languageTag ?? languageTag()]()
+	}[options.languageTag ?? languageTag()](params)
 }
 
 
@@ -5081,6 +5081,50 @@ export const lists_owned_banner = (params = {}, options = {}) => {
 	return {
 		en: en.lists_owned_banner,
 		"it-it": it_it.lists_owned_banner
+	}[options.languageTag ?? languageTag()]()
+}
+
+
+
+/**
+ * This message has been compiled by [inlang paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs).
+ *
+ * - Don't edit the message's code. Use [Sherlock (VS Code extension)](https://inlang.com/m/r7kp499g/app-inlang-ideExtension),
+ *   the [web editor](https://inlang.com/m/tdozzpar/app-inlang-finkLocalizationEditor) instead, or edit the translation files manually.
+ * 
+ * - The params are NonNullable<unknown> because the inlang SDK does not provide information on the type of a param (yet).
+ * 
+ * @param {{}} params
+ * @param {{ languageTag?: "en" | "it-it" }} options
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_missing_only = (params = {}, options = {}) => {
+	return {
+		en: en.lists_missing_only,
+		"it-it": it_it.lists_missing_only
+	}[options.languageTag ?? languageTag()]()
+}
+
+
+
+/**
+ * This message has been compiled by [inlang paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs).
+ *
+ * - Don't edit the message's code. Use [Sherlock (VS Code extension)](https://inlang.com/m/r7kp499g/app-inlang-ideExtension),
+ *   the [web editor](https://inlang.com/m/tdozzpar/app-inlang-finkLocalizationEditor) instead, or edit the translation files manually.
+ * 
+ * - The params are NonNullable<unknown> because the inlang SDK does not provide information on the type of a param (yet).
+ * 
+ * @param {{}} params
+ * @param {{ languageTag?: "en" | "it-it" }} options
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_missing_as_text = (params = {}, options = {}) => {
+	return {
+		en: en.lists_missing_as_text,
+		"it-it": it_it.lists_missing_as_text
 	}[options.languageTag ?? languageTag()]()
 }
 
