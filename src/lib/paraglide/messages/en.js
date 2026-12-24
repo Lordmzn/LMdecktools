@@ -4436,7 +4436,7 @@ export const folder_title = () => `Your decks are files in this folder`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const folder_body = () => `Every deck has its own file, and the cards that are in no physical list have one too. Changes made to a file in another program appear here.`
+export const folder_body = () => `Every deck has its own file, and the collection has one too. Changes made to a file in another program appear here.`
 
 
 /**
@@ -5236,7 +5236,7 @@ export const clashes_intro = () => `Everything else went through. An answer here
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const clashes_in_collection = () => `Unsorted`
+export const clashes_in_collection = () => `Collection`
 
 
 /**
@@ -5760,134 +5760,6 @@ export const desktop_updates = () => `The app never looks for updates by itself.
 
 
 /**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_kind_label = () => `This list is`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_kind_idea = () => `An idea`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_kind_physical = () => `Physical`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_kind_idea_title = () => `A plan, a wish list, anything that is not a real pile of cards. It does not count as owned.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_kind_physical_title = () => `A real box or deck. Its cards are in it, and nowhere else.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_group_physical = () => `Physical`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_group_ideas = () => `Ideas`
-
-
-/**
- * @param {{ taken: NonNullable<unknown>, missing: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_notify_now_physical = (params) => `Now physical. From Unsorted: ${params.taken}. To buy: ${params.missing}.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_notify_now_idea = () => `Now an idea. Its cards went back to Unsorted.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_physical_complete = () => `✓ Nothing to buy`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_to_buy_one = (params) => `${params.count} copy to buy`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_to_buy_other = (params) => `${params.count} copies to buy`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_proxies_one = (params) => `${params.count} proxy`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_proxies_other = (params) => `${params.count} proxies`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_to_buy_only = () => `Show only cards to buy`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_to_buy_as_text = () => `Cards to buy as text`
-
-
-/**
  * @param {{ count: NonNullable<unknown> }} params
  * @returns {string}
  */
@@ -5916,22 +5788,6 @@ export const lists_own_all = () => `I own all of these`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const lists_own_all_title = () => `Nothing left to buy?`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const lists_own_all_body = (params) => `Copies to buy in this list: ${params.count}. All of them will count as owned. Any that are in Unsorted are taken from there, and the rest are added to your collection.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const lists_delete_physical_note = () => `The cards in it stay in your collection, under Unsorted.`
 
 
@@ -5941,38 +5797,6 @@ export const lists_delete_physical_note = () => `The cards in it stay in your co
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const card_copies_owned = () => `Owned`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const card_copies_proxies = () => `Proxies`
-
-
-/**
- * @param {{ count: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const card_copies_to_buy = (params) => `${params.count} to buy`
-
-
-/**
- * @param {{ what: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const card_copies_more = (params) => `One more: ${params.what}`
-
-
-/**
- * @param {{ what: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const card_copies_fewer = (params) => `One fewer: ${params.what}`
 
 
 /**
@@ -6048,14 +5872,6 @@ export const versions_deck_now_physical = () => `became physical`
 
 
 /**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const versions_deck_now_idea = () => `became an idea`
-
-
-/**
  * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
  * @returns {string}
  */
@@ -6064,8 +5880,136 @@ export const versions_owned_change = (params) => `owned ${params.before} → ${p
 
 
 /**
- * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * 
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_proxies_change = (params) => `proxies ${params.before} → ${params.after}`
+export const lists_physical = () => `Physical`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_physical_title = () => `A real box or deck. Its cards are in it, and nowhere else.`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_option_physical = (params) => `${params.name} (physical)`
+
+
+/**
+ * @param {{ taken: NonNullable<unknown>, missing: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_now_physical = (params) => `Now physical. From Unsorted: ${params.taken}. Missing: ${params.missing}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_not_physical = () => `No longer physical. Its cards are in Unsorted.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_title = () => `Nothing missing?`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_body = (params) => `Copies missing from this list: ${params.count}. All of them will count as owned. Any that are in Unsorted are taken from there, and the rest are added to your collection.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_owned_more = () => `One more owned`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_owned_fewer = () => `One fewer owned`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_not_physical = () => `no longer physical`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_title = () => `In more lists than you have copies`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_banner_one = (params) => `${params.count} card is in more physical lists than you have copies of it.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_banner_other = (params) => `${params.count} cards are in more physical lists than you have copies of them.`
+
+
+/**
+ * @param {{ total: NonNullable<unknown>, places: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_body = (params) => `You have ${params.total}, but the lists say: ${params.places}.`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_not_in = (params) => `Not in ${params.name}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_only_in = (params) => `Only ${params.count} in ${params.name}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const disputes_own_all = (params) => `I have ${params.count}`

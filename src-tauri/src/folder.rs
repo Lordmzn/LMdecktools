@@ -12,9 +12,6 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// The owned cards that are in no physical list (#20).
-const UNSORTED: &str = "Unsorted.json";
-/// What that file was called before, read once and then removed.
 const COLLECTION: &str = "Collection.json";
 const DECKS: &str = "Decks";
 /// Hidden: the sync data and the app's notes about the files.
@@ -96,13 +93,11 @@ impl Folder {
         self.replace(&self.data().join(name), bytes)
     }
 
-    /// The unsorted cards and every deck file.
+    /// The collection and every deck file.
     pub fn read_files(&self) -> io::Result<Vec<TextFile>> {
         let mut paths = Vec::new();
-        for name in [UNSORTED, COLLECTION] {
-            if self.root.join(name).is_file() {
-                paths.push(name.to_string());
-            }
+        if self.root.join(COLLECTION).is_file() {
+            paths.push(COLLECTION.to_string());
         }
         for entry in optional(fs::read_dir(self.root.join(DECKS)))?
             .into_iter()
@@ -175,10 +170,10 @@ impl Folder {
         Ok(stale)
     }
 
-    /// Only the unsorted cards and files directly in `Decks` can be named from outside.
+    /// Only the collection and files directly in `Decks` can be named from outside.
     fn resolve(&self, path: &str) -> io::Result<PathBuf> {
-        if path == UNSORTED || path == COLLECTION {
-            return Ok(self.root.join(path));
+        if path == COLLECTION {
+            return Ok(self.root.join(COLLECTION));
         }
         let name = path
             .strip_prefix("Decks/")
@@ -258,30 +253,15 @@ mod tests {
     fn writes_what_it_reads_back() {
         let (_dir, folder) = folder();
         let writes = [
-            write("Unsorted.json", "a", None),
+            write("Collection.json", "a", None),
             write("Decks/Ünï (2).json", "b", None),
         ];
         assert!(folder.save(Some(b"doc"), &[], &writes).unwrap().is_empty());
         assert_eq!(folder.document().unwrap().unwrap(), b"doc");
         let files = folder.read_files().unwrap();
         assert_eq!(files.len(), 2);
-        assert_eq!(files[0].path, "Decks/Ünï (2).json");
-        assert_eq!(files[0].text.as_deref(), Some("b"));
-        assert_eq!(files[1].path, "Unsorted.json");
-    }
-
-    #[test]
-    fn reads_and_removes_the_file_unsorted_cards_were_in_before() {
-        let (_dir, folder) = folder();
-        let old = folder.root().join("Collection.json");
-        fs::write(&old, "a").unwrap();
-        assert_eq!(folder.read_files().unwrap()[0].path, "Collection.json");
-        let remove = [Remove {
-            path: "Collection.json".into(),
-            expected: "a".into(),
-        }];
-        assert!(folder.save(None, &remove, &[]).unwrap().is_empty());
-        assert!(!old.exists());
+        assert_eq!(files[1].path, "Decks/Ünï (2).json");
+        assert_eq!(files[1].text.as_deref(), Some("b"));
     }
 
     #[test]

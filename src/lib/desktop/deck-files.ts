@@ -10,9 +10,6 @@ import { SECTIONS, collectionKey, listKey, sectionOf, type Section } from '../ca
 import type { Card, CardMatching, CollectionCard, LanguageMatching } from '../db';
 import { DOC_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION } from '../ydoc';
 
-/** The owned cards that are in no physical list (#20). */
-export const UNSORTED_FILE = 'Unsorted.json';
-/** What that file was called up to format 3, when it held every owned card. */
 export const COLLECTION_FILE = 'Collection.json';
 export const DECKS_DIR = 'Decks';
 
@@ -25,9 +22,8 @@ export interface FileCard {
 	foil: boolean;
 	lang?: string;
 	section: Section;
-	/** In a physical list, how many of `count` are owned, and how many are proxies (#20). */
+	/** In a physical list, how many of `count` are owned (#20). */
 	owned?: number;
-	proxies?: number;
 	/** The Scryfall id. Absent on a line somebody typed. */
 	id?: string;
 }
@@ -62,12 +58,11 @@ function cardLine(
 	card: Card | CollectionCard,
 	count: number,
 	section?: Section,
-	copies: { owned?: number; proxies?: number } = {}
+	owned?: number
 ): string {
 	const fields: [string, unknown][] = [
 		['count', count],
-		['owned', copies.owned],
-		['proxies', copies.proxies],
+		['owned', owned],
 		['name', card.name],
 		['set', card.set],
 		['number', card.collector_number],
@@ -128,16 +123,18 @@ export function formatDeckFile(list: {
 			['id', list.id]
 		],
 		cards.map((card) =>
-			cardLine(card, card.LM_quantity, sectionOf(card), {
-				// Always said in a physical list, so that a missing card stands out.
-				owned: list.physical ? (card.owned ?? 0) : undefined,
-				proxies: card.proxies || undefined
-			})
+			// Always said in a physical list, so that a missing card stands out.
+			cardLine(
+				card,
+				card.LM_quantity,
+				sectionOf(card),
+				list.physical ? (card.owned ?? 0) : undefined
+			)
 		)
 	);
 }
 
-export function formatUnsortedFile(collection: CollectionCard[]): string {
+export function formatCollectionFile(collection: CollectionCard[]): string {
 	return render(
 		[['format', DOC_SCHEMA_VERSION]],
 		[...collection].sort(byCard).map((card) => cardLine(card, card.quantity_owned))
@@ -177,8 +174,7 @@ function parseCard(raw: unknown): FileCard | null {
 	if (!name || id?.includes(':')) return null;
 	const count = card.count ?? 1;
 	const owned = card.owned ?? 0;
-	const proxies = card.proxies ?? 0;
-	if (!isCount(count) || !isCount(owned) || !isCount(proxies)) return null;
+	if (!isCount(count) || !isCount(owned)) return null;
 	if (card.foil !== undefined && typeof card.foil !== 'boolean') return null;
 	if (card.section !== undefined && !SECTIONS.includes(card.section as Section)) return null;
 
@@ -193,7 +189,6 @@ function parseCard(raw: unknown): FileCard | null {
 		section: (card.section as Section | undefined) ?? 'main',
 		// Lowering the count alone is enough to take a copy out.
 		owned: Math.min(owned, count) || undefined,
-		proxies: Math.min(proxies, count - Math.min(owned, count)) || undefined,
 		id
 	};
 }
@@ -244,7 +239,7 @@ export function parseDeckFile(source: string): DeckFile {
 export function countsOf(
 	cards: FileCard[],
 	inDeck: boolean,
-	field: 'count' | 'owned' | 'proxies' = 'count'
+	field: 'count' | 'owned' = 'count'
 ): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const card of cards) {

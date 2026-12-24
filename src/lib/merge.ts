@@ -21,7 +21,6 @@
 
 import type { Card, CardList, CollectionCard } from './db';
 import { collectionKey, listKey } from './card-entry';
-import { totalCollection, unsortedFor } from './holdings';
 
 export interface MergeResult<T> {
 	/** The full merged set. */
@@ -106,18 +105,9 @@ export function mergeListCards(local: Card[], remote: Card[]): MergeResult<Card>
 		const localCard = merged[index];
 		const quantity = Math.max(localCard.LM_quantity, remoteCard.LM_quantity);
 		const owned = Math.max(localCard.owned ?? 0, remoteCard.owned ?? 0);
-		const proxies = Math.min(
-			Math.max(localCard.proxies ?? 0, remoteCard.proxies ?? 0),
-			quantity - owned
-		);
-		if (
-			quantity !== localCard.LM_quantity ||
-			owned !== (localCard.owned ?? 0) ||
-			proxies !== (localCard.proxies ?? 0)
-		) {
+		if (quantity !== localCard.LM_quantity || owned !== (localCard.owned ?? 0)) {
 			const updated: Card = { ...localCard, LM_quantity: quantity };
-			if (owned || localCard.owned) updated.owned = owned;
-			if (proxies || localCard.proxies) updated.proxies = proxies;
+			if (owned) updated.owned = owned;
 			merged[index] = updated;
 			changed.push(updated);
 			delta.added += quantity - localCard.LM_quantity;
@@ -261,8 +251,8 @@ function diffCards(
 /** What is owned in a list, in a form that can be compared. */
 function copiesIn(list: CardList): string {
 	const held = list.cards
-		.filter(({ owned, proxies }) => owned || proxies)
-		.map((card) => `${listKey(card)} ${card.owned ?? 0} ${card.proxies ?? 0}`);
+		.filter(({ owned }) => owned)
+		.map((card) => `${listKey(card)} ${card.owned}`);
 	return `${Boolean(list.physical)}\n${held.sort().join('\n')}`;
 }
 
@@ -283,12 +273,10 @@ export function diffProjections(
 	before: { collection: CollectionCard[]; cardLists: CardList[] },
 	after: { collection: CollectionCard[]; cardLists: CardList[] }
 ): { collection: CardsDelta; lists: ListMergeDetail[] } {
-	const owned = ({ collection, cardLists }: typeof before) =>
-		totalCollection(collection, cardLists).map((c) => ({
-			id: collectionKey(c),
-			LM_quantity: c.quantity_owned
-		}));
-	const collection = diffCards(owned(before), owned(after));
+	const collection = diffCards(
+		before.collection.map((c) => ({ id: collectionKey(c), LM_quantity: c.quantity_owned })),
+		after.collection.map((c) => ({ id: collectionKey(c), LM_quantity: c.quantity_owned }))
+	);
 
 	const lists: ListMergeDetail[] = [];
 	const beforeById = new Map(before.cardLists.map((list) => [list.id, list]));
@@ -378,30 +366,4 @@ export function mergeCollections(
 	}
 
 	return { merged, changed, delta };
-}
-
-/** Lists, and the cards that are in no physical one (#20). */
-export interface Holdings {
-	unsorted: CollectionCard[];
-	lists: CardList[];
-}
-
-/**
- * Union everything two databases hold. The higher count wins for the collection as a
- * whole, not for Unsorted: the same four copies can be in a box on one side and
- * unsorted on the other, and they are still four.
- */
-export function mergeHoldings(
-	local: Holdings,
-	remote: Holdings
-): { lists: CardListMergeResult; collection: CardsDelta; unsorted: CollectionCard[] } {
-	const lists = mergeCardListSets(local.lists, remote.lists);
-	const before = totalCollection(local.unsorted, local.lists);
-	const { merged } = mergeCollections(before, totalCollection(remote.unsorted, remote.lists));
-
-	const unsorted = unsortedFor(merged, lists.merged);
-	const asRows = (cards: CollectionCard[]) =>
-		cards.map((c) => ({ id: collectionKey(c), LM_quantity: c.quantity_owned }));
-	const after = totalCollection(unsorted, lists.merged).filter((c) => c.quantity_owned > 0);
-	return { lists, collection: diffCards(asRows(before), asRows(after)), unsorted };
 }

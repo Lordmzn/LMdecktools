@@ -114,7 +114,7 @@ describe('the desktop folder', () => {
 		expect(store.dbMode).toBe('active');
 		expect(store.folder).toMatchObject({ path: 'home', missing: false });
 		await oneDeck();
-		expect(files()).toEqual(['Decks/Burn.json', 'Unsorted.json']);
+		expect(files()).toEqual(['Collection.json', 'Decks/Burn.json']);
 		const databases = await indexedDB.databases();
 		expect(databases.map((db) => db.name)).not.toContain('lmdecktools-doc');
 	});
@@ -145,7 +145,7 @@ describe('the desktop folder', () => {
 		disk.folders.home.document = null;
 		await startSession();
 		expect(store.savedCardLists.map((list) => list.name)).toEqual(['Burn']);
-		expect(files()).toEqual(['Decks/Burn.json', 'Unsorted.json']);
+		expect(files()).toEqual(['Collection.json', 'Decks/Burn.json']);
 	});
 
 	it('opens nothing, and writes nothing, when the folder is gone', async () => {
@@ -161,7 +161,7 @@ describe('the desktop folder', () => {
 		const guid = documentGuid();
 		await clearDB();
 		await saveFolder();
-		expect(files()).toEqual(['Unsorted.json']);
+		expect(files()).toEqual(['Collection.json']);
 		expect(store.collection).toEqual([]);
 		expect(documentGuid()).not.toBe(guid);
 	});
@@ -175,7 +175,7 @@ describe('the desktop folder', () => {
 		await importDatabase(new Uint8Array(backup), false);
 		await saveFolder();
 		expect(documentGuid()).toBe(guid);
-		expect(files()).toEqual(['Decks/Old.json', 'Unsorted.json']);
+		expect(files()).toEqual(['Collection.json', 'Decks/Old.json']);
 	});
 
 	it('copies the data into an empty folder and leaves the old one', async () => {
@@ -185,7 +185,7 @@ describe('the desktop folder', () => {
 		await changeFolder();
 		await saveFolder();
 		expect(disk.open).toBe('away');
-		expect(files()).toEqual(['Decks/Burn.json', 'Unsorted.json']);
+		expect(files()).toEqual(['Collection.json', 'Decks/Burn.json']);
 		expect(disk.folders.home.files.has('Decks/Burn.json')).toBe(true);
 		const copy = new Y.Doc();
 		Y.applyUpdate(copy, disk.folders.away.document!);
@@ -202,7 +202,7 @@ describe('the desktop folder', () => {
 		disk.picked = 'other';
 		await changeFolder();
 		expect(store.savedCardLists.map((list) => list.name)).toEqual(['Theirs']);
-		expect(files()).toEqual(['Decks/Theirs.json', 'Unsorted.json']);
+		expect(files()).toEqual(['Collection.json', 'Decks/Theirs.json']);
 	});
 });
 

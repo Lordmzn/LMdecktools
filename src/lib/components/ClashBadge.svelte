@@ -10,7 +10,7 @@
 	let show = $state(false);
 	let paths = $derived([
 		countPath(list, entry),
-		...(list === null ? [] : [countPath(list, entry, 'owned'), countPath(list, entry, 'proxies')])
+		...(list === null ? [] : [countPath(list, entry, 'owned')])
 	]);
 	let clash = $derived(store.clashes.find(({ path }) => paths.includes(path)));
 </script>

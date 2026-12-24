@@ -19,7 +19,7 @@
 		onMove,
 		physical = false,
 		elsewhere = [],
-		onCopies,
+		onOwned,
 		disabled
 	} = $props<{
 		card: any;
@@ -31,27 +31,14 @@
 		onIncrement: (card: any) => void;
 		onDecrement: (card: any) => void;
 		onMove: (card: any, to: { section?: Section; is_foil?: boolean }) => void;
-		/** The list is a real box, so each copy is owned, a proxy or to buy (#20). */
+		/** The list is a real box, so it says how many copies are in it (#20). */
 		physical?: boolean;
 		/** Other physical lists that have a copy. */
 		elsewhere?: string[];
-		onCopies?: (card: any, field: 'owned' | 'proxies', by: 1 | -1) => void;
+		onOwned?: (card: any, by: 1 | -1) => void;
 		disabled: boolean;
 	}>();
-	const copies = $derived([
-		{
-			field: 'owned' as const,
-			label: m.card_copies_owned(),
-			count: card.owned ?? 0,
-			other: card.proxies ?? 0
-		},
-		{
-			field: 'proxies' as const,
-			label: m.card_copies_proxies(),
-			count: card.proxies ?? 0,
-			other: card.owned ?? 0
-		}
-	]);
+	const inList = $derived(card.owned ?? 0);
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -202,11 +189,7 @@
 
 	<!-- Owned / Missing indicator -->
 	<div class="mt-1 text-xs font-medium {owned ? 'text-success' : 'text-warning'}">
-		{#if !physical}
-			{owned ? m.card_owned() : m.card_missing({ count: missing })}
-		{:else}
-			{owned ? m.lists_physical_complete() : m.card_copies_to_buy({ count: missing })}
-		{/if}
+		{owned ? m.card_owned() : m.card_missing({ count: missing })}
 	</div>
 	{#if elsewhere.length > 0}
 		<div class="text-xs text-slate-400" data-testid="elsewhere">
@@ -214,29 +197,25 @@
 		</div>
 	{/if}
 	{#if physical}
-		<div class="mt-1 w-full space-y-1 text-xs" data-testid="copies">
-			{#each copies as { field, label, count, other } (field)}
-				<div class="flex items-center justify-between gap-1">
-					<span class="min-w-0 truncate text-slate-300">{label}</span>
-					<span class="flex shrink-0 items-center">
-						<button
-							onclick={() => onCopies?.(card, field, -1)}
-							disabled={disabled || count === 0}
-							aria-label={m.card_copies_fewer({ what: label })}
-							title={m.card_copies_fewer({ what: label })}
-							class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">−</button
-						>
-						<span class="min-w-6 text-center font-mono text-slate-100">{count}</span>
-						<button
-							onclick={() => onCopies?.(card, field, 1)}
-							disabled={disabled || (missing === 0 && other === 0)}
-							aria-label={m.card_copies_more({ what: label })}
-							title={m.card_copies_more({ what: label })}
-							class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">+</button
-						>
-					</span>
-				</div>
-			{/each}
+		<div class="mt-1 flex w-full items-center justify-between gap-1 text-xs" data-testid="copies">
+			<span class="min-w-0 truncate text-slate-300">{m.card_copies_owned()}</span>
+			<span class="flex shrink-0 items-center">
+				<button
+					onclick={() => onOwned?.(card, -1)}
+					disabled={disabled || inList === 0}
+					aria-label={m.card_owned_fewer()}
+					title={m.card_owned_fewer()}
+					class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">−</button
+				>
+				<span class="min-w-6 text-center font-mono text-slate-100">{inList}</span>
+				<button
+					onclick={() => onOwned?.(card, 1)}
+					disabled={disabled || missing === 0}
+					aria-label={m.card_owned_more()}
+					title={m.card_owned_more()}
+					class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">+</button
+				>
+			</span>
 		</div>
 	{/if}
 	<CardPrice {card} />

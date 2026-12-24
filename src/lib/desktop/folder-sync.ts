@@ -29,7 +29,7 @@ import {
 	readLists,
 	removeCollectionCard,
 	removeListCard,
-	setListCardCopies,
+	setListCardOwned,
 	updateFor,
 	updateList,
 	upsertCollectionCard,
@@ -40,11 +40,10 @@ import {
 	COLLECTION_FILE,
 	DECKS_DIR,
 	DeckFileError,
-	UNSORTED_FILE,
 	countsOf,
 	deckPath,
 	foldPath,
-	formatUnsortedFile,
+	formatCollectionFile,
 	formatDeckFile,
 	parseDeckFile,
 	pathFits,
@@ -89,10 +88,10 @@ export interface FileProblem {
 
 /** A hand edit that meets a different edit made in the app since. */
 export interface FileClash {
-	/** Null for the unsorted cards. */
+	/** Null for the collection. */
 	listId: string | null;
-	/** What the numbers are: copies, or how many of them are owned or proxies (#20). */
-	field: 'count' | 'owned' | 'proxies';
+	/** What the numbers are: copies, or how many of them are owned (#20). */
+	field: 'count' | 'owned';
 	counts: Clash<number>[];
 	/** The cards the file names, for one the app no longer has. */
 	cards: Map<string, StoredCard>;
@@ -109,7 +108,7 @@ export interface FolderSyncOptions {
 }
 
 interface IndexEntry {
-	/** The deck this file holds, null for the unsorted cards. */
+	/** The deck this file holds, null for the collection. */
 	list: string | null;
 	/** What the app last saw in it. Null when it is known to be gone. */
 	text: string | null;
@@ -183,7 +182,7 @@ export class FolderSync {
 		this.doc.off('update', this.onUpdate);
 	}
 
-	/** The file a deck is kept in, or the unsorted cards' for null. */
+	/** The file a deck is kept in, or the collection's for null. */
 	pathOf(listId: string | null): string | null {
 		for (const [path, entry] of this.index) if (entry.list === listId) return path;
 		return null;
@@ -210,11 +209,7 @@ export class FolderSync {
 	private async readFolder(): Promise<void> {
 		const files = (await this.backend.readFiles()).filter(
 			({ path }) =>
-				path === UNSORTED_FILE ||
-				// Until its contents are in the file that took its place (#20).
-				(path === COLLECTION_FILE &&
-					(this.index.has(COLLECTION_FILE) || !this.index.has(UNSORTED_FILE))) ||
-				(path.startsWith(`${DECKS_DIR}/`) && /\.json$/i.test(path))
+				path === COLLECTION_FILE || (path.startsWith(`${DECKS_DIR}/`) && /\.json$/i.test(path))
 		);
 		const present = new Set(files.map((file) => file.path));
 
@@ -261,7 +256,7 @@ export class FolderSync {
 	private async readFile(file: FolderFile): Promise<void> {
 		if (file.text === null) throw new DeckFileError('not-json');
 		const parsed = parseDeckFile(file.text);
-		const inDeck = file.path !== UNSORTED_FILE && file.path !== COLLECTION_FILE;
+		const inDeck = file.path !== COLLECTION_FILE;
 		const { counts, cards, identified } = await this.identify(parsed.cards, inDeck);
 
 		const entry = this.index.get(file.path);
@@ -287,7 +282,7 @@ export class FolderSync {
 		}
 
 		const { listId, created, isCopy } = this.listFor(file.path, parsed);
-		// Its cards went to Unsorted when it was deleted, so they come back from there.
+		// Its cards may be in another deck since it was deleted, so it takes what is free.
 		const cameBack = created && entry?.list !== undefined;
 		// A deck deleted in the app and edited on disk since comes back whole, not
 		// as only the lines that were edited.
@@ -310,37 +305,34 @@ export class FolderSync {
 		if (cameBack) claimFromUnsorted(this.doc, listId);
 		// A copied file does not make a second copy of the cards.
 		else if (!isCopy) {
-			for (const field of ['owned', 'proxies'] as const) {
-				const was = created || !before ? new Map() : countsOf(before.cards, inDeck, field);
-				this.readCopies(listId, field, was, countsOf(identified, inDeck, field), cards);
-			}
+			const was = created || !before ? new Map() : countsOf(before.cards, inDeck, 'owned');
+			this.readOwned(listId, was, countsOf(identified, inDeck, 'owned'), cards);
 		}
 		this.index.set(file.path, { list: listId, text: file.text });
 	}
 
-	/** Which copies are owned or proxies, where the file was edited to say something else. */
-	private readCopies(
+	/** How many copies are owned, where the file was edited to say something else. */
+	private readOwned(
 		listId: string,
-		field: 'owned' | 'proxies',
 		base: Map<string, number>,
 		theirs: Map<string, number>,
 		cards: Map<string, StoredCard>
 	): void {
 		const mine = new Map<string, number>();
 		for (const card of readList(this.doc, listId)!.cards) {
-			if (card[field]) mine.set(keyIn(card, true), card[field]);
+			if (card.owned) mine.set(keyIn(card, true), card.owned);
 		}
 		const { incoming, clashes } = compareThreeWay(base, mine, theirs);
 		this.doc.transact(() => {
 			for (const [key, count] of incoming) {
-				setListCardCopies(this.doc, listId, key, field, count ?? 0);
+				setListCardOwned(this.doc, listId, key, count ?? 0);
 			}
 		}, LOCAL_ORIGIN);
 		// A line that is gone from the app is already asked about.
 		const counts = clashes.filter(({ key }) =>
 			readList(this.doc, listId)!.cards.some((card) => keyIn(card, true) === key)
 		);
-		if (counts.length > 0) this.options.onClash?.({ listId, field, counts, cards });
+		if (counts.length > 0) this.options.onClash?.({ listId, field: 'owned', counts, cards });
 	}
 
 	/** Which deck a file is about, creating it when it is about none we have. */
@@ -488,7 +480,7 @@ export class FolderSync {
 
 		const taken = new Set([...this.index.keys(), ...this.problems.keys()].map(foldPath));
 		for (const [path, entry] of this.index) {
-			if (path !== COLLECTION_FILE && (entry.list === null || alive.has(entry.list))) continue;
+			if (entry.list === null || alive.has(entry.list)) continue;
 			if (this.problems.has(path)) continue;
 			removes.push({ path, expected: entry.text ?? '' });
 			taken.delete(foldPath(path));
@@ -516,8 +508,8 @@ export class FolderSync {
 			put(path!, list.id, formatDeckFile(list));
 		}
 
-		if (!this.problems.has(UNSORTED_FILE) && !this.problems.has(COLLECTION_FILE)) {
-			put(UNSORTED_FILE, null, formatUnsortedFile(readCollection(this.doc)));
+		if (!this.problems.has(COLLECTION_FILE)) {
+			put(COLLECTION_FILE, null, formatCollectionFile(readCollection(this.doc)));
 		}
 		return { change: { removes, writes }, next };
 	}

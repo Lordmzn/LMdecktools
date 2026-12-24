@@ -40,7 +40,7 @@
 	/** Show only what is in one place (#20): '' for everywhere, else a list's id. */
 	const UNSORTED = 'unsorted';
 	let place = $state('');
-	// The list may have been deleted, or turned into an idea.
+	// The list may have been deleted, or may not be physical any more.
 	let shownPlace = $derived(
 		place === UNSORTED || store.physicalLists.some((list) => list.id === place) ? place : ''
 	);

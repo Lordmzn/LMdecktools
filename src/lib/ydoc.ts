@@ -11,13 +11,11 @@
  * ├── meta          Y.Map    schema_version, app, guid, created_at
  * ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
  * └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps, physical?
- *                        cards: Y.Map<entry key, Y.Map>  LM_quantity, owned?, proxies? + whitelist
+ *                        cards: Y.Map<entry key, Y.Map>  LM_quantity, owned? + whitelist
  * ```
  *
- * `collection` holds the owned copies that are in no physical list, which the app
- * calls Unsorted (#20). Before format 4 there were no physical lists, so it held
- * them all, and older data means the same by it. The whole collection is worked out
- * in `holdings.ts`.
+ * `collection` holds every owned copy. A physical list says which of them are in it
+ * (`owned`), and what is in none is worked out in `holdings.ts` (#20).
  *
  * An entry key is the Scryfall id plus the finish and, in a deck, the section
  * (`card-entry.ts`, #121). Those three live in the key and nowhere else.
@@ -57,8 +55,8 @@ import type { Card, CardList, CardMatching, CollectionCard, LanguageMatching } f
  *
  * - **2** — the first document format (#47). Entries keyed by Scryfall id alone.
  * - **3** — foil and deck section are part of the entry key (#121).
- * - **4** — a list can be physical, and its entries say which copies are owned and
- *   which are proxies (#20). Nothing is moved: every older list is an idea.
+ * - **4** — a list can be physical, and its entries say how many copies are owned
+ *   (#20). Nothing is moved: no older list is physical.
  */
 export const DOC_SCHEMA_VERSION = 4;
 
@@ -240,17 +238,15 @@ function writeCard(target: Y.Map<unknown>, card: unknown, quantityKey: string, q
 
 function writeListCard(target: Y.Map<unknown>, card: unknown, quantity: number) {
 	writeCard(target, card, 'LM_quantity', quantity);
-	const { owned, proxies } = card as Partial<Card>;
-	setOptional(target, 'owned', owned);
-	setOptional(target, 'proxies', proxies);
+	setOptional(target, 'owned', (card as Partial<Card>).owned);
 }
 
-function readListCard(yCard: Y.Map<unknown>, key: string): Card {
+function readListCard(yCard: Y.Map<unknown>, key: string, physical: boolean): Card {
 	const card = readCard(yCard, key) as unknown as Card;
-	if (!card.owned) delete card.owned;
-	if (!card.proxies) delete card.proxies;
-	// Two devices can lower the count and raise these at once. The cards in the box win.
-	card.LM_quantity = Math.max(card.LM_quantity, (card.owned ?? 0) + (card.proxies ?? 0));
+	// Only a physical list holds cards. One that was may still have the numbers.
+	if (!physical || !card.owned) delete card.owned;
+	// Two devices can lower the count and raise this at once. The cards in the box win.
+	card.LM_quantity = Math.max(card.LM_quantity, card.owned ?? 0);
 	return card;
 }
 
@@ -264,7 +260,6 @@ function readCard(yCard: Y.Map<unknown>, key: string): StoredCard & Record<strin
 
 // ==================== PROJECTIONS ====================
 
-/** What is in no physical list. The whole collection is `totalCollection()` (#20). */
 export function readCollection(doc: Y.Doc): CollectionCard[] {
 	const out: CollectionCard[] = [];
 	collectionMap(doc).forEach((yCard, id) => {
@@ -295,7 +290,7 @@ function projectList(yList: Y.Map<unknown>, id: string): DocumentList {
 	const yCards = listCards(yList);
 	if (yCards) {
 		yCards.forEach((yCard, cardId) => {
-			cards.push(readListCard(yCard, cardId));
+			cards.push(readListCard(yCard, cardId, yList.get('physical') === true));
 		});
 	}
 
@@ -470,19 +465,13 @@ export function upsertListCard(doc: Y.Doc, listId: string, card: unknown, quanti
 	}, LOCAL_ORIGIN);
 }
 
-/** How many copies of an entry are owned, or proxies, stated outright. */
-export function setListCardCopies(
-	doc: Y.Doc,
-	listId: string,
-	key: string,
-	field: 'owned' | 'proxies',
-	count: number
-): void {
+/** How many copies of an entry are owned, stated outright. */
+export function setListCardOwned(doc: Y.Doc, listId: string, key: string, count: number): void {
 	const yList = listsMap(doc).get(listId);
 	const yCard = yList && listCards(yList).get(key);
 	if (!yCard) return;
 	doc.transact(() => {
-		setOptional(yCard, field, count);
+		setOptional(yCard, 'owned', count);
 		yList.set('updated_at', Date.now());
 	}, LOCAL_ORIGIN);
 }

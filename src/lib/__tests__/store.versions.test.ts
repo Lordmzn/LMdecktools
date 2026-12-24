@@ -167,7 +167,7 @@ describe('versions and physical lists (#20)', () => {
 		await setListPhysical(true);
 		const [part, ...others] = versionStatus(Date.now()).parts;
 		expect(others).toEqual([]);
-		expect(part).toMatchObject({ target: deck, became: 'physical', cards: [{ owned: [0, 2] }] });
+		expect(part).toMatchObject({ target: deck, physical: true, cards: [{ owned: [0, 2] }] });
 	});
 
 	it('going back to everything puts each card where it was', async () => {
@@ -207,7 +207,7 @@ describe('versions and physical lists (#20)', () => {
 		expect(unsorted()).toEqual([['Lightning Bolt', 3]]);
 	});
 
-	it('a version kept as another deck is an idea', async () => {
+	it('a version kept as another deck is not physical', async () => {
 		await setListPhysical(true);
 		await saveVersion();
 		await versionToNewDeck(store.versions[0], deck, 'Old Burn');

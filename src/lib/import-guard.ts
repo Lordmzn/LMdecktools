@@ -9,7 +9,6 @@
  */
 
 import type { CardList, CollectionCard } from './db';
-import { totalCollection } from './holdings';
 import * as m from './paraglide/messages';
 import { DOC_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, readPayload } from './ydoc';
 import { isShareEnvelope, decodeUpdate } from './share-envelope';
@@ -33,7 +32,6 @@ export const SUPPORTED_VERSIONS = Array.from(
 export interface ImportPayload {
 	format: 'json' | 'document';
 	cardLists: CardList[];
-	/** What is in no physical list (#20). */
 	collection: CollectionCard[];
 	/** Metadata as found in the file. Null where the file does not carry the field. */
 	app: string | null;
@@ -268,7 +266,7 @@ export function assertRestorable(payload: ImportPayload): void {
 
 /** One-line summary of what the user is about to restore, for the confirmation UI. */
 export function describeImport(payload: ImportPayload): string {
-	const owned = totalCollection(payload.collection, payload.cardLists).length;
+	const owned = payload.collection.length;
 	const lists =
 		payload.cardLists.length === 1
 			? m.import_summary_lists_one({ count: payload.cardLists.length })

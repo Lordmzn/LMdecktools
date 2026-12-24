@@ -16,7 +16,6 @@ import {
 } from '../../ydoc';
 import { setPhysical } from '../../boxes';
 import type { FileCard } from '../deck-files';
-import { totalCollection } from '../../holdings';
 import { FolderSync, type FileClash, type FileProblem } from '../folder-sync';
 import { MemoryBackend } from './memory-backend';
 
@@ -82,7 +81,7 @@ afterEach(() => sync.stop());
 
 describe('writing the folder', () => {
 	it('writes a file per deck, the collection and the document', () => {
-		expect([...disk.files.keys()].sort()).toEqual(['Decks/Burn.json', 'Unsorted.json']);
+		expect([...disk.files.keys()].sort()).toEqual(['Collection.json', 'Decks/Burn.json']);
 		expect(disk.document).not.toBeNull();
 	});
 
@@ -101,7 +100,7 @@ describe('writing the folder', () => {
 
 		removeList(doc, burn);
 		await sync.flush();
-		expect([...disk.files.keys()]).toEqual(['Unsorted.json']);
+		expect([...disk.files.keys()]).toEqual(['Collection.json']);
 	});
 
 	it.each([
@@ -118,7 +117,7 @@ describe('writing the folder', () => {
 	it('changes only the case of a name', async () => {
 		updateList(doc, burn, { name: 'BURN' });
 		await sync.flush();
-		expect([...disk.files.keys()].sort()).toEqual(['Decks/BURN.json', 'Unsorted.json']);
+		expect([...disk.files.keys()].sort()).toEqual(['Collection.json', 'Decks/BURN.json']);
 	});
 
 	it('never overwrites an edit it has not read', async () => {
@@ -141,7 +140,7 @@ describe('reading hand edits', () => {
 
 	it('takes in edits to the collection made while it was closed', async () => {
 		await sync.stop();
-		edit('Unsorted.json', '"count": 3', '"count": 9');
+		edit('Collection.json', '"count": 3', '"count": 9');
 		await open().start();
 		expect(readCollection(doc)[0].quantity_owned).toBe(9);
 	});
@@ -175,7 +174,7 @@ describe('reading hand edits', () => {
 		disk.files.delete('Decks/Burn.json');
 		await sync.folderChanged();
 		expect(readLists(doc).map((l) => [l.id, l.name])).toEqual([[burn, 'Sligh']]);
-		expect([...disk.files.keys()].sort()).toEqual(['Decks/Sligh.json', 'Unsorted.json']);
+		expect([...disk.files.keys()].sort()).toEqual(['Collection.json', 'Decks/Sligh.json']);
 	});
 
 	it('makes a copied file its own deck', async () => {
@@ -247,10 +246,8 @@ describe('starting over', () => {
 });
 
 describe('physical lists (#20)', () => {
-	const inBurn = () =>
-		readList(doc, burn)!.cards.map((c) => [c.name, c.LM_quantity, c.owned ?? 0, c.proxies ?? 0]);
-	const bolts = () =>
-		totalCollection(readCollection(doc), readLists(doc)).find((c) => c.id === '1')?.quantity_owned;
+	const inBurn = () => readList(doc, burn)!.cards.map((c) => [c.name, c.LM_quantity, c.owned ?? 0]);
+	const bolts = () => readCollection(doc).find((c) => c.id === '1')?.quantity_owned;
 
 	beforeEach(async () => {
 		setPhysical(doc, burn, true);
@@ -261,15 +258,15 @@ describe('physical lists (#20)', () => {
 		const text = disk.files.get('Decks/Burn.json')!;
 		expect(text).toContain('"physical": true');
 		expect(text).toContain('"count": 4, "owned": 3, "name": "Lightning Bolt"');
-		expect(disk.files.get('Unsorted.json')).toContain('"cards": []');
+		expect(disk.files.get('Collection.json')).toContain('"count": 3');
 	});
 
 	it('follow an edit of the owned copies', async () => {
-		edit('Decks/Burn.json', '"count": 4, "owned": 3', '"count": 4, "owned": 2, "proxies": 2');
+		edit('Decks/Burn.json', '"count": 4, "owned": 3', '"count": 4, "owned": 2');
 		await sync.folderChanged();
 		expect(inBurn()).toEqual([
-			['Lightning Bolt', 4, 2, 2],
-			['Shock', 2, 0, 0]
+			['Lightning Bolt', 4, 2],
+			['Shock', 2, 0]
 		]);
 		expect(clashes).toEqual([]);
 	});
@@ -288,38 +285,9 @@ describe('physical lists (#20)', () => {
 		disk.index = null;
 		await open().start();
 		expect(inBurn()).toEqual([
-			['Lightning Bolt', 4, 3, 0],
-			['Shock', 2, 0, 0]
+			['Lightning Bolt', 4, 3],
+			['Shock', 2, 0]
 		]);
 		expect(bolts()).toBe(3);
-	});
-});
-
-describe('the file the collection used to be in (#20)', () => {
-	const old = () => disk.files.get('Unsorted.json')!.replace('"format": 4', '"format": 3');
-
-	async function asBefore(edited: (text: string) => string) {
-		await sync.stop();
-		const index = JSON.parse(disk.index!);
-		index['Collection.json'] = { list: null, text: old() };
-		delete index['Unsorted.json'];
-		disk.index = JSON.stringify(index);
-		disk.files.set('Collection.json', edited(old()));
-		disk.files.delete('Unsorted.json');
-		await open().start();
-	}
-
-	it('is replaced, with what was edited in it meanwhile', async () => {
-		await asBefore((text) => text.replace('"count": 3', '"count": 5'));
-		expect([...disk.files.keys()].sort()).toEqual(['Decks/Burn.json', 'Unsorted.json']);
-		expect(readCollection(doc)[0].quantity_owned).toBe(5);
-		expect(clashes).toEqual([]);
-	});
-
-	it('stays while it cannot be read', async () => {
-		await asBefore(() => '{ broken');
-		expect(disk.files.get('Collection.json')).toBe('{ broken');
-		expect(problems).toHaveLength(1);
-		expect(readCollection(doc)[0].quantity_owned).toBe(3);
 	});
 });

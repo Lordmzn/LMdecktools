@@ -1,14 +1,16 @@
 /**
  * Which copies are where (#20).
  *
- * Every copy the user owns is in exactly one place: a **physical** list, which
- * stands for a real box or deck, or **Unsorted**, which holds the rest. The
- * collection is the sum of them all and is stored nowhere.
+ * The collection says how many copies of a printing the user has. Each copy is in
+ * one place: a **physical** list, which stands for a real box or deck, or
+ * **Unsorted**, which is whatever the lists leave over and is stored nowhere.
  *
- * In a physical list each entry says how many of its copies are owned and how many
- * are printed proxies. What is left over is to buy, and is worked out rather than
- * stored: a copy added on another device then turns up as one to buy, never as
- * one that nobody has.
+ * In a physical list each entry says how many of its copies are `owned`. The others
+ * are missing: to buy, or a proxy, which the app does not tell apart.
+ *
+ * Since the total is stored, putting a copy in a list never adds one. Two devices
+ * that are apart can still put the same copy in two lists. The lists then hold more
+ * than there are, which `disputesOf()` finds and the user settles.
  *
  * Pure module over plain arrays. `boxes.ts` moves copies in the document.
  */
@@ -16,18 +18,15 @@
 import { collectionKey, listKey } from './card-entry';
 import type { Card, CardList, CollectionCard } from './db';
 
-/** A list in an old backup file can come without cards. */
-type HeldList = Partial<Pick<CardList, 'cards'>>;
-
-/** Copies in a list that are neither owned nor a proxy. */
-export function toBuy(card: Pick<Card, 'LM_quantity' | 'owned' | 'proxies'>): number {
-	return Math.max(0, card.LM_quantity - (card.owned ?? 0) - (card.proxies ?? 0));
+/** Copies in a physical list that are not owned. */
+export function missingFrom(card: Pick<Card, 'LM_quantity' | 'owned'>): number {
+	return Math.max(0, card.LM_quantity - (card.owned ?? 0));
 }
 
 /** Owned copies in lists, by printing and finish. */
-export function ownedInLists(lists: HeldList[]): Map<string, number> {
+export function ownedInLists(lists: Pick<CardList, 'cards'>[]): Map<string, number> {
 	const counts = new Map<string, number>();
-	for (const { cards = [] } of lists) {
+	for (const { cards } of lists) {
 		for (const card of cards) {
 			if (!card.owned) continue;
 			const key = collectionKey(card);
@@ -37,32 +36,18 @@ export function ownedInLists(lists: HeldList[]): Map<string, number> {
 	return counts;
 }
 
-/** The collection: what is unsorted, plus what is owned in every list. */
-export function totalCollection(unsorted: CollectionCard[], lists: HeldList[]): CollectionCard[] {
-	const total = new Map(unsorted.map((card) => [collectionKey(card), { ...card }]));
-	for (const { cards = [] } of lists) {
-		for (const card of cards) {
-			if (!card.owned) continue;
-			const key = collectionKey(card);
-			const seen = total.get(key);
-			if (seen) {
-				seen.quantity_owned += card.owned;
-				continue;
-			}
-			const { LM_quantity: _q, owned, proxies: _p, section: _s, ...printing } = card;
-			total.set(key, { ...printing, quantity_owned: owned });
-		}
-	}
-	return [...total.values()];
-}
-
-/** What has to be unsorted for the collection to come to `total`. Never below zero. */
-export function unsortedFor(total: CollectionCard[], lists: HeldList[]): CollectionCard[] {
+/** The part of the collection that is in no physical list. */
+export function unsortedOf(
+	collection: CollectionCard[],
+	lists: Pick<CardList, 'cards'>[]
+): CollectionCard[] {
 	const placed = ownedInLists(lists);
-	return total.map((card) => ({
-		...card,
-		quantity_owned: Math.max(0, card.quantity_owned - (placed.get(collectionKey(card)) ?? 0))
-	}));
+	return collection
+		.map((card) => ({
+			...card,
+			quantity_owned: card.quantity_owned - (placed.get(collectionKey(card)) ?? 0)
+		}))
+		.filter((card) => card.quantity_owned > 0);
 }
 
 /** Some owned copies of a printing, and the list they are in. Null is Unsorted. */
@@ -88,6 +73,34 @@ export function placesOf(unsorted: CollectionCard[], lists: CardList[]): Map<str
 		for (const card of list.cards) add(collectionKey(card), list.id!, list.name, card.owned ?? 0);
 	}
 	return places;
+}
+
+/** A printing of which the physical lists hold more copies than there are. */
+export interface Dispute {
+	/** By `collectionKey()`. */
+	key: string;
+	card: Pick<Card, 'id' | 'name' | 'set' | 'collector_number' | 'is_foil'>;
+	/** How many the collection says there are. */
+	total: number;
+	/** How many the lists say they hold. */
+	placed: number;
+	places: Place[];
+}
+
+/** What only the user can settle: which list really has the copy, or that there are more. */
+export function disputesOf(collection: CollectionCard[], lists: CardList[]): Dispute[] {
+	const totals = new Map(collection.map((card) => [collectionKey(card), card.quantity_owned]));
+	const places = placesOf([], lists);
+	const cards = new Map(
+		lists.flatMap((list) => list.cards).map((card) => [collectionKey(card), card])
+	);
+	const disputes: Dispute[] = [];
+	for (const [key, placed] of ownedInLists(lists)) {
+		const total = totals.get(key) ?? 0;
+		if (placed <= total) continue;
+		disputes.push({ key, card: cards.get(key)!, total, placed, places: places.get(key)! });
+	}
+	return disputes.sort((a, b) => a.card.name.localeCompare(b.card.name));
 }
 
 type Matching = Pick<CardList, 'cardMatching' | 'languageMatching'>;
@@ -132,7 +145,7 @@ export function planClaims(
 	unsorted: CollectionCard[]
 ): Claim[] {
 	const left = new Map(unsorted.map((card) => [collectionKey(card), card.quantity_owned]));
-	const short = new Map(list.cards.map((card) => [listKey(card), toBuy(card)]));
+	const short = new Map(list.cards.map((card) => [listKey(card), missingFrom(card)]));
 	const claims: Claim[] = [];
 
 	const take = (entry: Card, from: CollectionCard) => {

@@ -29,7 +29,7 @@ import {
 	removeList,
 	removeListCard,
 	setCollectionQuantity,
-	setListCardCopies,
+	setListCardOwned,
 	setListCardQuantity,
 	updateList,
 	upsertCollectionCard,
@@ -45,12 +45,12 @@ export interface ClashOption {
 	value: ClashValue;
 }
 
-/** Which number of an entry. The last two are only in physical lists (#20). */
-export type CountKind = 'count' | 'owned' | 'proxies';
+/** Which number of an entry. The second is only in physical lists (#20). */
+export type CountKind = 'count' | 'owned';
 
-/** What is asked. `list` is null for the unsorted cards. */
+/** What is asked. `list` is null for the collection. */
 export type ClashSubject =
-	| { kind: 'owned' | 'proxies'; list: string; key: string }
+	| { kind: 'owned'; list: string; key: string }
 	| { kind: 'count'; list: string | null; key: string }
 	| { kind: 'name'; list: string }
 	| { kind: 'deck'; list: string };
@@ -111,7 +111,7 @@ export function countPath(list: string | null, key: string, kind: CountKind = 'c
 
 function subjectOf(path: string): ClashSubject {
 	const [kind, list, key] = path.split('/');
-	if (kind === 'owned' || kind === 'proxies') return { kind, list, key };
+	if (kind === 'owned') return { kind, list, key };
 	if (kind === 'count') return { kind, list: list || null, key };
 	return { kind: kind as 'name' | 'deck', list };
 }
@@ -127,10 +127,8 @@ export function sharedOf(doc: Y.Doc): Shared {
 		shared[pathOf({ kind: 'deck', list })] = name;
 		cardsOf(yList)?.forEach((card, key) => {
 			shared[pathOf({ kind: 'count', list, key })] = card.get('LM_quantity') as number;
-			for (const kind of ['owned', 'proxies'] as const) {
-				const count = card.get(kind) as number | undefined;
-				if (count) shared[pathOf({ kind, list, key })] = count;
-			}
+			const owned = card.get('owned') as number | undefined;
+			if (owned) shared[pathOf({ kind: 'owned', list, key })] = owned;
 		});
 	});
 	return shared;
@@ -211,18 +209,16 @@ export function findClashes(mine: Side, theirs: Side, shared: Shared): Finding[]
 			compareValues(path, [values[0], values[1]], [changed[0], changed[1]], card);
 			if (list === null || gone !== -1) continue;
 
-			for (const kind of ['owned', 'proxies'] as const) {
-				const copies = cards.map((c) => (c!.get(kind) as number | undefined) ?? 0);
-				if (!copies[0] && !copies[1]) continue;
-				const edited = cards.map((c, i) => isNew[i] || !hasSeen(sides[1 - i].doc, c!, kind));
-				compareValues(
-					pathOf({ kind, list, key }),
-					[copies[0], copies[1]],
-					[edited[0], edited[1]],
-					card,
-					path
-				);
-			}
+			const owned = cards.map((c) => (c!.get('owned') as number | undefined) ?? 0);
+			if (!owned[0] && !owned[1]) continue;
+			const edited = cards.map((c, i) => isNew[i] || !hasSeen(sides[1 - i].doc, c!, 'owned'));
+			compareValues(
+				pathOf({ kind: 'owned', list, key }),
+				[owned[0], owned[1]],
+				[edited[0], edited[1]],
+				card,
+				path
+			);
 		}
 	};
 
@@ -375,11 +371,11 @@ function setValue(doc: Y.Doc, path: string, value: ClashValue, known?: ClashCard
 		return;
 	}
 
-	if (subject.kind !== 'count') {
-		const { kind, list, key } = subject;
+	if (subject.kind === 'owned') {
+		const { list, key } = subject;
 		const count = (value as number | null) ?? 0;
-		setListCardCopies(doc, list, key, kind, count);
-		cardsOf(listsOf(doc).get(list))?.get(key)?.set(kind, count);
+		setListCardOwned(doc, list, key, count);
+		cardsOf(listsOf(doc).get(list))?.get(key)?.set('owned', count);
 		return;
 	}
 
@@ -407,17 +403,14 @@ function setValue(doc: Y.Doc, path: string, value: ClashValue, known?: ClashCard
 function restoreDeck(doc: Y.Doc, id: string, encoded: string): void {
 	const snapshot = decodeSnapshot(encoded);
 	createList(doc, snapshot.name, { ...snapshot, id });
-	// The device that deleted it put its cards back in Unsorted (#20).
+	// Its cards may be in another list by now (#20).
 	replaceCards(
 		doc,
 		id,
 		new Map(
 			snapshot.cards.map((line) => {
 				const card = toStoredListCard(toCard(line), line.count);
-				return [
-					listKey(card),
-					{ ...card, owned: line.owned ?? 0, proxies: line.proxies ?? 0 } as Card
-				];
+				return [listKey(card), { ...card, owned: line.owned ?? 0 } as Card];
 			})
 		)
 	);

@@ -25,8 +25,8 @@
 		if (part.renamedFrom !== undefined) {
 			notes.push(m.versions_deck_renamed({ name: part.renamedFrom }));
 		}
-		if (part.became === 'physical') notes.push(m.versions_deck_now_physical());
-		if (part.became === 'idea') notes.push(m.versions_deck_now_idea());
+		if (part.physical === true) notes.push(m.versions_deck_now_physical());
+		if (part.physical === false) notes.push(m.versions_deck_not_physical());
 		return notes.join(' · ');
 	}
 </script>

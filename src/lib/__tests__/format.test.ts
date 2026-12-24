@@ -221,11 +221,11 @@ describe('format 4', () => {
 		const { cardLists } = parseImportFile(fixture('format-4.ydelta'));
 		expect(cardLists[0].physical).toBe(true);
 		expect(cardLists[0].cards).toContainEqual(
-			expect.objectContaining({ id: GUIDE_ID, LM_quantity: 3, owned: 1, proxies: 1 })
+			expect.objectContaining({ id: GUIDE_ID, LM_quantity: 3, owned: 2 })
 		);
 	});
 
-	it('takes every older list for an idea, so what is owned stays the same', () => {
+	it('takes no older list for a physical one, and changes nothing else', () => {
 		const doc = new Y.Doc();
 		Y.applyUpdate(doc, fixture('format-3.ydelta'));
 		const before = [readCollection(doc), readLists(doc)];

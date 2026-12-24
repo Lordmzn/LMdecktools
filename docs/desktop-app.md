@@ -196,14 +196,10 @@ LM Deck Tools/
   Decks/
     Burn.json
     Atraxa.json
-  Unsorted.json
+  Collection.json
   .history/          hidden, holds the saved versions
   .data/             hidden, holds the sync data
 ```
-
-`Unsorted.json` holds the owned cards that are in no physical list (#20). The
-collection is those plus the owned cards in every physical list, so no file repeats
-it. Until format 4 this file was `Collection.json`, which the app replaces.
 
 Each card takes one line, so a file reads like a decklist. Lines in a deck file
 also name the section:
@@ -212,8 +208,8 @@ also name the section:
 {"count": 4, "name": "Lightning Bolt", "set": "lea", "number": "161", "foil": false, "section": "main"}
 ```
 
-In a physical list a line also says `"owned"` and `"proxies"`, and the file starts with
-`"physical": true`. Whatever `"count"` has beyond those two is still to buy.
+In a physical list a line also says `"owned"`, and the file starts with
+`"physical": true` (#20). `Collection.json` has every owned card, wherever it is.
 
 - **Opening and copying** the files works with any program, and normal backups
   cover the whole folder.
@@ -222,7 +218,7 @@ In a physical list a line also says `"owned"` and `"proxies"`, and the file star
 - **A broken file** is left alone. The app says what is wrong and keeps its own
   copy of the deck.
 - **Renaming a file** renames the deck. **Copying one** makes a second deck. The copy
-  is an idea and owns nothing, because copying a file does not copy cards.
+  is not physical and has no owned cards, because copying a file does not copy cards.
 - **Deleting a file does not delete the deck.** The app writes it again, because a
   missing file is more often an accident. Decks are deleted in the app.
 - **A typed line needs only a name.** The app looks up the rest, then rewrites the
@@ -291,13 +287,31 @@ Five _proposed_ rules keep later changes safe:
    release that cannot read them fails before it ships.
 
 Format 4 (#20) says which copies sit in which list. It only added fields: a list can
-be `physical`, and an entry in it has `owned` and `proxies`. What the format called
-the collection became the unsorted cards. That kept its meaning for older data, in
-which no list was physical.
+be `physical`, and an entry in it has `owned`. The rest is under
+[Physical lists](#physical-lists-20).
 
-One case is not caught. Two devices that are apart can put the same unsorted copy in
-two different lists. If both end with the same unsorted count, the app sees no clash,
-and the collection counts that copy twice until one of the lists is corrected.
+## Physical lists (#20)
+
+A list is physical or it is not. A physical one is a real deck or box, and only
+physical lists hold owned cards.
+
+| Decision | Why |
+| --- | --- |
+| The collection stores how many copies there are in all. A physical list says how many of them it has. Whatever no list has is "Unsorted", which is worked out. | Moving a card then never changes the total, on any device. |
+| A copy that is not owned is an exception inside the deck, and counts as missing. A separate wanted list was the alternative. | The deck stays one list, and what is missing can be exported from it. |
+| A proxy is such an exception. The app does not track which ones are proxies. | Knowing that the real card is not there is enough. |
+| A list takes only free copies. If they are all in other decks, the card is missing and the app names those decks. | One copy cannot be in two decks. |
+
+**Two devices that are apart can put the same copy in two lists.** After the sync the
+lists hold more copies than there are. The collection still counts the copy once, and
+both devices show the card with three kinds of answer: it is not in this list, it is
+not in that one, or there really are that many copies. Nothing is chosen silently.
+The same happens when one device removes a card that the other put in a deck.
+
+The question is worked out from the counts instead of being stored, so an answer
+given on one device closes it on all of them. The first version of the design stored the
+unsorted copies instead of the total. That was dropped because the double count above
+could then not be noticed.
 
 ## Still open
 
