@@ -36,6 +36,7 @@ type state struct {
 	KeyDER  []byte            `json:"keyDER"`
 	Pwd     string            `json:"pwd"`
 	Token   string            `json:"token"`
+	Host    string            `json:"host"` // see mdns.go
 	Phones  map[string]*phone `json:"phones"`
 	Log     []string          `json:"log"`
 
@@ -87,6 +88,9 @@ func loadState(dir string) (*state, error) {
 		if err := s.create(); err != nil {
 			return nil, err
 		}
+	}
+	if s.Host == "" {
+		s.Host = newHostName()
 	}
 	key, err := x509.ParseECPrivateKey(s.KeyDER)
 	if err != nil {

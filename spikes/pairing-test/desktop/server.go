@@ -225,7 +225,7 @@ func (s *server) invite(page string) string {
 	s.st.mu.Lock()
 	defer s.st.mu.Unlock()
 	raw, _ := json.Marshal(map[string]any{
-		"v": 1, "h": s.host, "a": lanAddrs(), "p": s.port,
+		"v": 1, "h": s.st.Host, "a": lanAddrs(), "p": s.port,
 		"f": s.st.fp, "k": s.st.Pwd, "t": s.st.Token,
 	})
 	return page + "#p=" + base64.RawURLEncoding.EncodeToString(raw)
