@@ -232,6 +232,10 @@
 	"compare_tab_both": "Both ({count})",
 	"compare_tab_only_b": "Only B ({count})",
 	"compare_no_cards": "No cards",
+	"compare_create_list": "New list from these",
+	"compare_new_list_difference": "{kept} without {removed}",
+	"compare_new_list_both": "{a} and {b}",
+	"compare_notify_list_created": "Created the list “{name}”",
 
 	"diagnostics_meta_title": "Diagnostics · LM Deck Tools",
 	"diagnostics_meta_description": "Errors this app recorded on your device. Read them, export them, or open a pre-filled GitHub issue — nothing leaves your device on its own.",

@@ -232,6 +232,10 @@
 	"compare_tab_both": "Entrambe ({count})",
 	"compare_tab_only_b": "Solo B ({count})",
 	"compare_no_cards": "Nessuna carta",
+	"compare_create_list": "Nuova lista da queste",
+	"compare_new_list_difference": "{kept} senza {removed}",
+	"compare_new_list_both": "{a} e {b}",
+	"compare_notify_list_created": "Creata la lista “{name}”",
 
 	"diagnostics_meta_title": "Diagnostica · LM Deck Tools",
 	"diagnostics_meta_description": "Gli errori che questa app ha registrato sul tuo dispositivo. Leggili, esportali o apri una segnalazione GitHub precompilata — da qui non parte nulla da solo.",

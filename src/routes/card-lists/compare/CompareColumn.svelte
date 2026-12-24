@@ -15,6 +15,8 @@
 		showBothQuantities?: boolean;
 		nameA?: string;
 		nameB?: string;
+		/** Turn this column into a list of its own; absent when nothing may be written. */
+		onCreateList?: () => void;
 	}
 
 	let {
@@ -23,7 +25,8 @@
 		cards,
 		showBothQuantities = false,
 		nameA = 'A',
-		nameB = 'B'
+		nameB = 'B',
+		onCreateList
 	}: Props = $props();
 
 	const colorMap: Record<
@@ -77,6 +80,11 @@
 	{#if cards.length === 0}
 		<p class="py-6 text-center text-sm text-slate-500">{m.compare_no_cards()}</p>
 	{:else}
+		{#if onCreateList}
+			<button onclick={onCreateList} class="btn btn-quiet btn-sm mb-3 self-start">
+				{m.compare_create_list()}
+			</button>
+		{/if}
 		<div class="space-y-2">
 			{#each cards as { card, quantityA, quantityB } (card.id + card.name)}
 				<!-- Art comes from the local facts cache, not from the saved record (#84) -->

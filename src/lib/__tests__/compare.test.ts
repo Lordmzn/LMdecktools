@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareCardLists, exportCompareToText } from '../compare';
+import { cardsForNewList, compareCardLists, exportCompareToText } from '../compare';
 import type { Card } from '../db';
 
 function makeCard(overrides: Partial<Card> & { name: string; id: string }): Card {
@@ -154,9 +154,15 @@ describe('compareCardLists', () => {
 describe('exportCompareToText', () => {
 	it('formats all three sections', () => {
 		const result = {
-			onlyInA: [{ card: makeCard({ id: '1', name: 'Bolt' }), quantityA: 4, quantityB: 0 }],
-			inBoth: [{ card: makeCard({ id: '2', name: 'Island' }), quantityA: 2, quantityB: 3 }],
-			onlyInB: [{ card: makeCard({ id: '3', name: 'Swamp' }), quantityA: 0, quantityB: 1 }]
+			onlyInA: [
+				{ card: makeCard({ id: '1', name: 'Bolt' }), quantityA: 4, quantityB: 0, rows: [] }
+			],
+			inBoth: [
+				{ card: makeCard({ id: '2', name: 'Island' }), quantityA: 2, quantityB: 3, rows: [] }
+			],
+			onlyInB: [
+				{ card: makeCard({ id: '3', name: 'Swamp' }), quantityA: 0, quantityB: 1, rows: [] }
+			]
 		};
 		const text = exportCompareToText(result, 'Deck A', 'Deck B');
 		expect(text).toContain('# Only in Deck A');
@@ -171,5 +177,27 @@ describe('exportCompareToText', () => {
 		const result = { onlyInA: [], inBoth: [], onlyInB: [] };
 		const text = exportCompareToText(result, 'A', 'B');
 		expect(text).toContain('(none)');
+	});
+});
+
+describe('cardsForNewList', () => {
+	const lea = makeCard({ id: 'lea', name: 'Lightning Bolt', LM_quantity: 1 });
+	const m10 = makeCard({ id: 'm10', name: 'Lightning Bolt', LM_quantity: 3 });
+
+	it('carries a difference over with its printings and quantities', () => {
+		const { onlyInA } = compareCardLists([lea, m10], [], 'generic', 'any');
+		expect(onlyInA).toHaveLength(1);
+		expect(cardsForNewList(onlyInA)).toEqual([lea, m10]);
+	});
+
+	it('takes only what both lists share', () => {
+		const b = [makeCard({ id: 'other', name: 'Lightning Bolt', LM_quantity: 2 })];
+		const { inBoth } = compareCardLists([lea, m10], b, 'generic', 'any');
+		expect(cardsForNewList(inBoth)).toEqual([lea, { ...m10, LM_quantity: 1 }]);
+	});
+
+	it('keeps the quantity of a card found only in the second list', () => {
+		const { onlyInB } = compareCardLists([], [m10], 'specific', 'any');
+		expect(cardsForNewList(onlyInB)).toEqual([m10]);
 	});
 });

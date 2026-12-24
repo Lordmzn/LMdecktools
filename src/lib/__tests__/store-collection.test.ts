@@ -17,6 +17,7 @@ import { buildCollectionIndex, checkOwnership, mergeCardsIntoCollection } from '
 import {
 	addAllToCollection,
 	addToCollection,
+	createListFromCards,
 	createNewCardList,
 	currentDocument,
 	replaceListCards,
@@ -366,5 +367,28 @@ describe('mergeCardsIntoCollection', () => {
 		}));
 
 		expect(collection[0].name).toBe('converted');
+	});
+});
+
+describe('createListFromCards', () => {
+	it('creates, names, fills and selects the list in one transaction', async () => {
+		await freshDB();
+		await createNewCardList();
+
+		const count = await countTransactions(() =>
+			createListFromCards('A without B', [listCard('bolt', 'Lightning Bolt', 4)], {
+				cardMatching: 'specific',
+				languageMatching: 'strict'
+			})
+		);
+
+		expect(count).toBe(1);
+		expect(store.savedCardLists).toHaveLength(2);
+		expect(store.currentCardList).toMatchObject({
+			name: 'A without B',
+			cardMatching: 'specific',
+			languageMatching: 'strict',
+			cards: [{ id: 'bolt', LM_quantity: 4 }]
+		});
 	});
 });

@@ -180,4 +180,15 @@ test.describe('Compare page toggles', () => {
 		await expect(page.locator('text=0 only in A')).toBeVisible();
 		await expect(page.locator('text=0 only in B')).toBeVisible();
 	});
+
+	test('a column becomes a list of its own', async ({ page }) => {
+		// 4 in one list and 2 in the other: they share 2.
+		await page.getByRole('button', { name: 'New list from these' }).first().click();
+		await expect(page.locator('.animate-slide-in')).toContainText('Created the list');
+		await waitForToastGone(page);
+
+		await spaGoto(page, '/card-lists');
+		await expect(page.locator('h2').first()).toHaveText('List Alpha and List M10');
+		await expect(page.locator('[data-testid="list-cards"]')).toContainText('2×');
+	});
 });

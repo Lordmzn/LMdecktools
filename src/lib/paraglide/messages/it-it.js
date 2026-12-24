@@ -1769,6 +1769,38 @@ export const compare_no_cards = () => `Nessuna carta`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const compare_create_list = () => `Nuova lista da queste`
+
+
+/**
+ * @param {{ kept: NonNullable<unknown>, removed: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_difference = (params) => `${params.kept} senza ${params.removed}`
+
+
+/**
+ * @param {{ a: NonNullable<unknown>, b: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_both = (params) => `${params.a} e ${params.b}`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_notify_list_created = (params) => `Creata la lista “${params.name}”`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const diagnostics_meta_title = () => `Diagnostica · LM Deck Tools`
 
 

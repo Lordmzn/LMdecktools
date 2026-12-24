@@ -1787,6 +1787,29 @@ export async function createNewCardList() {
 }
 
 /**
+ * A new list holding `cards`, selected (#22). One transaction, so another tab
+ * or a synced device never sees the list before it has its name and cards.
+ */
+export async function createListFromCards(
+	name: string,
+	cards: Card[],
+	params: Partial<OwnershipCheckParams> = {}
+): Promise<CardList> {
+	assertWritable();
+	const current = requireDoc();
+
+	const id = current.transact(() => {
+		const created = docCreateList(current, name, params);
+		writeListCards(current, created, cards);
+		return created;
+	});
+	store.currentCardListId = id;
+	await Promise.resolve();
+
+	return docReadList(current, id) as CardList;
+}
+
+/**
  * Reconcile one list's cards to exactly this array.
  *
  * Per-card operations rather than a whole-row rewrite: two replicas touching
@@ -1795,8 +1818,15 @@ export async function createNewCardList() {
  * and therefore propagates.
  */
 export async function replaceListCards(listId: string, cards: Card[]): Promise<void> {
-	const current = requireDoc();
+	writeListCards(requireDoc(), listId, cards);
 
+	// Every mutator settles with the runes already rebuilt: the observer's
+	// microtask was queued inside the transaction above, so it runs before this
+	// continuation does. Callers get one contract, not two.
+	await Promise.resolve();
+}
+
+function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
 	// A list holds each printing once — it is a map keyed by card id. An import
 	// that names the same printing on two lines means four copies plus three,
 	// not "three, and forget the four", so duplicates accumulate here rather
@@ -1820,11 +1850,6 @@ export async function replaceListCards(listId: string, cards: Card[]): Promise<v
 			docUpsertListCard(current, listId, card, card.LM_quantity);
 		}
 	});
-
-	// Every mutator settles with the runes already rebuilt: the observer's
-	// microtask was queued inside the transaction above, so it runs before this
-	// continuation does. Callers get one contract, not two.
-	await Promise.resolve();
 }
 
 /** Delete the selected list. The tombstone is what makes it stay deleted. */
