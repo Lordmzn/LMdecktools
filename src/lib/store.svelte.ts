@@ -13,6 +13,15 @@ import {
 import { detectInstallContext, type InstallContext } from './install-context';
 import { requestPersistentStorage } from './storage-persistence';
 import { getOrCreateDeviceId, getCopyRegistry, recordCopy, type CopyEntry } from './copy-registry';
+import {
+	addSearch,
+	clearSearches,
+	loadSearches,
+	removeSearch,
+	type SearchEntry
+} from './search-history';
+import type { SearchMode } from './scryfall';
+import { extractPrices, isPriceChoice, isPriceStale, type PriceChoice, type Prices } from './price';
 export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
@@ -1231,6 +1240,8 @@ class Store implements StoreInterface {
 	 * refetched when missing. Components read it through `cardFactsOf()`.
 	 */
 	cardFacts = $state<CardFactsIndex>({});
+	/** Which price the cards show (#95). A choice of this device, never synced. */
+	priceField = $state<PriceChoice>('none');
 
 	// Collection state
 	collection = $state<CollectionCard[]>([]);
@@ -1361,6 +1372,76 @@ async function cacheCardFacts(cards: unknown[], target: IDBDatabase | null = db)
 	}
 }
 
+// ==================== PRICES (#95) ====================
+
+/** A card's prices: its own when fresh from Scryfall, else the cached ones. */
+export function cardPricesOf(card: { id?: string } | null | undefined): Prices | null {
+	if (!card?.id) return null;
+	return extractPrices(card) ?? store.cardFacts[card.id]?.prices ?? null;
+}
+
+/**
+ * Remember the prices of cards that Scryfall has just returned. Only for those:
+ * an old backup file can carry prices too, and stamping them as fetched now
+ * would pass months-old numbers off as today's.
+ */
+async function cachePrices(cards: any[]): Promise<void> {
+	if (store.priceField === 'none') return;
+
+	const priced: CardFacts[] = [];
+	for (const card of cards) {
+		const prices = extractPrices(card);
+		if (!prices) continue;
+		const known = store.cardFacts[card.id] ?? extractCardFacts(card) ?? { id: card.id };
+		priced.push({ ...$state.snapshot(known), prices, prices_at: Date.now() });
+	}
+	if (priced.length === 0) return;
+
+	const next = { ...store.cardFacts };
+	for (const facts of priced) next[facts.id] = facts;
+	store.cardFacts = next;
+
+	if (!db) return;
+	try {
+		await putCardFacts(db, priced);
+	} catch (error) {
+		logAppError('indexeddb', error, { operation: 'cachePrices', count: priced.length });
+	}
+}
+
+/** The cards whose price is missing or a day old, each once. */
+export function stalePriceIds(cards: { id?: string }[]): string[] {
+	const now = Date.now();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const ids = new Set(cards.map((card) => card.id).filter((id) => id !== undefined));
+	return [...ids].filter((id) => isPriceStale(store.cardFacts[id]?.prices_at, now));
+}
+
+/** Fetch the prices that are due. Returns how many could not be fetched. */
+export async function refreshPrices(cards: { id?: string }[]): Promise<number> {
+	const due = stalePriceIds(cards);
+	if (due.length === 0) return 0;
+
+	const { found } = await fetchCardsByIds(due);
+	await cachePrices([...found.values()]);
+	return due.length - found.size;
+}
+
+/** Choose the price to show. Kept for the next visit only if a database is open. */
+export async function setPriceField(field: PriceChoice): Promise<void> {
+	store.priceField = field;
+	if (!db || store.isReadOnly) return;
+	await putMetadata(db, 'priceField', field).catch((error) =>
+		logAppError('indexeddb', error, { operation: 'setPriceField' })
+	);
+}
+
+async function loadPriceField(): Promise<void> {
+	if (!db) return;
+	const saved = await getMetadata(db, 'priceField').catch(() => null);
+	if (isPriceChoice(saved?.value)) store.priceField = saved.value;
+}
+
 /** Every card currently held, list cards and collection alike. */
 function allHeldCards(): { id?: string }[] {
 	return [...store.collection, ...store.savedCardLists.flatMap((list) => list.cards)];
@@ -1385,8 +1466,9 @@ export async function hydrateCardFacts(): Promise<void> {
 
 	hydrating = true;
 	try {
-		const { found } = await fetchCardsByIds(missing, undefined, { pauseMs: 100 });
+		const { found } = await fetchCardsByIds(missing);
 		await cacheCardFacts([...found.values()]);
+		await cachePrices([...found.values()]);
 	} finally {
 		hydrating = false;
 	}
@@ -1422,6 +1504,7 @@ async function loadCardData(options: { persist?: boolean } = {}): Promise<boolea
 		return false;
 	}
 	await loadCardFactsIndex();
+	await loadPriceField();
 	void hydrateCardFacts();
 	return true;
 }
@@ -1575,6 +1658,8 @@ export async function clearDB() {
 	const guid = crypto.randomUUID();
 	await putMetadata(_db, GUID_KEY, guid);
 	await putMetadata(_db, 'last_clear', Date.now());
+	// What the user searched for is a record of them, unlike the two caches above.
+	await clearSearches(_db);
 
 	store.currentCardListId = null;
 	await openDocument({
@@ -2285,6 +2370,8 @@ export async function importSiblingFile(
 
 const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
 const SCRYFALL_BATCH_SIZE = 75;
+/** Scryfall allows two of these requests a second and answers more with a 429. */
+const SCRYFALL_BATCH_PAUSE_MS = 500;
 
 /**
  * Batch-fetch cards by name using Scryfall's /cards/collection endpoint.
@@ -2317,6 +2404,10 @@ async function fetchCardsByName(
 	for (let i = 0; i < uniqueNames.length; i += SCRYFALL_BATCH_SIZE) {
 		const chunk = uniqueNames.slice(i, i + SCRYFALL_BATCH_SIZE);
 		const identifiers = chunk.map((name) => ({ name }));
+
+		if (i > 0) {
+			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
+		}
 
 		try {
 			const response = await fetch(SCRYFALL_COLLECTION_URL, {
@@ -2361,11 +2452,7 @@ async function fetchCardsByName(
  */
 async function fetchCardsByIds(
 	ids: string[],
-	onProgress?: (fetched: number, total: number) => void,
-	// `pauseMs` is for the unattended caller (fact hydration): a user-triggered
-	// import is one deliberate action and goes at full speed, but a background
-	// refill of the facts cache should not machine-gun Scryfall on page load.
-	options: { pauseMs?: number } = {}
+	onProgress?: (fetched: number, total: number) => void
 ): Promise<{ found: Map<string, any>; notFound: string[] }> {
 	const uniqueIds = [...new Set(ids)];
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
@@ -2378,8 +2465,8 @@ async function fetchCardsByIds(
 		const chunk = uniqueIds.slice(i, i + SCRYFALL_BATCH_SIZE);
 		const identifiers = chunk.map((id) => ({ id }));
 
-		if (i > 0 && options.pauseMs) {
-			await new Promise((resolve) => setTimeout(resolve, options.pauseMs));
+		if (i > 0) {
+			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
 		}
 
 		try {
@@ -2437,6 +2524,10 @@ async function fetchCardsByPrinting(
 	const totalBatches = Math.ceil(wanted.length / SCRYFALL_BATCH_SIZE);
 
 	for (let i = 0; i < wanted.length; i += SCRYFALL_BATCH_SIZE) {
+		if (i > 0) {
+			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
+		}
+
 		const identifiers = wanted.slice(i, i + SCRYFALL_BATCH_SIZE);
 		try {
 			const response = await fetch(SCRYFALL_COLLECTION_URL, {
@@ -2462,6 +2553,58 @@ async function fetchCardsByPrinting(
 	return found;
 }
 
+// ==================== SEARCH HISTORY (#81) ====================
+//
+// None of these calls `ensureDB()`: searching works with no database at all, and
+// a search is no reason to create one. None throws either, because a lost entry
+// is not worth interrupting a search for.
+
+async function searchHistory(
+	operation: string,
+	run: (target: IDBDatabase) => Promise<SearchEntry[]>
+): Promise<SearchEntry[]> {
+	if (!db) return [];
+	try {
+		return await run(db);
+	} catch (error) {
+		logAppError('indexeddb', error, { operation });
+		return [];
+	}
+}
+
+/** Recent searches, most recent first. */
+export function loadSearchHistory(): Promise<SearchEntry[]> {
+	return searchHistory('loadSearchHistory', loadSearches);
+}
+
+/** Remember a search. A database opened read-only records nothing. */
+export async function recordSearch(query: string): Promise<void> {
+	if (store.isReadOnly) return;
+	await searchHistory('recordSearch', (target) => addSearch(target, query));
+}
+
+export function forgetSearch(query: string): Promise<SearchEntry[]> {
+	return searchHistory('forgetSearch', (target) => removeSearch(target, query));
+}
+
+export function clearSearchHistory(): Promise<SearchEntry[]> {
+	return searchHistory('clearSearchHistory', clearSearches);
+}
+
+/** The search mode last used on this device; basic until one is chosen (#80). */
+export async function loadSearchMode(): Promise<SearchMode> {
+	if (!db) return 'basic';
+	const saved = await getMetadata(db, 'searchMode').catch(() => null);
+	return saved?.value === 'advanced' ? 'advanced' : 'basic';
+}
+
+export async function saveSearchMode(mode: SearchMode): Promise<void> {
+	if (!db || store.isReadOnly) return;
+	await putMetadata(db, 'searchMode', mode).catch((error) =>
+		logAppError('indexeddb', error, { operation: 'saveSearchMode' })
+	);
+}
+
 // ==================== COLLECTION FUNCTIONS ====================
 //
 // Every mutator below writes to the document and stops. The runes are rebuilt
@@ -2482,6 +2625,7 @@ export async function addToCollection(card: any, quantity: number = 1) {
 	const current = requireDoc();
 
 	await cacheCardFacts([card]);
+	await cachePrices([card]);
 
 	const existing = docReadCollectionCard(current, collectionKey(card));
 	const owned = (existing?.quantity_owned ?? 0) + quantity;
@@ -2609,11 +2753,9 @@ async function resolveParsedCards(
 			? await fetchCardsByName(names, onProgress)
 			: { found: new Map<string, any>(), notFound: [] };
 
-	await cacheCardFacts([
-		...byIdResult.found.values(),
-		...printed.values(),
-		...byName.found.values()
-	]);
+	const fetched = [...byIdResult.found.values(), ...printed.values(), ...byName.found.values()];
+	await cacheCardFacts(fetched);
+	await cachePrices(fetched);
 
 	return {
 		cards: entries.map((entry) => {
@@ -2750,6 +2892,29 @@ export async function createNewCardList() {
 }
 
 /**
+ * A new list holding `cards`, selected (#22). One transaction, so another tab
+ * or a synced device never sees the list before it has its name and cards.
+ */
+export async function createListFromCards(
+	name: string,
+	cards: Card[],
+	params: Partial<OwnershipCheckParams> = {}
+): Promise<CardList> {
+	assertWritable();
+	const current = requireDoc();
+
+	const id = current.transact(() => {
+		const created = docCreateList(current, name, params);
+		writeListCards(current, created, cards);
+		return created;
+	});
+	store.currentCardListId = id;
+	await Promise.resolve();
+
+	return docReadList(current, id) as CardList;
+}
+
+/**
  * Reconcile one list's cards to exactly this array.
  *
  * Per-card operations rather than a whole-row rewrite: two replicas touching
@@ -2758,8 +2923,15 @@ export async function createNewCardList() {
  * and therefore propagates.
  */
 export async function replaceListCards(listId: string, cards: Card[]): Promise<void> {
-	const current = requireDoc();
+	writeListCards(requireDoc(), listId, cards);
 
+	// Every mutator settles with the runes already rebuilt: the observer's
+	// microtask was queued inside the transaction above, so it runs before this
+	// continuation does. Callers get one contract, not two.
+	await Promise.resolve();
+}
+
+function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
 	// A list holds each entry once — one printing, finish and section. An import
 	// that names the same one on two lines means four copies plus three,
 	// not "three, and forget the four", so duplicates accumulate here rather
@@ -2783,11 +2955,6 @@ export async function replaceListCards(listId: string, cards: Card[]): Promise<v
 			docUpsertListCard(current, listId, card, card.LM_quantity);
 		}
 	});
-
-	// Every mutator settles with the runes already rebuilt: the observer's
-	// microtask was queued inside the transaction above, so it runs before this
-	// continuation does. Callers get one contract, not two.
-	await Promise.resolve();
 }
 
 /** Delete the selected list. The tombstone is what makes it stay deleted. */
@@ -2864,6 +3031,7 @@ export async function addCardToList(card: any) {
 	// Unconditionally, even when the card is already in the list: the list may
 	// have come from a file whose facts this device has never seen (#84).
 	await cacheCardFacts([card]);
+	await cachePrices([card]);
 
 	const existing = liveList(listId)?.cards.find((item) => listKey(item) === listKey(card));
 	docUpsertListCard(requireDoc(), listId, card, (existing?.LM_quantity ?? 0) + 1);

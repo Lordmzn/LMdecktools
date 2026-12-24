@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import * as Y from 'yjs';
-import { persistedDocument } from './base';
+import { appStarted, persistedDocument } from './base';
 
 /**
  * Connecting to the desktop app (#11) and answering clashing edits (#123).
@@ -49,7 +49,7 @@ function databaseWithClashes(): Buffer {
 
 async function restore(page: Page) {
 	await page.goto('./card-lists');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	await page.getByTestId('db-modal-toggle').evaluate((button: HTMLElement) => button.click());
 	const tab = page.getByRole('button', { name: 'In-browser DB', exact: true });
 	if ((await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();

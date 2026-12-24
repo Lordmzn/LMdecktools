@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { appStarted } from './base';
 
 /** Saving a version of a deck and going back to it (#122). */
 
@@ -27,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 	});
 	await page.route('**/cards.scryfall.io/**', (route) => route.abort());
 	await page.goto('./card-lists');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	await page.getByTestId('db-modal-toggle').evaluate((button: HTMLElement) => button.click());
 	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
 	await page.getByRole('button', { name: 'Delete and Create New' }).click();

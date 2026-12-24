@@ -13,6 +13,8 @@ export interface ComparedCard {
 	quantityA: number;
 	/** Aggregated quantity in list B (0 if absent) */
 	quantityB: number;
+	/** The rows behind this entry, from the same list as `card` — one per printing. */
+	rows: Card[];
 }
 
 export interface CompareResult {
@@ -38,23 +40,30 @@ function cardKey(card: Card, matching: CardMatching, lang: LanguageMatching): st
 	return lang === 'strict' ? `${key}|${card.lang ?? ''}` : key;
 }
 
+interface CardGroup {
+	card: Card;
+	totalQty: number;
+	rows: Card[];
+}
+
 /**
  * Group cards by key, summing LM_quantity.
- * Returns a Map of key → { card, totalQty }.
+ * Returns a Map of key → { card, totalQty, rows }.
  */
 function groupCards(
 	cards: Card[],
 	matching: CardMatching,
 	lang: LanguageMatching
-): Map<string, { card: Card; totalQty: number }> {
-	const map = new Map<string, { card: Card; totalQty: number }>();
+): Map<string, CardGroup> {
+	const map = new Map<string, CardGroup>();
 	for (const c of cards) {
 		const key = cardKey(c, matching, lang);
 		const existing = map.get(key);
 		if (existing) {
 			existing.totalQty += c.LM_quantity;
+			existing.rows.push(c);
 		} else {
-			map.set(key, { card: c, totalQty: c.LM_quantity });
+			map.set(key, { card: c, totalQty: c.LM_quantity, rows: [c] });
 		}
 	}
 	return map;
@@ -76,22 +85,49 @@ export function compareCardLists(
 	const inBoth: ComparedCard[] = [];
 	const onlyInB: ComparedCard[] = [];
 
-	for (const [key, { card, totalQty }] of mapA) {
+	for (const [key, { card, totalQty, rows }] of mapA) {
 		const b = mapB.get(key);
 		if (b) {
-			inBoth.push({ card, quantityA: totalQty, quantityB: b.totalQty });
+			inBoth.push({ card, quantityA: totalQty, quantityB: b.totalQty, rows });
 		} else {
-			onlyInA.push({ card, quantityA: totalQty, quantityB: 0 });
+			onlyInA.push({ card, quantityA: totalQty, quantityB: 0, rows });
 		}
 	}
 
-	for (const [key, { card, totalQty }] of mapB) {
+	for (const [key, { card, totalQty, rows }] of mapB) {
 		if (!mapA.has(key)) {
-			onlyInB.push({ card, quantityA: 0, quantityB: totalQty });
+			onlyInB.push({ card, quantityA: 0, quantityB: totalQty, rows });
 		}
 	}
 
 	return { onlyInA, inBoth, onlyInB };
+}
+
+/**
+ * The cards of one bucket as rows for a new list (#22).
+ *
+ * Printings are kept as they were in the source list, even where generic
+ * matching shows them as one entry. For a card in both lists the quantity is
+ * what the two have in common — the smaller one — since 4 here and 2 there
+ * share 2.
+ */
+export function cardsForNewList(bucket: ComparedCard[]): Card[] {
+	const cards: Card[] = [];
+
+	for (const { quantityA, quantityB, rows } of bucket) {
+		let left =
+			quantityA > 0 && quantityB > 0
+				? Math.min(quantityA, quantityB)
+				: Math.max(quantityA, quantityB);
+		for (const row of rows) {
+			const quantity = Math.min(left, row.LM_quantity);
+			if (quantity <= 0) break;
+			cards.push({ ...row, LM_quantity: quantity });
+			left -= quantity;
+		}
+	}
+
+	return cards;
 }
 
 /**

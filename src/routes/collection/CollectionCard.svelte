@@ -4,6 +4,7 @@
 	import ClashBadge from '$lib/components/ClashBadge.svelte';
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
 	import { collectionKey } from '$lib/card-entry';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let { card, onAdd, onRemove, onUpdate, onFinish } = $props();
@@ -178,6 +179,7 @@
 			</div>
 		</div>
 	</div>
+	<CardPrice {card} />
 </div>
 
 <!-- Edit Quantity Modal -->

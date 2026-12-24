@@ -1,23 +1,35 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf, store } from '$lib/store.svelte';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import ClashBadge from '$lib/components/ClashBadge.svelte';
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
 	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
 	import * as m from '$lib/paraglide/messages';
 
-	let { card, owned, onRemove, onAddToCollection, onIncrement, onDecrement, onMove, disabled } =
-		$props<{
-			card: any;
-			owned: boolean;
-			onRemove: (card: any) => void;
-			onAddToCollection: (card: any) => void;
-			onIncrement: (card: any) => void;
-			onDecrement: (card: any) => void;
-			onMove: (card: any, to: { section?: Section; is_foil?: boolean }) => void;
-			disabled: boolean;
-		}>();
+	let {
+		card,
+		owned,
+		missing,
+		onRemove,
+		onAddToCollection,
+		onIncrement,
+		onDecrement,
+		onMove,
+		disabled
+	} = $props<{
+		card: any;
+		owned: boolean;
+		/** Copies the collection is short of. */
+		missing: number;
+		onRemove: (card: any) => void;
+		onAddToCollection: (card: any) => void;
+		onIncrement: (card: any) => void;
+		onDecrement: (card: any) => void;
+		onMove: (card: any, to: { section?: Section; is_foil?: boolean }) => void;
+		disabled: boolean;
+	}>();
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -165,8 +177,9 @@
 
 	<!-- Owned / Missing indicator -->
 	<div class="mt-1 text-xs font-medium {owned ? 'text-success' : 'text-warning'}">
-		{owned ? m.card_owned() : m.card_missing()}
+		{owned ? m.card_owned() : m.card_missing({ count: missing })}
 	</div>
+	<CardPrice {card} />
 
 	<!-- Section and finish: both are part of which entry this is (#121), so
 	     changing either moves its copies rather than editing a label. -->

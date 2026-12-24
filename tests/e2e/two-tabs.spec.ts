@@ -9,7 +9,7 @@
  * Before this, the two tabs forked silently and reconverged only on reload.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { appHref, persistedDocument } from './base';
+import { appStarted, appHref, persistedDocument } from './base';
 
 const MOCK_BOLT = {
 	id: 'bolt-id-001',
@@ -52,7 +52,7 @@ async function reset(page: Page) {
 		await drop('lmdecktools-doc');
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 }
 
 async function createDatabase(page: Page) {
@@ -96,7 +96,7 @@ test.describe('two tabs', () => {
 		const second = await context.newPage();
 		await mockScryfall(second);
 		await second.goto('./collection');
-		await second.waitForLoadState('networkidle');
+		await appStarted(second);
 
 		await addBoltToCollection(first);
 
@@ -116,7 +116,7 @@ test.describe('two tabs', () => {
 		const second = await context.newPage();
 		await mockScryfall(second);
 		await second.goto('./card-lists');
-		await second.waitForLoadState('networkidle');
+		await appStarted(second);
 
 		await spaGoto(first, '/card-lists');
 		await first.getByRole('button', { name: 'New List' }).click();
@@ -141,7 +141,7 @@ test.describe('two tabs', () => {
 		const second = await context.newPage();
 		await mockScryfall(second);
 		await second.goto('./collection');
-		await second.waitForLoadState('networkidle');
+		await appStarted(second);
 		await expect(second.getByText('Lightning Bolt').first()).toBeVisible({ timeout: 5000 });
 
 		// Two edits to the same card from two tabs. With a live channel they are
@@ -176,7 +176,7 @@ test.describe('two tabs', () => {
 		const second = await context.newPage();
 		await mockScryfall(second);
 		await second.goto('./collection');
-		await second.waitForLoadState('networkidle');
+		await appStarted(second);
 		await expect(second.getByText('Lightning Bolt').first()).toBeVisible({ timeout: 5000 });
 
 		await first.getByRole('button', { name: 'Remove one' }).first().click();
@@ -197,7 +197,7 @@ test.describe('two tabs', () => {
 
 		const second = await context.newPage();
 		await second.goto('./');
-		await second.waitForLoadState('networkidle');
+		await appStarted(second);
 
 		// `navigator.locks.query()` is the browser's own answer, not the app's
 		// opinion of itself: one exclusive holder, one waiting.

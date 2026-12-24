@@ -3,6 +3,7 @@
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
 	import UpdateModal from '$lib/components/UpdateModal.svelte';
 	import { store } from '$lib/store.svelte';
+	import PriceSelect from '$lib/components/PriceSelect.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let checking = $state(false);
@@ -88,6 +89,9 @@
 					</li>
 					<li>
 						<LanguageSwitcher />
+					</li>
+					<li>
+						<PriceSelect />
 					</li>
 				</ul>
 				<div class="flex flex-wrap items-center gap-x-1.5 text-sm text-slate-400">

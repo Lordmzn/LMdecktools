@@ -38,7 +38,7 @@
 <header
 	class="sticky top-0 z-40 border-b border-orange-500/[0.08] bg-slate-950/80 backdrop-blur-xl backdrop-saturate-150"
 >
-	<div class="flex h-[60px] items-center justify-between px-4 sm:px-8">
+	<div class="flex h-[60px] items-center justify-between px-3 sm:px-8">
 		<!-- Logo + Tab Navigation -->
 		<HeaderNav />
 
@@ -47,7 +47,7 @@
 			<CopyCounter onclick={openCount} />
 			<button
 				onclick={toggleDBModal}
-				class="relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-semibold tracking-tight transition-all duration-200 sm:min-h-0 sm:px-3 {store.dbMode ===
+				class="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-semibold tracking-tight transition-all duration-200 sm:min-h-0 sm:px-3 {store.dbMode ===
 				'active'
 					? 'bg-orange-500 text-slate-950 shadow-[0_2px_16px_rgba(249,115,22,0.3)] hover:bg-orange-600'
 					: store.dbMode === 'peek'
@@ -133,19 +133,34 @@
 						</g>
 					</svg>
 				{/if}
-				<span>
+				<!-- With a database open the copy badge sits next to this button, and on a
+				     phone the two together ran over the navigation (#113). The icon and
+				     colour already say which state it is, so the word goes and stays only
+				     as the accessible name. "Choose DB" keeps its word: it is the first
+				     thing a new visitor has to find, and there is no badge beside it. -->
+				<span class={store.dbMode === 'none' ? '' : 'max-sm:sr-only'}>
 					{#if store.dbMode === 'active'}{m.header_db_active()}
 					{:else if store.dbMode === 'peek'}{m.header_db_peek()}
 					{:else}{m.header_db_none()}
 					{/if}
 				</span>
 				{#if showStartupModal}
-					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<svg
+						class="hidden h-4 w-4 sm:block"
+						fill="none"
+						stroke="currentColor"
+						viewBox="0 0 24 24"
+					>
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"
 						></path>
 					</svg>
 				{:else}
-					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<svg
+						class="hidden h-4 w-4 sm:block"
+						fill="none"
+						stroke="currentColor"
+						viewBox="0 0 24 24"
+					>
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"
 						></path>
 					</svg>

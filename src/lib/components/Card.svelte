@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { store, cardFactsOf } from '$lib/store.svelte';
 	import CardArt from '$lib/components/CardArt.svelte';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let { card, add = () => null, showOwned = true, target = 'collection' } = $props();
@@ -135,4 +136,5 @@
 	<div class="mt-2 w-full px-2 text-sm font-medium text-slate-300">
 		{card.name}
 	</div>
+	<CardPrice {card} />
 </div>

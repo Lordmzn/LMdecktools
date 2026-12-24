@@ -1,6 +1,12 @@
 <script lang="ts">
-	import { store } from '$lib/store.svelte';
-	import { compareCardLists, exportCompareToText, type CompareResult } from '$lib/compare';
+	import { store, createListFromCards, logAppError } from '$lib/store.svelte';
+	import NotificationToast from '$lib/components/NotificationToast.svelte';
+	import {
+		cardsForNewList,
+		compareCardLists,
+		exportCompareToText,
+		type CompareResult
+	} from '$lib/compare';
 	import type { CardMatching, LanguageMatching } from '$lib/db';
 	import CompareColumn from './CompareColumn.svelte';
 	import { base } from '$app/paths';
@@ -29,9 +35,49 @@
 		exportText = exportCompareToText(result, listA?.name ?? 'A', listB?.name ?? 'B');
 		showExportModal = true;
 	}
+
+	let showNotification = $state(false);
+	let notificationMessage = $state('');
+
+	function notify(message: string) {
+		notificationMessage = message;
+		showNotification = true;
+		setTimeout(() => {
+			showNotification = false;
+		}, 3000);
+	}
+
+	async function createListFrom(bucket: keyof CompareResult) {
+		const a = listA?.name ?? 'A';
+		const b = listB?.name ?? 'B';
+		const name = {
+			onlyInA: m.compare_new_list_difference({ kept: a, removed: b }),
+			inBoth: m.compare_new_list_both({ a, b }),
+			onlyInB: m.compare_new_list_difference({ kept: b, removed: a })
+		}[bucket];
+
+		try {
+			await createListFromCards(name, cardsForNewList(result[bucket]), {
+				cardMatching: matching,
+				languageMatching
+			});
+			notify(m.compare_notify_list_created({ name }));
+		} catch (error) {
+			if (!store.isReadOnly) {
+				logAppError('indexeddb', error, { operation: 'createListFromCards', bucket });
+			}
+			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_create_list());
+		}
+	}
+
+	/** No button at all on a read-only database, where it could only fail. */
+	const createHandler = (bucket: keyof CompareResult) =>
+		store.isReadOnly ? undefined : () => createListFrom(bucket);
 </script>
 
 <PageMeta title={m.compare_meta_title()} description={m.compare_meta_description()} />
+
+<NotificationToast bind:show={showNotification} message={notificationMessage} />
 
 <!-- Export Modal -->
 {#if showExportModal}
@@ -193,11 +239,13 @@
 				title={m.compare_column_only_in({ name: listA?.name ?? 'A' })}
 				color="onlyA"
 				cards={result.onlyInA}
+				onCreateList={createHandler('onlyInA')}
 			/>
 			<CompareColumn
 				title={m.compare_column_both()}
 				color="both"
 				cards={result.inBoth}
+				onCreateList={createHandler('inBoth')}
 				showBothQuantities
 				nameA={listA?.name ?? 'A'}
 				nameB={listB?.name ?? 'B'}
@@ -206,6 +254,7 @@
 				title={m.compare_column_only_in({ name: listB?.name ?? 'B' })}
 				color="onlyB"
 				cards={result.onlyInB}
+				onCreateList={createHandler('onlyInB')}
 			/>
 		</div>
 
@@ -244,12 +293,14 @@
 					title={m.compare_column_only_in({ name: listA?.name ?? 'A' })}
 					color="onlyA"
 					cards={result.onlyInA}
+					onCreateList={createHandler('onlyInA')}
 				/>
 			{:else if activeTab === 'both'}
 				<CompareColumn
 					title={m.compare_column_both()}
 					color="both"
 					cards={result.inBoth}
+					onCreateList={createHandler('inBoth')}
 					showBothQuantities
 					nameA={listA?.name ?? 'A'}
 					nameB={listB?.name ?? 'B'}
@@ -259,6 +310,7 @@
 					title={m.compare_column_only_in({ name: listB?.name ?? 'B' })}
 					color="onlyB"
 					cards={result.onlyInB}
+					onCreateList={createHandler('onlyInB')}
 				/>
 			{/if}
 		</div>

@@ -21,6 +21,8 @@ export interface OwnershipCheckResult {
 	cards: {
 		card: Card;
 		owned: boolean;
+		/** Copies the collection falls short by; 0 when owned. */
+		missing: number;
 	}[];
 }
 
@@ -126,12 +128,37 @@ export function checkOwnership(
 
 	const cards = listCards.map((card, i) => {
 		const wanted = card.LM_quantity - exact[i];
-		if (generic) return { card, owned: take([namePool(card)], wanted) >= wanted };
-		if (card.is_foil) return { card, owned: wanted <= 0 };
-		return { card, owned: take([printingPool(card, true)], wanted) >= wanted };
+		let missing = wanted;
+		if (generic) missing -= take([namePool(card)], wanted);
+		else if (!card.is_foil) missing -= take([printingPool(card, true)], wanted);
+		return { card, owned: missing <= 0, missing };
 	});
 
 	return { owned: cards.every((r) => r.owned), cards };
+}
+
+/**
+ * What a list is short of, one line per card, in the form the importers read
+ * back (#48). When any printing will do, printings of a card share one line and
+ * no edition is named; otherwise each line says which printing is wanted,
+ * and whether it has to be a foil (#121).
+ */
+export function formatMissingCards(
+	cards: OwnershipCheckResult['cards'],
+	cardMatching: CardMatching
+): string {
+	const lines = new Map<string, number>();
+	for (const { card, missing } of cards) {
+		if (missing <= 0) continue;
+		let line = card.name;
+		if (cardMatching === 'specific' && card.set) {
+			line += ` (${card.set.toUpperCase()})`;
+			if (card.collector_number) line += ` ${card.collector_number}`;
+		}
+		if (cardMatching === 'specific' && card.is_foil) line += ' *F*';
+		lines.set(line, (lines.get(line) ?? 0) + missing);
+	}
+	return [...lines].map(([line, count]) => `${count} ${line}`).join('\n');
 }
 
 /** The result of folding cards into a collection: the whole thing, and just what changed. */
