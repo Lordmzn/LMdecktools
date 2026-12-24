@@ -542,7 +542,7 @@ working.
       modal straight to a new Copies tab
 - [x] First-run gate after first meaningful import — shipped as a
       dismissible-per-session nudge at 50 cards while only one copy is on
-      record, not a hard block; scope call recorded on #90
+      record and no device is paired, not a hard block; scope call recorded on #90
 - [x] `<a download>` export path on every platform — the three duplicated
       download sequences (backup, CSV export, diagnostics journal) consolidated
       into `src/lib/download.ts`; the backup download records itself as a copy
@@ -590,7 +590,8 @@ working.
 - [ ] Direct download for macOS and Windows, without paid signing (#125): built, waiting for the first release
 - **Exit:** the anchor holds a real file that the user's own backup covers
 
-**M0 through M3 are done.** M4 (peer transport) is built too. The downloads of M5 remain (#125).
+**M0 through M3 are done.** M4 (peer transport) is built too, and has synced a
+real iPhone with a real Mac. The downloads of M5 remain (#125).
 
 **Constraints:** M0 is independent and ships immediately. M1 blocks M2–M5. M3 and
 M4 are parallel. M5 depends on M1 only. **M2 was the gate on inviting users** —
