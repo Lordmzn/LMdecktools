@@ -56,7 +56,7 @@
 	/** Who had it that way. */
 	function deviceOf(by: string): string {
 		if (by === 'file') return m.clashes_by_file();
-		if (by === store.thisDevice) return m.devices_this_device();
+		if (by === store.deviceId) return m.devices_this_device();
 		const known =
 			store.devices.find(({ id }) => id === by) ?? store.peers.find(({ device }) => device === by);
 		return known?.name || m.clashes_by_other();

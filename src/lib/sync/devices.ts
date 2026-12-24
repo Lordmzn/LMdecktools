@@ -35,6 +35,16 @@ export function removeDevice(doc: Y.Doc, id: string): void {
 	doc.transact(() => devicesOf(doc).delete(id), LOCAL_ORIGIN);
 }
 
+/** Somebody took a device off the list, here or on another device. Returns how to stop. */
+export function onDeviceRemoved(doc: Y.Doc, removed: (id: string) => void): () => void {
+	const devices = devicesOf(doc);
+	const observer = (event: Y.YMapEvent<Omit<KnownDevice, 'id'>>) => {
+		for (const id of event.keysChanged) if (!devices.has(id)) removed(id);
+	};
+	devices.observe(observer);
+	return () => devices.unobserve(observer);
+}
+
 /** What to call this device, as far as a web page can tell. */
 export function browserDevice({
 	userAgent,

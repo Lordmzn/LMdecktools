@@ -102,9 +102,12 @@ describe('writing the folder', () => {
 		expect([...disk.files.keys()]).toEqual(['Collection.json']);
 	});
 
-	it('hands a name over within one save', async () => {
+	it.each([
+		['older', 1],
+		['newer', Date.now() + 60_000]
+	])('hands a name over within one save, to a deck that is %s', async (_, at) => {
 		updateList(doc, burn, { name: 'Old burn' });
-		const next = createList(doc, 'Burn');
+		const next = createList(doc, 'Burn', { created_at: at });
 		await sync.flush();
 		expect(JSON.parse(disk.files.get('Decks/Burn.json')!).id).toBe(next);
 		expect(JSON.parse(disk.files.get('Decks/Old burn.json')!).id).toBe(burn);

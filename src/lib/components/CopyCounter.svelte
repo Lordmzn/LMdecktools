@@ -15,8 +15,12 @@
 		title={m.header_db_button_title()}
 		data-testid="copy-counter"
 	>
-		{store.copyCount === 1
-			? m.db_copies_count_one({ count: store.copyCount })
-			: m.db_copies_count_other({ count: store.copyCount })}
+		{#if store.syncsWithDevices}
+			{m.devices_count({ count: store.copyCount })}
+		{:else}
+			{store.copyCount === 1
+				? m.db_copies_count_one({ count: store.copyCount })
+				: m.db_copies_count_other({ count: store.copyCount })}
+		{/if}
 	</button>
 {/if}

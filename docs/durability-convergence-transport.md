@@ -66,7 +66,7 @@ in #58.
 
 ### D1 — Durability is a copy count, not a storage setting
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** only synced devices would count as copies, not exports or linked files (proposed, #124).
+> **Changed by [`desktop-app.md`](desktop-app.md):** once another device has synced, only devices count, not exports or linked files (#124). Until then, on the website, the rule below still holds.
 
 `navigator.storage.persist()` defends against eviction under disk pressure.
 That is not what kills collections.

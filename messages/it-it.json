@@ -565,7 +565,7 @@
 	"devices_state_starting": "Collegamento…",
 	"devices_state_syncing": "Sincronizzazione…",
 	"devices_state_synced": "Collegato. Tutto quello che c'è qui è anche lì.",
-	"devices_state_away": "Ultima sincronizzazione {time}.",
+	"devices_state_away": "Visto l'ultima volta {time}.",
 	"devices_state_never": "Non ancora sincronizzato.",
 	"devices_state_behind": "Le modifiche fatte qui da allora non sono lì.",
 	"devices_state_removed": "Il collegamento è stato chiuso su quel dispositivo. Un nuovo codice lo ripristina.",
@@ -605,7 +605,7 @@
 	"clashes_banner_other": "{count} modifiche aspettano una risposta: due dispositivi hanno cambiato le stesse cose.",
 	"clashes_open": "Rispondi",
 	"clashes_title": "Cambiato su due dispositivi",
-	"clashes_intro": "Tutto il resto è sincronizzato. Una risposta qui vale su tutti i dispositivi.",
+	"clashes_intro": "Tutto il resto è già passato. Una risposta qui vale su ogni dispositivo.",
 	"clashes_in_collection": "Collezione",
 	"clashes_foil": "foil",
 	"clashes_was": "Prima era {value}",
@@ -621,5 +621,13 @@
 	"clashes_badge_title": "Cambiato su due dispositivi. Apri per rispondere.",
 	"clashes_done": "Tutte le modifiche hanno una risposta.",
 
-	"clashes_now": "com'è adesso"
+	"clashes_now": "com'è adesso",
+
+	"devices_count": "{count} dispositivi",
+	"devices_state_hearsay": "Le modifiche più recenti potrebbero non esserci.",
+	"db_copies_files_title": "File salvati",
+	"db_copies_files_none": "Nessuno salvato da questo dispositivo.",
+	"db_copies_files_only": "Un file contiene quello che c'era quando è stato salvato. Quali dispositivi hanno i tuoi mazzi e la collezione è indicato in Dispositivi.",
+	"db_first_sync_copy_title": "Copia di prima della prima sincronizzazione",
+	"db_first_sync_copy_body": "Creata il {date}, subito prima di aggiungere i mazzi e le carte dell'altro dispositivo."
 }

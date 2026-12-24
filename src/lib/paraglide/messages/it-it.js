@@ -4300,7 +4300,7 @@ export const devices_state_synced = () => `Collegato. Tutto quello che c'è qui 
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const devices_state_away = (params) => `Ultima sincronizzazione ${params.time}.`
+export const devices_state_away = (params) => `Visto l'ultima volta ${params.time}.`
 
 
 /**
@@ -4620,7 +4620,7 @@ export const clashes_title = () => `Cambiato su due dispositivi`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const clashes_intro = () => `Tutto il resto è sincronizzato. Una risposta qui vale su tutti i dispositivi.`
+export const clashes_intro = () => `Tutto il resto è già passato. Una risposta qui vale su ogni dispositivo.`
 
 
 /**
@@ -4741,3 +4741,59 @@ export const clashes_done = () => `Tutte le modifiche hanno una risposta.`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const clashes_now = () => `com'è adesso`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_count = (params) => `${params.count} dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_hearsay = () => `Le modifiche più recenti potrebbero non esserci.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_title = () => `File salvati`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_none = () => `Nessuno salvato da questo dispositivo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_only = () => `Un file contiene quello che c'era quando è stato salvato. Quali dispositivi hanno i tuoi mazzi e la collezione è indicato in Dispositivi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_title = () => `Copia di prima della prima sincronizzazione`
+
+
+/**
+ * @param {{ date: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_body = (params) => `Creata il ${params.date}, subito prima di aggiungere i mazzi e le carte dell'altro dispositivo.`

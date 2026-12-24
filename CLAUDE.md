@@ -284,7 +284,9 @@ A phone (or any browser) syncs with the desktop app over the local network, afte
 - **A clash is two edits whose authors had not seen each other**, read from the Yjs history rather than from clocks or from comparing copies. Everything else is settled without asking. Do not add a rule that lets one side win quietly.
 - **Open questions are records in the document** (`clashes`), and answered ones stay as `{ answer }`, because that is how two different answers given while apart are noticed.
 - **The first sync of two unrelated databases** keeps the older one's lineage: the other device takes it over (`adoptDocument()`), after a safety copy, and adds what it had.
-- **A device writes only its own line** in the `devices` map, at most every five minutes, because each write travels to every device.
+- **A device writes only its own line** in the `devices` map, at most every five minutes, because each write travels to every device. `store.otherDevices` joins that map with the pairings of this device, which is what the Devices tab lists (#124). Deleting a line ends the pairing on the computer that holds it (`onDeviceRemoved()`).
+- **`store.copyCount` counts devices once one has synced**, and files before that. No text may say that data is safe on a device: "last seen" is all the app knows.
+- **The desktop says goodbye** (`bye`) before it closes a connection. A phone's connection checks are answered by whoever has the port, so a connection that just stops looks alive to the phone, and a name that ended is never answered again.
 - Pairings, the device key and the last shared counts live in the metadata store of `LMdecktools` and never sync.
 
 ### Restore Validation

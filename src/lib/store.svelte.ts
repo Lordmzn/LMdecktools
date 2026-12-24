@@ -27,11 +27,32 @@ import {
 	type OpenClash
 } from './sync/clashes';
 import type { Clash } from './three-way';
-import { browserDevice, readDevices, type KnownDevice } from './sync/devices';
+import {
+	browserDevice,
+	onDeviceRemoved,
+	readDevices,
+	removeDevice as docRemoveDevice,
+	type KnownDevice
+} from './sync/devices';
 import { parseInvite } from './sync/invite';
-import { Links, forgetPeers, type PeerStatus } from './sync/links';
+import { Links, forgetPeers, type PeerState, type PeerStatus } from './sync/links';
 export type { ClashValue, OpenClash } from './sync/clashes';
 export type { PeerStatus } from './sync/links';
+
+/** A line of the device list (#124). */
+export interface OtherDevice {
+	/** Its id in the document. Missing until the first sync. */
+	id?: string;
+	/** Only for a device this one is paired with. */
+	key?: string;
+	name: string;
+	/** Only for a device this one is paired with. The others are known from hearsay. */
+	state?: PeerState;
+	/** The last completed sync. */
+	seen?: number;
+	/** Something changed here after that. */
+	behind?: boolean;
+}
 import { FolderSync, type FileProblem } from './desktop/folder-sync';
 import {
 	formatCollectionFile,
@@ -328,7 +349,6 @@ async function openDocument(options: {
 		// Same moment: this is where "how many copies exist" starts being able to
 		// answer anything (#90). Preview mode never gets here for the same reason —
 		// nothing is written to that container, so there is nothing to count.
-		store.deviceId = await getOrCreateDeviceId(_db);
 		store.copyRegistryEntries = await getCopyRegistry(_db, guid);
 	}
 
@@ -375,7 +395,7 @@ async function openDocument(options: {
 	}
 
 	await followVersions(doc, _db);
-	if (options.persist) store.thisDevice = await getOrCreateDeviceId(_db);
+	if (options.persist) store.deviceId = await getOrCreateDeviceId(_db);
 
 	projectDocument();
 	// Last, because a file edited while the app was closed may name a card that has
@@ -392,6 +412,8 @@ const safetyCopyKey = (format: number) => `safetyCopy:${format}`;
 
 /** The document as it was before this app converted it to the current format. */
 export interface SafetyCopy {
+	/** What it was made before. */
+	before?: 'first-sync';
 	format: number;
 	savedAt: number;
 	update: Uint8Array;
@@ -420,7 +442,7 @@ async function settleFormat(target: IDBDatabase, current: Y.Doc): Promise<void> 
 	upgradeDocument(current, format);
 }
 
-/** The copies kept from before a conversion, newest format first. */
+/** The copies kept from before a conversion, newest format first, or a first sync. */
 export async function safetyCopies(): Promise<SafetyCopy[]> {
 	const source = db;
 	if (!source) return [];
@@ -430,7 +452,7 @@ export async function safetyCopies(): Promise<SafetyCopy[]> {
 	);
 	// All asked for at once: the database can be closed while this waits.
 	const records = await Promise.all(
-		formats.map((format) => getMetadata(source, safetyCopyKey(format)))
+		[...formats.map(safetyCopyKey), SAFETY_COPY_FIRST_SYNC].map((key) => getMetadata(source, key))
 	);
 	return records.flatMap((record) => (record?.value ? [record.value as SafetyCopy] : []));
 }
@@ -556,7 +578,7 @@ function recordHandEdits(
 			ask: {
 				base,
 				options: [
-					{ by: store.thisDevice ?? '', value: mine ?? null },
+					{ by: store.deviceId ?? '', value: mine ?? null },
 					{ by: 'file', value: theirs ?? null }
 				],
 				card: cards.get(key)
@@ -673,12 +695,18 @@ async function startLinks(): Promise<void> {
 		onDesktop ? pairingBackend : null
 	);
 	links = starting;
+	const stopWatching = onDeviceRemoved(current, (id) => {
+		if (links !== starting) return stopWatching();
+		// Removed on a phone, but this computer is the one that lets it in.
+		const key = store.peers.find((peer) => peer.device === id)?.key;
+		if (key) starting.forget(key).catch(starting.host.onError);
+	});
 	try {
 		const device = onDesktop
 			? { name: await computerName(), kind: 'computer' as const }
 			: browserDevice();
 		if (links !== starting) return;
-		starting.host.me = { ...device, id: store.thisDevice ?? (await getOrCreateDeviceId(_db)) };
+		starting.host.me = { ...device, id: await getOrCreateDeviceId(_db) };
 		await starting.start();
 	} catch (error) {
 		// Stopped meanwhile, which closes what it was reading.
@@ -725,8 +753,15 @@ export async function invitePhone(): Promise<string> {
 	return pairingBackend.invite();
 }
 
-export async function unpair(key: string): Promise<void> {
-	await links?.forget(key);
+/**
+ * Take a device off the list on every device, and end its pairing. It keeps what
+ * it has, and needs a new code to come back.
+ */
+export async function removeDevice({ id, key }: Pick<OtherDevice, 'id' | 'key'>): Promise<void> {
+	// First the pairing, or the device would hear about it and add itself again.
+	if (key) await links?.forget(key);
+	if (id) docRemoveDevice(requireDoc(), id);
+	await Promise.resolve();
 }
 
 /** Try the other devices now rather than in a while. */
@@ -754,6 +789,7 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 	if (!guid) throw new Error('The other database has no identity.');
 
 	const copy: SafetyCopy = {
+		before: 'first-sync',
 		format: DOC_SCHEMA_VERSION,
 		savedAt: Date.now(),
 		update: documentUpdate()
@@ -792,6 +828,8 @@ export interface VersionNotes {
 	synced: Record<string, true>;
 	/** A deck knows when it was last edited; the collection does not. */
 	collectionEdited: number;
+	/** When anything here last changed, to tell which devices do not have it (#124). */
+	lastChange: number;
 }
 
 const VERSION_NOTES_KEY = 'versionNotes';
@@ -809,12 +847,18 @@ async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
 		quiet: {},
 		synced: {},
 		collectionEdited: 0,
+		lastChange: 0,
 		...((stored?.value as VersionNotes | undefined) ?? {})
 	};
 	current.getMap('collection').observeDeep(() => {
 		store.versionNotes.collectionEdited = Date.now();
-		void saveVersionNotes();
 	});
+	for (const part of ['collection', 'card_lists', 'versions', 'clashes']) {
+		current.getMap(part).observeDeep(() => {
+			store.versionNotes.lastChange = Date.now();
+			void saveVersionNotes();
+		});
+	}
 	current.getMap('versions').observe(() => {
 		if (inHistory && docReadVersions(current).some(({ id }) => !inHistory!.has(id))) {
 			void collectVersions(current);
@@ -1113,13 +1157,38 @@ class Store implements StoreInterface {
 	copyRegistryEntries = $state<CopyEntry[]>([]);
 
 	/**
-	 * This device plus every registry entry. 0 until `deviceId` is provisioned —
-	 * which only happens on the persisting path, so this is naturally 0 in
-	 * preview mode without needing to check `previewMode` separately.
+	 * How many places hold the decks and collection. Once another device has synced
+	 * that is what counts, and a file saved some day no longer does (#124). Until
+	 * then files count (#90), because a browser on its own has no other way to have
+	 * a second copy.
+	 *
+	 * 0 while there is nothing to say: in preview mode, which never gets a
+	 * `deviceId`, and in the desktop's folder, which is not a browser's storage.
 	 */
 	get copyCount(): number {
 		if (!this.deviceId) return 0;
-		return this.copyRegistryEntries.length + 1;
+		if (this.syncsWithDevices) return this.otherDevices.length + 1;
+		return this.folder ? 0 : this.copyRegistryEntries.length + 1;
+	}
+
+	get syncsWithDevices(): boolean {
+		return this.otherDevices.some(({ seen }) => seen !== undefined);
+	}
+
+	/** The devices this one is paired with, and those it only knows from them. */
+	get otherDevices(): OtherDevice[] {
+		const paired = this.peers.map(({ key, name, state, device, lastSync }) => ({
+			key,
+			id: device,
+			name,
+			state,
+			seen: lastSync,
+			behind: lastSync !== undefined && this.versionNotes.lastChange > lastSync
+		}));
+		const known = this.devices.filter(
+			({ id }) => id !== this.deviceId && !paired.some((peer) => peer.id === id)
+		);
+		return [...paired, ...known.map(({ id, name, seen }) => ({ id, name, seen }))];
 	}
 
 	// Card list state
@@ -1171,7 +1240,12 @@ class Store implements StoreInterface {
 
 	/** Every saved version, with the cards of those at hand (#122). */
 	versions = $state<Version[]>([]);
-	versionNotes = $state<VersionNotes>({ quiet: {}, synced: {}, collectionEdited: 0 });
+	versionNotes = $state<VersionNotes>({
+		quiet: {},
+		synced: {},
+		collectionEdited: 0,
+		lastChange: 0
+	});
 
 	/** The devices this one is paired with, and how each is doing (#11). */
 	peers = $state<PeerStatus[]>([]);
@@ -1179,8 +1253,6 @@ class Store implements StoreInterface {
 	devices = $state<KnownDevice[]>([]);
 	/** What two devices changed differently, until somebody answers (#123). */
 	clashes = $state<OpenClash[]>([]);
-	/** This device's id in that list. */
-	thisDevice = $state<string | null>(null);
 
 	/**
 	 * The desktop app's folder (#92), null in a browser. `missing` means the one
@@ -1489,7 +1561,7 @@ export async function clearDB() {
 	const _db = await ensureDB();
 
 	// Or the emptied database would fill up again from the first device it meets.
-	for (const { key } of store.peers) await unpair(key);
+	for (const { key } of store.peers) await links?.forget(key);
 	await closeDocument();
 	await destroyPersistence();
 	await forgetPeers((key, value) => putMetadata(_db, key, value));

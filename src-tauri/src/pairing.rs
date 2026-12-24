@@ -38,9 +38,15 @@ use crate::identity::{random_token, Identity, Refusal};
 /// Fixed, so a phone finds this computer again without another scan.
 const PORT: u16 = 47900;
 const MAX_PEERS: usize = 32;
+/// How many ended connections to remember.
+const MAX_ENDED: usize = 256;
+/// How long a caller has to open the channel. One that never does belongs to an
+/// earlier run of this app: its phone has not noticed that the other end is gone,
+/// and will not as long as somebody answers its checks.
+const OPEN: Duration = Duration::from_secs(6);
 /// How long a caller has to say who it is.
 const PROVE: Duration = Duration::from_secs(20);
-/// Leaves time for the refusal to arrive before the connection closes.
+/// Leaves time for the last message to arrive before the connection closes.
 const LINGER: Duration = Duration::from_secs(1);
 const IDLE: Duration = Duration::from_secs(5);
 /// More would make the QR code hard to read.
@@ -122,6 +128,7 @@ impl Pairing {
             identity: identity.clone(),
             peers: HashMap::new(),
             next_id: 1,
+            ended: VecDeque::new(),
             notify: Box::new(notify),
             crypto: Arc::new(str0m::crypto::from_feature_flags()),
         };
@@ -260,8 +267,8 @@ enum PeerState {
     Admitted {
         key: String,
     },
-    /// Told why not.
-    Refused {
+    /// Told why not, or that this is the end.
+    Leaving {
         until: Instant,
     },
 }
@@ -285,6 +292,9 @@ struct Server {
     identity: Arc<Mutex<Identity>>,
     peers: HashMap<PeerId, Peer>,
     next_id: PeerId,
+    /// Names of connections that ended. The phone keeps checking on them for a
+    /// while, and must not take a new connection's answer for the old one's.
+    ended: VecDeque<String>,
     notify: Box<dyn Fn(Notice) + Send>,
     crypto: Arc<CryptoProvider>,
 }
@@ -300,13 +310,20 @@ impl Server {
                             peer.outbox.push_back((true, bytes));
                         }
                     }
-                    Order::Close(id) => self.drop_peer(id),
+                    Order::Close(id) => self.say_goodbye(id),
                     Order::Forget(key) => {
                         for id in self.connections_of(&key) {
-                            self.drop_peer(id);
+                            self.say_goodbye(id);
                         }
                     }
-                    Order::Stop => return,
+                    Order::Stop => {
+                        let now = Instant::now();
+                        for id in self.peers.keys().copied().collect::<Vec<_>>() {
+                            self.say_goodbye(id);
+                            self.drive(id, now);
+                        }
+                        return;
+                    }
                 }
             }
 
@@ -383,7 +400,9 @@ impl Server {
             return None;
         }
         // One connection per name: a caller whose first one ended starts over.
-        if self.peers.values().any(|peer| peer.ours == ours) {
+        if self.peers.values().any(|peer| peer.ours == ours)
+            || self.ended.iter().any(|name| name == ours)
+        {
             return None;
         }
         let identity = lock(&self.identity);
@@ -432,7 +451,7 @@ impl Server {
             ours: ours.to_owned(),
             channel: None,
             nonce: random_token(),
-            state: PeerState::Waiting { until: now + PROVE },
+            state: PeerState::Waiting { until: now + OPEN },
             outbox: VecDeque::new(),
         })
     }
@@ -441,7 +460,7 @@ impl Server {
     fn drive(&mut self, id: PeerId, now: Instant) -> Option<Instant> {
         let peer = self.peers.get_mut(&id)?;
         let deadline = match peer.state {
-            PeerState::Waiting { until } | PeerState::Refused { until } => Some(until),
+            PeerState::Waiting { until } | PeerState::Leaving { until } => Some(until),
             PeerState::Admitted { .. } => None,
         };
         if deadline.is_some_and(|until| until <= now) {
@@ -466,6 +485,7 @@ impl Server {
                 Output::Event(Event::ChannelOpen(channel, _)) => {
                     if peer.channel.is_none() {
                         peer.channel = Some(channel);
+                        peer.state = PeerState::Waiting { until: now + PROVE };
                         let question = json!({ "t": "challenge", "nonce": peer.nonce });
                         peer.say(question);
                     }
@@ -559,7 +579,7 @@ impl Server {
             Err(_) => "not-saved",
         };
         peer.say(json!({ "t": "refused", "why": why }));
-        peer.state = PeerState::Refused {
+        peer.state = PeerState::Leaving {
             until: Instant::now() + LINGER,
         };
     }
@@ -570,12 +590,31 @@ impl Server {
         mine.map(|(id, _)| *id).collect()
     }
 
+    /// The phone hears at once that the connection is over, rather than finding out.
+    fn say_goodbye(&mut self, id: PeerId) {
+        let Some(peer) = self.peers.get_mut(&id) else {
+            return;
+        };
+        if matches!(peer.state, PeerState::Admitted { .. }) {
+            (self.notify)(Notice::Closed { id });
+        }
+        peer.outbox.clear();
+        peer.say(json!({ "t": "bye" }));
+        peer.state = PeerState::Leaving {
+            until: Instant::now() + LINGER,
+        };
+    }
+
     fn drop_peer(&mut self, id: PeerId) {
         let Some(peer) = self.peers.remove(&id) else {
             return;
         };
         if matches!(peer.state, PeerState::Admitted { .. }) {
             (self.notify)(Notice::Closed { id });
+        }
+        self.ended.push_back(peer.ours);
+        if self.ended.len() > MAX_ENDED {
+            self.ended.pop_front();
         }
     }
 }

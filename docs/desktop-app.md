@@ -156,11 +156,11 @@ What remains:
 Having the desktop serve the app to the phone is ruled out: it would be a second
 app with its own empty storage, and without HTTPS.
 
-## List of synced devices (#124, proposed)
+## List of synced devices (#124)
 
 **Every app, on phone and desktop, lists the devices that hold the decks and
 collection.** A device joins the list when it completes a sync. Exports, imports
-and loose files do not count.
+and loose files are not on it.
 
 | Device | What the list says |
 | --- | --- |
@@ -171,8 +171,16 @@ and loose files do not count.
   to a device after that, so it never says a copy is safe now.
 - **The list travels with each sync.** With three devices, the phone can learn from
   the Mac when a second computer was last seen.
-- **A lost or sold device** can be removed from the list, which also ends its
-  pairing.
+  Whether newer changes reached that computer is something only the Mac knows, so
+  the phone says they may not have.
+- **A lost or sold device** can be removed from the list, on any device. That
+  ends its pairing, and it needs a new code to come back.
+
+**The count in the header follows the list.** Once another device has synced it
+counts devices, and saved files no longer. Before that it counts files as it did
+(#90), because somebody who only uses the website has no other way to make a second
+copy. The desktop app shows no count until a device has synced: its files are
+ordinary ones that the computer's backups cover.
 
 ## Files on the desktop (#92)
 
@@ -287,7 +295,7 @@ The older text stays until the matching issue ships and rewrites it.
 | One device's count wins without notice | Clashes are asked about | `persistent-ydoc.md`, Decision 1 |
 | A scan every session | Pairing is remembered | `durability-convergence-transport.md` T1 and M4, `project-vision.md` §4.3 |
 | A single Yjs file on the desktop | Readable JSON files next to the sync data | `durability-convergence-transport.md` S1 and M5 |
-| Exports and linked files count as copies | Only synced devices count (_proposed_) | `durability-convergence-transport.md` D1 |
+| Exports and linked files count as copies | Once a device has synced, only devices count | `durability-convergence-transport.md` D1 |
 | Breaking changes are free while nobody else uses the app | The format changes once more, then has to survive every update | `durability-convergence-transport.md`, governing constraint |
 | Not covered | Saved versions and the update button are new | |
 

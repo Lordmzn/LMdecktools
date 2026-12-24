@@ -42,6 +42,12 @@ struct OpenFolder {
 }
 
 impl AppState {
+    /// Tells the phones that this app is closing, so they call again soon.
+    pub fn say_goodbye(&self) {
+        let pairing = self.pairing().take();
+        drop(pairing);
+    }
+
     fn pairing(&self) -> MutexGuard<'_, Option<Pairing>> {
         self.pairing
             .lock()

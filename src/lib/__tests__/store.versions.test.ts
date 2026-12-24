@@ -115,7 +115,7 @@ describe('saved versions', () => {
 		await quietVersion(deck, 11);
 		expect(versionStatus(deck, Date.now()).suggestion).toBeNull();
 		await closeDB();
-		store.versionNotes = { quiet: {}, synced: {}, collectionEdited: 0 };
+		store.versionNotes = { quiet: {}, synced: {}, collectionEdited: 0, lastChange: 0 };
 		store.dbMode = 'none';
 		await initDB();
 		expect(versionStatus(deck, Date.now()).suggestion).toBeNull();

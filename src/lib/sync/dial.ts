@@ -141,6 +141,8 @@ export function dial(
 				);
 			} else if (message.t === 'refused') {
 				end(['not-paired', 'used-code'].includes(message.why) ? message.why : 'refused');
+			} else if (message.t === 'bye') {
+				end('refused');
 			} else if (message.t === 'ok') {
 				clearTimeout(timer);
 				call = {

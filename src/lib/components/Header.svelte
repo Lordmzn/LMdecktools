@@ -23,8 +23,8 @@
 		showStartupModal = true;
 	});
 
-	function openCopiesTab() {
-		requestedSection = 'copies';
+	function openCount() {
+		requestedSection = store.syncsWithDevices ? 'devices' : 'copies';
 		showStartupModal = true;
 	}
 
@@ -44,7 +44,7 @@
 
 		<!-- DB Status -->
 		<div class="flex shrink-0 items-center gap-2">
-			<CopyCounter onclick={openCopiesTab} />
+			<CopyCounter onclick={openCount} />
 			<button
 				onclick={toggleDBModal}
 				class="relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-semibold tracking-tight transition-all duration-200 sm:min-h-0 sm:px-3 {store.dbMode ===

@@ -52,7 +52,7 @@
 	import DevicesPanel from '$lib/components/DevicesPanel.svelte';
 	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
 	import { COLLECTION_TARGET } from '$lib/versions';
-	import { timeAgo } from '$lib/when';
+	import { dateAndTime, timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
 	const fsAccessSupported = isFileSystemAccessSupported();
@@ -682,7 +682,7 @@
 					</svg>
 					{m.db_tab_devices()}
 				</button>
-				<!-- The desktop app counts devices rather than copies, once it syncs (#124) -->
+				<!-- The desktop app keeps ordinary files, so it has none to save aside (#92) -->
 				{#if !store.folder}
 					<button
 						onclick={() => {
@@ -1248,35 +1248,55 @@
 							</div>
 						{/if}
 
+						{#if store.syncsWithDevices}
+							<p class="text-sm text-slate-400" data-testid="copies-files-only">
+								{m.db_copies_files_only()}
+							</p>
+						{/if}
+
 						<div class="rounded-xl border border-orange-500/[0.08] p-5">
 							<h3 class="mb-3 text-lg font-semibold text-slate-100" data-testid="copies-count">
-								{store.copyCount === 1
-									? m.db_copies_count_one({ count: store.copyCount })
-									: m.db_copies_count_other({ count: store.copyCount })}
+								{store.syncsWithDevices
+									? m.db_copies_files_title()
+									: store.copyCount === 1
+										? m.db_copies_count_one({ count: store.copyCount })
+										: m.db_copies_count_other({ count: store.copyCount })}
 							</h3>
 							<ul class="space-y-2 text-sm">
-								<li class="flex justify-between gap-4">
-									<span class="text-slate-200">{m.db_copies_this_device()}</span>
-									<span class="text-slate-400">{m.db_copies_live()}</span>
-								</li>
+								{#if !store.syncsWithDevices}
+									<li class="flex justify-between gap-4">
+										<span class="text-slate-200">{m.db_copies_this_device()}</span>
+										<span class="text-slate-400">{m.db_copies_live()}</span>
+									</li>
+								{/if}
 								{#each store.copyRegistryEntries as entry (entry.id)}
 									<li class="flex justify-between gap-4">
 										<span class="text-slate-200">{entry.label}</span>
 										<span class="text-slate-400">{timeAgo(entry.lastSeen, now)}</span>
 									</li>
+								{:else}
+									{#if store.syncsWithDevices}
+										<li class="text-slate-400">{m.db_copies_files_none()}</li>
+									{/if}
 								{/each}
 							</ul>
 						</div>
 
-						{#each keptCopies as copy (copy.format)}
+						{#each keptCopies as copy (copy.savedAt)}
 							<div
 								class="flex items-center justify-between gap-4 rounded-xl border border-orange-500/[0.08] p-5 text-sm"
 								data-testid="safety-copy"
 							>
 								<div>
-									<p class="font-semibold text-slate-200">{m.db_safety_copy_title()}</p>
+									<p class="font-semibold text-slate-200">
+										{copy.before === 'first-sync'
+											? m.db_first_sync_copy_title()
+											: m.db_safety_copy_title()}
+									</p>
 									<p class="text-slate-400">
-										{m.db_safety_copy_body({ date: new Date(copy.savedAt).toLocaleDateString() })}
+										{copy.before === 'first-sync'
+											? m.db_first_sync_copy_body({ date: dateAndTime(copy.savedAt) })
+											: m.db_safety_copy_body({ date: dateAndTime(copy.savedAt) })}
 									</p>
 								</div>
 								<button onclick={() => handleSafetyCopyDownload(copy)} class="btn btn-quiet">

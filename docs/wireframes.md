@@ -565,16 +565,23 @@ A folder that is missing, a save that failed, or files that cannot be read show
 as a brass notice under the top of every page, with the file, the reason and the
 line, and [ Try again ] [ Show folder ].
 
-### Devices tab (#11)
+### Devices tab (#11, #124)
 
 Left, the desktop app. Right, a phone or any other browser. The camera is asked
 for only when [ Scan the code ] is pressed. In a browser the QR code's own address
 (`/decktools/#p=…`) opens this tab and connects.
 
 ```
-| Pixel 7                       |   | Mac                           |
-| Connected. Everything here    |   | Not connected. Last synced 3  |
-| is on it too.      [ Remove ] |   | hours ago.         [ Remove ] |
+| Mac                           |   | iPhone                        |
+| This device                   |   | This device                   |
+| iPhone                        |   | Mac                           |
+| Connected. Everything here    |   | Last seen 3 days ago. Changes |
+| is on it too.      [ Remove ] |   | made here since then are not  |
+|                               |   | on it.             [ Remove ] |
+|                               |   | Laptop                        |
+|                               |   | Last seen 9 days ago. Newer   |
+|                               |   | changes may not be on it.     |
+|                               |   |                    [ Remove ] |
 |                               |   |                               |
 | Connect a phone               |   | Connect to the desktop app    |
 | On the phone, open LM Deck    |   | In the desktop app, open      |
@@ -585,6 +592,9 @@ for only when [ Scan the code ] is pressed. In a browser the QR code's own addre
 | once.                         |   | [ ................ ] [Connect]|
 | [ Copy the code ] [ Close ]   |   |                               |
 ```
+
+Once a device has synced, the header counts devices ("2 devices") and opens this
+tab, and the Copies tab lists only the files saved from this device.
 
 ### Changed on two devices (#123)
 

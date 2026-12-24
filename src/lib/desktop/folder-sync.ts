@@ -435,13 +435,19 @@ export class FolderSync {
 			taken.delete(foldPath(path));
 		}
 
+		// Before any name is given out, because another deck may want one of these.
+		for (const list of lists) {
+			const current = this.pathOf(list.id);
+			if (!current || this.problems.has(current) || pathFits(current, list.name)) continue;
+			taken.delete(foldPath(current));
+		}
+
 		for (const list of lists) {
 			const current = this.pathOf(list.id);
 			if (current && this.problems.has(current)) continue;
 
 			let path = current;
 			if (!current || !pathFits(current, list.name)) {
-				if (current) taken.delete(foldPath(current));
 				path = deckPath(list.name, taken);
 				taken.add(foldPath(path));
 				if (current && current !== path) {

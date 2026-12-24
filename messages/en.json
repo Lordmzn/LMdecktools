@@ -565,7 +565,7 @@
 	"devices_state_starting": "Connecting…",
 	"devices_state_syncing": "Syncing…",
 	"devices_state_synced": "Connected. Everything here is on it too.",
-	"devices_state_away": "Last synced {time}.",
+	"devices_state_away": "Last seen {time}.",
 	"devices_state_never": "Not synced yet.",
 	"devices_state_behind": "Changes made here since then are not on it.",
 	"devices_state_removed": "This connection was ended on that device. A new code brings it back.",
@@ -605,7 +605,7 @@
 	"clashes_banner_other": "{count} changes need an answer: two devices changed the same things.",
 	"clashes_open": "Answer",
 	"clashes_title": "Changed on two devices",
-	"clashes_intro": "Everything else has synced. An answer here counts on every device.",
+	"clashes_intro": "Everything else went through. An answer here counts on every device.",
 	"clashes_in_collection": "Collection",
 	"clashes_foil": "foil",
 	"clashes_was": "Was {value}",
@@ -621,5 +621,13 @@
 	"clashes_badge_title": "Changed on two devices. Open to answer.",
 	"clashes_done": "Every change has been answered.",
 
-	"clashes_now": "as it is now"
+	"clashes_now": "as it is now",
+
+	"devices_count": "{count} devices",
+	"devices_state_hearsay": "Newer changes may not be on it.",
+	"db_copies_files_title": "Saved files",
+	"db_copies_files_none": "None saved from this device.",
+	"db_copies_files_only": "A file holds what was here when it was saved. Which devices hold your decks and collection is under Devices.",
+	"db_first_sync_copy_title": "Copy from before the first sync",
+	"db_first_sync_copy_body": "Made on {date}, just before the decks and cards of the other device were added."
 }

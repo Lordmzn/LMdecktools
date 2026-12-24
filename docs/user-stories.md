@@ -168,7 +168,8 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 - As a user, I want edits from both devices combined by themselves when they do not clash, so that I can edit offline on either one.
 - As a user who changed the same card, deck name or deck on two devices, I want to be asked which one counts, with the old value and both new ones, so that nothing I typed disappears without notice. _(The rest of the sync goes on meanwhile, and one answer counts everywhere.)_
 - As a user, I want to be told when a device needs an update before it can sync, so that I know why it stopped.
-- As a user, I want to remove a device, so that one I lost or sold can no longer connect.
+- As a user, I want every app to list the devices that hold my decks and collection, with when each was last seen and whether newer changes are missing there, so that I know where my data really is. _(A phone also learns from the computer about a device it never met.)_
+- As a user, I want to remove a device from that list on any of my devices, so that one I lost or sold can no longer connect.
 
 ## Desktop App
 

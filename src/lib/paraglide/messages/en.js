@@ -4300,7 +4300,7 @@ export const devices_state_synced = () => `Connected. Everything here is on it t
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const devices_state_away = (params) => `Last synced ${params.time}.`
+export const devices_state_away = (params) => `Last seen ${params.time}.`
 
 
 /**
@@ -4620,7 +4620,7 @@ export const clashes_title = () => `Changed on two devices`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const clashes_intro = () => `Everything else has synced. An answer here counts on every device.`
+export const clashes_intro = () => `Everything else went through. An answer here counts on every device.`
 
 
 /**
@@ -4741,3 +4741,59 @@ export const clashes_done = () => `Every change has been answered.`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const clashes_now = () => `as it is now`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_count = (params) => `${params.count} devices`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_hearsay = () => `Newer changes may not be on it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_title = () => `Saved files`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_none = () => `None saved from this device.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_only = () => `A file holds what was here when it was saved. Which devices hold your decks and collection is under Devices.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_title = () => `Copy from before the first sync`
+
+
+/**
+ * @param {{ date: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_body = (params) => `Made on ${params.date}, just before the decks and cards of the other device were added.`

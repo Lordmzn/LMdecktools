@@ -11,9 +11,9 @@
 		logAppError,
 		pairWith,
 		reconnectDevices,
+		removeDevice,
 		store,
-		unpair,
-		type PeerStatus
+		type OtherDevice
 	} from '$lib/store.svelte';
 	import { DialError } from '$lib/sync/dial';
 	import { inviteLink, parseInvite } from '$lib/sync/invite';
@@ -26,6 +26,7 @@
 	let now = $state(Date.now());
 	let removing = $state<string | null>(null);
 	let onDesktop = $derived(store.folder !== null);
+	let own = $derived(store.devices.find(({ id }) => id === store.deviceId));
 
 	// ---- the code this computer shows
 	let qr = $state<{ svg: string; link: string } | null>(null);
@@ -61,8 +62,8 @@
 		if (qr && store.peers.some(({ key }) => !before.includes(key))) qr = null;
 	});
 
-	function describe(peer: PeerStatus): string {
-		switch (peer.state) {
+	function describe(device: OtherDevice): string {
+		switch (device.state) {
 			case 'starting':
 				return m.devices_state_starting();
 			case 'syncing':
@@ -75,11 +76,12 @@
 				return m.devices_state_update_here();
 			case 'update-there':
 				return m.devices_state_update_there();
-			case 'away':
-				return peer.lastSync
-					? m.devices_state_away({ time: timeAgo(peer.lastSync, now) })
-					: m.devices_state_never();
 		}
+		if (device.seen === undefined) return m.devices_state_never();
+		const seen = m.devices_state_away({ time: timeAgo(device.seen, now) });
+		// Of a device that syncs with another one, only that one knows what it has.
+		if (!device.key) return `${seen} ${m.devices_state_hearsay()}`;
+		return device.behind ? `${seen} ${m.devices_state_behind()}` : seen;
 	}
 
 	async function showCode() {
@@ -208,29 +210,34 @@
 {:else}
 	<div class="space-y-4" data-testid="devices-panel">
 		<ul class="divide-y divide-orange-500/[0.08] rounded-xl border border-orange-500/[0.08]">
-			{#each store.peers as peer (peer.key)}
-				<li class="px-5 py-3 text-sm" data-testid="device" data-state={peer.state}>
+			<li class="px-5 py-3 text-sm" data-testid="this-device">
+				<p class="font-semibold text-slate-100">{own?.name ?? m.devices_this_device()}</p>
+				{#if own}<p class="text-slate-400">{m.devices_this_device()}</p>{/if}
+			</li>
+			{#each store.otherDevices as device (device.key ?? device.id)}
+				{@const line = device.key ?? device.id!}
+				<li class="px-5 py-3 text-sm" data-testid="device" data-state={device.state}>
 					<div class="flex items-center justify-between gap-4">
 						<div class="min-w-0">
-							<p class="truncate font-semibold text-slate-100">{peer.name}</p>
-							<p class="text-slate-400">{describe(peer)}</p>
+							<p class="truncate font-semibold text-slate-100">{device.name}</p>
+							<p class="text-slate-400">{describe(device)}</p>
 						</div>
 						<button
-							onclick={() => (removing = removing === peer.key ? null : peer.key)}
-							aria-expanded={removing === peer.key}
+							onclick={() => (removing = removing === line ? null : line)}
+							aria-expanded={removing === line}
 							class="btn btn-sm btn-quiet shrink-0"
 						>
 							{m.devices_remove()}
 						</button>
 					</div>
-					{#if removing === peer.key}
+					{#if removing === line}
 						<div class="mt-3 space-y-3">
-							<p class="text-slate-300">{m.devices_remove_confirm({ name: peer.name })}</p>
+							<p class="text-slate-300">{m.devices_remove_confirm({ name: device.name })}</p>
 							<div class="flex gap-2">
 								<button
 									onclick={() => {
 										removing = null;
-										void unpair(peer.key);
+										void removeDevice(device);
 									}}
 									class="btn btn-sm btn-danger"
 								>

@@ -8,7 +8,7 @@ import {
 	updateFor,
 	upsertCollectionCard
 } from '../../ydoc';
-import { readDevices } from '../devices';
+import { noteSeen, onDeviceRemoved, readDevices, removeDevice } from '../devices';
 import type { Call } from '../dial';
 import type { Invite } from '../invite';
 import { Links, type LinksHost, type PeerStatus } from '../links';
@@ -201,5 +201,20 @@ describe('paired devices', () => {
 
 		await phone.links.pair(invite);
 		await vi.waitFor(() => expect(phone.state()).toBe('synced'));
+	});
+
+	it('hear about a device they never met, and that it was removed', async () => {
+		noteSeen(mac.doc, { id: 'laptop', name: 'Laptop', kind: 'computer' }, 1000);
+		await vi.waitFor(() =>
+			expect(readDevices(phone.doc)).toContainEqual(
+				expect.objectContaining({ id: 'laptop', name: 'Laptop', seen: 1000 })
+			)
+		);
+
+		const heard: string[] = [];
+		const stop = onDeviceRemoved(mac.doc, (id) => heard.push(id));
+		removeDevice(phone.doc, 'laptop');
+		await vi.waitFor(() => expect(heard).toEqual(['laptop']));
+		stop();
 	});
 });
