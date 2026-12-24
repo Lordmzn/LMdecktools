@@ -478,6 +478,8 @@ must not be allowed to collapse into the `clientID`.
 
 ## Decision 1 — quantities are LWW registers, not counters
 
+> **Changed by [`desktop-app.md`](desktop-app.md):** quantities stay plain values, but when two devices changed the same one while apart, the app asks instead of letting one win (#123).
+
 The RFC asks whether quantities should be `Y.Map` scalars (last-writer-wins) or
 a counter CRDT. **Scalars.**
 
