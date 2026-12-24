@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { appStarted } from './base';
 
 // Helper: open the DB modal via JS click + wait for the section toolbar
 async function openDBModal(page: import('@playwright/test').Page) {
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await expect(dbButton).toBeVisible();
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());
@@ -34,7 +35,7 @@ async function resetDB(page: import('@playwright/test').Page) {
 		});
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 }
 
 // Helper: create a fresh database from the "In-browser DB" section.

@@ -10,6 +10,7 @@
  * The fix is that the tab never writes at all.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { appStarted } from './base';
 
 /** Whatever the app has managed to persist in this browser's own IndexedDB. */
 async function realDatabases(page: Page): Promise<string[]> {
@@ -19,7 +20,7 @@ async function realDatabases(page: Page): Promise<string[]> {
 test.describe('iOS browser tab', () => {
 	test('shows the preview banner and never opens a real database', async ({ page }) => {
 		await page.goto('./');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		await expect(page.getByText('Preview — nothing here is being saved.')).toBeVisible();
 
@@ -33,7 +34,7 @@ test.describe('iOS browser tab', () => {
 
 	test('the banner cannot be dismissed and survives navigation', async ({ page }) => {
 		await page.goto('./');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		const banner = page.getByText('Preview — nothing here is being saved.');
 		await expect(banner).toBeVisible();
@@ -41,13 +42,13 @@ test.describe('iOS browser tab', () => {
 		await expect(page.locator('[role="status"] button')).toHaveCount(1);
 
 		await page.goto('./collection');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 		await expect(banner).toBeVisible();
 	});
 
 	test('the install sheet says how, and says it once', async ({ page }) => {
 		await page.goto('./');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		const cta = page.getByTestId('preview-install-cta');
 		const box = (await cta.boundingBox())!;
@@ -86,7 +87,7 @@ test.describe('iOS browser tab', () => {
 		);
 
 		await page.goto('./collection');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		await page.getByRole('button', { name: 'Add Cards' }).click();
 		await page.locator('input[placeholder="Search for cards..."]').fill('Lightning Bolt');

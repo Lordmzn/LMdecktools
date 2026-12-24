@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appHref } from './base';
+import { appStarted, appHref } from './base';
 
 // Two Lightning Bolt printings with different Scryfall IDs but same name.
 // Generic matching groups by name → "in both".
@@ -73,7 +73,7 @@ async function setupWithDB(page: import('@playwright/test').Page) {
 		});
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());

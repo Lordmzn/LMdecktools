@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { persistedDocument } from './base';
+import { appStarted, persistedDocument } from './base';
 
 // Helper: wipe IndexedDB and land on a page with no database at all.
 // Both databases since #47 — device-local state and the document — because
@@ -18,7 +18,7 @@ async function resetDB(page: import('@playwright/test').Page) {
 		await drop('lmdecktools-doc');
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 }
 
 // Helper: create a fresh DB
@@ -39,7 +39,7 @@ async function setupWithDB(page: import('@playwright/test').Page) {
 
 // Helper: open DB modal
 async function openDBModal(page: import('@playwright/test').Page) {
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await expect(dbButton).toBeVisible();
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());

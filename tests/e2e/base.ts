@@ -73,10 +73,21 @@ export async function persistedDocument(page: import('@playwright/test').Page): 
 	return { lists, collection };
 }
 
+/**
+ * Wait until a loaded page has started: hydrated, and its database settled.
+ *
+ * Not `networkidle`. That waits for half a second without traffic, which on a
+ * dev server says nothing about the app and sometimes never comes — it timed out
+ * a run on master with the page long since loaded (#112).
+ */
+export async function appStarted(page: import('@playwright/test').Page): Promise<void> {
+	await page.locator('html[data-started]').waitFor({ state: 'attached' });
+}
+
 /** A fresh database, made through the modal. Ends on '/' with it open for writing. */
 export async function setupWithDB(page: import('@playwright/test').Page): Promise<void> {
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	await page.getByTestId('db-modal-toggle').evaluate((btn) => (btn as HTMLElement).click());
 	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
 	await page.getByRole('button', { name: 'Delete and Create New' }).click();

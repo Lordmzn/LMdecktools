@@ -11,7 +11,7 @@
  * collection with nothing ever drawn on screen.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { appHref } from './base';
+import { appStarted, appHref } from './base';
 
 const MOCK_BOLT = {
 	id: 'bolt-id-001',
@@ -62,7 +62,7 @@ async function setupWithDB(page: Page) {
 			})
 	);
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());
@@ -126,9 +126,14 @@ test.describe('Phone usability', () => {
 		await page.getByRole('button', { name: 'New List' }).click();
 		await page.getByRole('button', { name: 'New List' }).click(); // compare needs two
 
-		for (const route of ['/', '/collection', '/card-lists', '/card-lists/compare']) {
+		for (const [route, title] of [
+			['/', /^LM Deck Tools/],
+			['/collection', /Collection/],
+			['/card-lists', /^Card Lists/],
+			['/card-lists/compare', /^Compare Lists/]
+		] as const) {
 			await spaGoto(page, route);
-			await page.waitForLoadState('networkidle');
+			await expect(page).toHaveTitle(title);
 
 			const overflow = await page.evaluate(() => {
 				const width = window.innerWidth;
@@ -151,7 +156,7 @@ test.describe('Phone usability', () => {
 		// /diagnostics is footer-linked rather than in the nav, so it needs its own
 		// hop; nothing on it depends on store state surviving the navigation.
 		await page.goto('./diagnostics');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 		const diagnostics = await page.evaluate(() => ({
 			scrollWidth: document.body.scrollWidth,
 			width: window.innerWidth
@@ -214,7 +219,7 @@ test.describe('Phone usability', () => {
 
 		for (const route of ['', 'collection', 'card-lists', 'card-lists/compare', 'diagnostics']) {
 			await page.goto('./' + route);
-			await page.waitForLoadState('networkidle');
+			await appStarted(page);
 
 			const undersized = await page.evaluate((exempt) => {
 				const out: string[] = [];
@@ -320,7 +325,7 @@ test.describe('Phone usability', () => {
 	test('the DB modal is fully reachable on a 568px-tall screen', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 568 });
 		await page.goto('./');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		await page
 			.locator('[data-testid="db-modal-toggle"]')

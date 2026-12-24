@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { appStarted } from './base';
 
 const SYNTHETIC_MESSAGE = 'E2E synthetic failure';
 
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 async function createDatabase(page: Page) {
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());
 	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();

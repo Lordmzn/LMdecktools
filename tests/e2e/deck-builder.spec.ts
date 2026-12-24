@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appHref } from './base';
+import { appStarted, appHref } from './base';
 
 // Scryfall API fixture data
 const MOCK_SEARCH_RESPONSE = {
@@ -98,7 +98,7 @@ async function setupWithDB(page: import('@playwright/test').Page) {
 		});
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 
 	// Create a new DB via the modal
 	const dbButton = page.getByTestId('db-modal-toggle');
@@ -343,7 +343,7 @@ test.describe('Card Lists', () => {
 		// And the art comes back anyway, from the local facts cache rather than
 		// from the record — a full reload, not a client-side navigation.
 		await page.reload();
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 		await spaGoto(page, '/card-lists');
 		await expect(
 			page.locator('[data-testid="list-cards"]').getByAltText('Lightning Bolt')

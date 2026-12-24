@@ -67,7 +67,11 @@
 
 	onMount(() => {
 		// Decides preview vs. full app before anything can open IndexedDB (#87).
-		startSession().catch((e) => logAppError('indexeddb', e, { operation: 'startSession' }));
+		startSession()
+			.catch((e) => logAppError('indexeddb', e, { operation: 'startSession' }))
+			// What the browser tests wait for (#112): the page is interactive and
+			// knows which database it has. Nothing in the app reads it.
+			.finally(() => (document.documentElement.dataset.started = ''));
 
 		// Registers the app shell worker and asks it to re-cache (#89). Deliberately
 		// not awaited and not gated on the install context: installability is what
