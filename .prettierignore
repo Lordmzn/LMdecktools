@@ -10,3 +10,6 @@ src/lib/paraglide/
 .claude/
 docs/
 build/
+
+# Vendored library of the pairing test (#11)
+static/pairing-test/*.min.js
