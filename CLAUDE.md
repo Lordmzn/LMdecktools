@@ -53,10 +53,10 @@ Since #47 the runes are **projections of the document, not the source of truth**
 
 **There are two databases** (#47), and forgetting the second one is the mistake this section exists to prevent:
 
-| Database           | Holds                                                                                                                             | Written by                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `LMdecktools` (v6) | device-local state only — `metadata` (auto-load preference, linked-file handle, **document guid**), `error_journal`, `card_facts` | `src/lib/db.ts`                      |
-| `lmdecktools-doc`  | the user's lists and collection, as a log of Yjs updates                                                                          | `y-indexeddb`, via `src/lib/ydoc.ts` |
+| Database           | Holds                                                                                                                                                          | Written by                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `LMdecktools` (v6) | device-local state only — `metadata` (auto-load preference, linked-file handle, **document guid**, search history, search mode), `error_journal`, `card_facts` | `src/lib/db.ts`                      |
+| `lmdecktools-doc`  | the user's lists and collection, as a log of Yjs updates                                                                                                       | `y-indexeddb`, via `src/lib/ydoc.ts` |
 
 Nothing in `LMdecktools` may ever sync. Everything in the document does.
 
@@ -80,6 +80,10 @@ An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in
 
 ### Card Data
 
+Search has one home, `src/lib/scryfall.ts` (#79): `buildQuery()` composes and quotes, `searchCards()` fetches and keeps "nothing matched", "Scryfall refused the query" (`SearchSyntaxError`) and "could not reach Scryfall" apart. `CardSearch.svelte` holds the state for both pages; don't add a third copy of the fetch. In the search box **the query string is the only thing sent** (#80): basic mode composes one from controls, advanced mode types it, and there is deliberately no way back from text to controls.
+
+Search history (#81, `src/lib/search-history.ts`) is one row in `metadata`, not a store. Unlike the error journal it is the user's data: `clearDB()` erases it. It never enters the document or an export, and recording a search never opens a database.
+
 Live Scryfall API calls (`api.scryfall.com/cards/search`, `/cards/named`, and `/cards/collection` for batch lookups). No local card database.
 
 Deck **import** additionally contacts one third-party deck site on explicit user action (`src/lib/import-url.ts`): `archidekt.com/api`, exported as `URL_IMPORT_HOST` so the UI can disclose it next to the URL field before the fetch. The Moxfield fetch (`api2.moxfield.com`) was removed in #49 — it is an unofficial API, CORS-blocked in practice, so a pasted Moxfield URL now returns `moxfieldUrlMessage()` pointing at their file export instead (a function, not a constant, because the text is translated — see i18n). Any new external host must be disclosed in `docs/project-vision.md` §5.5 — the privacy claim depends on that list being exhaustive.
@@ -97,6 +101,16 @@ Rules that keep it that way:
 - **Read facts through `cardFactsOf(card)`** (`store.svelte.ts`), never `card.image_uris`: a card fresh from a search carries its own facts, a card from the database does not. `cardSetLabel()` is the same thing for filters and sorts. `CardArt.svelte` renders the art or the name-and-printing stand-in.
 - **The import path does _not_ strip.** `fromYCard()` keeps every field a file carries so `importDatabase()` / `mergeSnapshotIntoDB()` can harvest the facts of a pre-#84 backup on the way in; the write path is what drops them.
 - Missing facts are refetched by `hydrateCardFacts()` after every load — batched, paced, fire-and-forget. Until it returns, those cards render as name and quantity. That is the agreed cost, and why `name` / `set` / `collector_number` are in the record at all.
+
+### Card Prices (#95)
+
+`src/lib/price.ts` picks and formats one of Scryfall's six price fields; the choice is `store.priceField`, a `metadata` row, `none` by default. Prices sit in `card_facts` with the time they were fetched, the only facts there that go stale. Three rules:
+
+- **Never in the document or an export.** They change daily, and the document moves in full on every sync.
+- **Never fetched by a page on its own.** `refreshPrices()` hangs off a button and asks only for cards a day old, which is how often Scryfall updates them.
+- **`cachePrices()` takes live Scryfall responses only.** An old backup can carry prices, and stamping those as new would show months-old numbers as today's.
+
+Scryfall allows two `/cards/collection` requests a second, hence `SCRYFALL_BATCH_PAUSE_MS` between batches.
 
 ### Collection Export
 

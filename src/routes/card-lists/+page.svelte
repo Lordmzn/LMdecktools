@@ -1,7 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import SearchBar from '$lib/components/SearchBar.svelte';
-	import SearchResults from '$lib/components/SearchResults.svelte';
+	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CardListCard from './CardListCard.svelte';
 	import {
 		store,
@@ -18,9 +17,11 @@
 		cardSetLabel,
 		logAppError
 	} from '$lib/store.svelte';
+	import { formatMissingCards } from '$lib/collection';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	/**
@@ -37,8 +38,6 @@
 		logAppError(category, error, context);
 	}
 
-	let searchResults = $state<any[]>([]);
-	let isSearching = $state(false);
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
 	let showImportModal = $state(false);
@@ -55,28 +54,6 @@
 	const PAGE_SIZE = 50;
 	let visibleCount = $state(PAGE_SIZE);
 	let sentinelEl = $state<HTMLDivElement | null>(null);
-
-	async function queryScryfall(querystring: string) {
-		if (!querystring.trim()) return;
-		isSearching = true;
-		const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(querystring)}`;
-		const headers = { 'User-Agent': 'LMdecktools/0.1', Accept: '*/*' };
-		try {
-			const response = await fetch(url, { headers });
-			if (response.ok) {
-				const json = await response.json();
-				searchResults = json.data;
-			} else {
-				searchResults = [];
-				notify(m.search_no_results(), 'error');
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, { operation: 'search', query: querystring });
-			notify(m.search_failed(), 'error');
-		} finally {
-			isSearching = false;
-		}
-	}
 
 	async function handleAddCard(card: any) {
 		try {
@@ -242,11 +219,22 @@
 
 	let ownershipCheck = $derived(store.listOwnershipCheck);
 	let missingCount = $derived(ownershipCheck.cards.filter((r) => !r.owned).length);
+	/** Show only what the list is short of (#48). Falls back to every card once nothing is. */
+	let missingOnly = $state(false);
+	let showingMissing = $derived(missingOnly && missingCount > 0);
+
+	function handleExportMissing() {
+		exportText = formatMissingCards(
+			ownershipCheck.cards,
+			store.currentCardList?.cardMatching ?? 'generic'
+		);
+		showExportModal = true;
+	}
 
 	let dedupedCards = $derived.by(() => {
 		// Local scratch map, discarded when the derivation returns — no reactivity needed
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const seen = new Map<string, { card: any; owned: boolean }>();
+		const seen = new Map<string, { card: any; owned: boolean; missing: number }>();
 		for (const entry of ownershipCheck.cards) {
 			const existing = seen.get(entry.card.id);
 			if (existing) {
@@ -256,8 +244,13 @@
 					LM_quantity: existing.card.LM_quantity + entry.card.LM_quantity
 				};
 				existing.owned = existing.owned && entry.owned;
+				existing.missing += entry.missing;
 			} else {
-				seen.set(entry.card.id, { card: { ...entry.card }, owned: entry.owned });
+				seen.set(entry.card.id, {
+					card: { ...entry.card },
+					owned: entry.owned,
+					missing: entry.missing
+				});
 			}
 		}
 		return [...seen.values()];
@@ -266,10 +259,11 @@
 	let filteredListCards = $derived(
 		dedupedCards
 			.filter(
-				({ card }) =>
-					filterText === '' ||
-					card.name.toLowerCase().includes(filterText.toLowerCase()) ||
-					cardSetLabel(card).toLowerCase().includes(filterText.toLowerCase())
+				({ card, owned }) =>
+					!(showingMissing && owned) &&
+					(filterText === '' ||
+						card.name.toLowerCase().includes(filterText.toLowerCase()) ||
+						cardSetLabel(card).toLowerCase().includes(filterText.toLowerCase()))
 			)
 			.sort((a: { card: any; owned: boolean }, b: { card: any; owned: boolean }) => {
 				if (sortBy === 'name') return a.card.name.localeCompare(b.card.name);
@@ -285,7 +279,7 @@
 	// Reset visible count when filter/sort changes
 	$effect(() => {
 		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy];
+		const _deps = [filterText, sortBy, showingMissing];
 		visibleCount = PAGE_SIZE;
 	});
 
@@ -344,13 +338,7 @@
 				</button>
 			</div>
 			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<SearchBar {isSearching} resultCount={searchResults.length} onSearch={queryScryfall} />
-				<SearchResults
-					{isSearching}
-					results={searchResults}
-					onAddCard={handleAddCard}
-					target="cardList"
-				/>
+				<CardSearch target="cardList" onAddCard={handleAddCard} />
 			</div>
 		</div>
 	</div>
@@ -770,10 +758,22 @@
 								? m.lists_missing_banner_one({ count: missingCount })
 								: m.lists_missing_banner_other({ count: missingCount })}
 						</div>
+						<button
+							onclick={() => (missingOnly = !missingOnly)}
+							aria-pressed={showingMissing}
+							class="btn btn-sm {showingMissing ? 'btn-primary' : 'btn-quiet'}"
+						>
+							{m.lists_missing_only()}
+						</button>
+						<button onclick={handleExportMissing} class="btn btn-quiet btn-sm">
+							{m.lists_missing_as_text()}
+						</button>
 					{/if}
 				{/if}
 			</div>
 		{/if}
+
+		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.listCards} /></div>
 
 		<!-- Card Grid -->
 		<div class="list-cards" data-testid="list-cards">
@@ -801,10 +801,11 @@
 				</div>
 			{:else}
 				<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-					{#each visibleListCards as { card, owned } (card.id)}
+					{#each visibleListCards as { card, owned, missing } (card.id)}
 						<CardListCard
 							{card}
 							{owned}
+							{missing}
 							onRemove={handleRemoveCard}
 							onAddToCollection={handleAddSingleToCollection}
 							onIncrement={handleIncrementQuantity}

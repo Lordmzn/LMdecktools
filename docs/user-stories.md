@@ -34,7 +34,10 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 
 - **[done]** As a user, I want to search for cards by name using the Scryfall API, so that I can find cards to add to my collection.
 - **[done]** As a user, I want to toggle between unique cards and all print versions, so that I can find the exact printing I own.
-- **[done]** As a user, I want to see the number of search results, so that I know how many cards matched my query.
+- **[done]** As a user, I want to see how many cards matched my query, and to be told when only the first page is shown, so that I know whether to narrow it. _(#79)_
+- **[done]** As a user, I want a mistyped query to say what is wrong with it, so that I don't take it for an empty result. _(#79)_
+- **[done]** As a user, I want to search by type, rules text, colour and price without knowing Scryfall syntax, and to see the query that makes, so that I can learn it and continue by hand. _(#80)_
+- **[done]** As a user, I want my recent searches offered under the search box, and to forget one or all of them, so that I can refine a query without retyping it. _(#81)_
 - **[done]** As a user, I want a link to Scryfall search syntax documentation, so that I can write advanced queries.
 
 ---
@@ -93,10 +96,17 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 
 ---
 
+## Card Prices
+
+- **[done]** As a user, I want to choose one Scryfall price (EUR, USD, their foil prices, or tix) in the footer and see it on every card, so that I have an idea of what a card costs. _(#95 — hidden by default. The choice stays on the device. A foil price is shown for every card, foil or not.)_
+- **[done]** As a user, I want prices fetched only when I press "Update prices", and only for cards whose price is a day old, so that opening a page never contacts Scryfall for them. _(#95)_
+
+---
+
 ## Missing Cards
 
-- **[planned]** As a user, I want a view listing every card my selected list is short of, with the number of copies missing, so that I know exactly what to acquire. _(#48 — ownership is already computed per card; this consolidates it.)_
-- **[planned]** As a user, I want to copy or export the missing cards as text, so that I can take the shortfall to a shop, a proxy printer, or another tool.
+- **[done]** As a user, I want a view listing every card my selected list is short of, with the number of copies missing, so that I know exactly what to acquire. _(#48 — "Show only missing" on the card-lists page.)_
+- **[done]** As a user, I want to copy or export the missing cards as text, so that I can take the shortfall to a shop, a proxy printer, or another tool.
 - **[planned]** As a user, I want a buy link next to each missing card, so that I can acquire it in one click. _(#48 — a static affiliate deep-link; no price data, no third-party script, no request until clicked. See the carve-out under Out of Scope → Card Prices & Market.)_
 - **[planned]** As a user, I want the affiliate relationship disclosed where those links appear, so that I know how the project is funded.
 
@@ -185,8 +195,8 @@ Status prefix: **[out of scope]** — these features are explicitly excluded bec
 
 ### Card Prices & Market
 
-- **[out of scope]** As a user, I want to see real-time or historical card prices from TCGPlayer or CardMarket, so that I know what my cards are worth — _requires a priced-data backend or third-party integration; outside project scope._
-- **[out of scope]** As a user, I want to see the estimated total value of my collection, so that I can track its worth — _depends on price data; outside project scope._
+- **[out of scope]** As a user, I want price history, or live prices from a marketplace, so that I can follow what my cards are worth — _requires a priced-data backend or third-party integration; outside project scope._ **Carve-out:** showing a price that Scryfall already returns with each card is **in scope** (#95): no new host, no request until the user asks for one.
+- **[out of scope]** As a user, I want to see the estimated total value of my collection, so that I can track its worth — _the prices shown on cards (#95) are per printing and ignore finish, so a total would be misleading; outside project scope._
 - **[out of scope]** As a user, I want marketplace *integration* — carts, stock levels, listings, or price-driven buy decisions — so that I can trade from inside the app — _requires a priced-data feed and a third-party integration; outside project scope._ **Carve-out:** a static affiliate deep-link (a plain `<a href>` built from data the app already holds, no script, no pixel, no price lookup, no request until the user clicks) is **in scope** and is how the project funds itself — see `project-vision.md` §5.1 and the Missing Cards section above.
 - **[out of scope]** As a user, I want price alerts or wish-list notifications, so that I know when a card drops in price — _requires a backend notification service; violates Zero Backend._
 

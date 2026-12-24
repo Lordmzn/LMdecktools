@@ -1,17 +1,21 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	let { card, owned, onRemove, onAddToCollection, onIncrement, onDecrement, disabled } = $props<{
-		card: any;
-		owned: boolean;
-		onRemove: (card: any) => void;
-		onAddToCollection: (card: any) => void;
-		onIncrement: (card: any) => void;
-		onDecrement: (card: any) => void;
-		disabled: boolean;
-	}>();
+	let { card, owned, missing, onRemove, onAddToCollection, onIncrement, onDecrement, disabled } =
+		$props<{
+			card: any;
+			owned: boolean;
+			/** Copies the collection is short of. */
+			missing: number;
+			onRemove: (card: any) => void;
+			onAddToCollection: (card: any) => void;
+			onIncrement: (card: any) => void;
+			onDecrement: (card: any) => void;
+			disabled: boolean;
+		}>();
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -156,6 +160,7 @@
 
 	<!-- Owned / Missing indicator -->
 	<div class="mt-1 text-xs font-medium {owned ? 'text-success' : 'text-warning'}">
-		{owned ? m.card_owned() : m.card_missing()}
+		{owned ? m.card_owned() : m.card_missing({ count: missing })}
 	</div>
+	<CardPrice {card} />
 </div>

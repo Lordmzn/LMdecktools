@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
+	import PriceSelect from '$lib/components/PriceSelect.svelte';
 	import * as m from '$lib/paraglide/messages';
 </script>
 
@@ -69,6 +70,9 @@
 					</li>
 					<li>
 						<LanguageSwitcher />
+					</li>
+					<li>
+						<PriceSelect />
 					</li>
 				</ul>
 				<div class="flex flex-wrap items-center gap-x-1.5 text-sm text-slate-400">

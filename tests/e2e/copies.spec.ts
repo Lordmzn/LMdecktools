@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { appStarted } from './base';
 
 // Clear IndexedDB before each test to ensure clean state
 test.beforeEach(async ({ page }) => {
@@ -14,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 
 async function createNewDatabase(page: import('@playwright/test').Page) {
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await expect(dbButton).toBeVisible();
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());

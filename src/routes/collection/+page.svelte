@@ -1,7 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import SearchBar from '$lib/components/SearchBar.svelte';
-	import SearchResults from '$lib/components/SearchResults.svelte';
+	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CollectionCard from './CollectionCard.svelte';
 	import {
 		store,
@@ -13,6 +12,7 @@
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	/**
@@ -29,8 +29,6 @@
 		logAppError(category, error, context);
 	}
 
-	let search_results = $state<any[]>([]);
-	let isSearching = $state(false);
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
 	let showSearchModal = $state(false);
@@ -83,32 +81,6 @@
 		observer.observe(sentinelEl);
 		return () => observer.disconnect();
 	});
-
-	// Query Scryfall API
-	async function queryScryfall(querystring: string) {
-		if (!querystring.trim()) return;
-
-		isSearching = true;
-		const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(querystring)}`;
-		const headers = { 'User-Agent': 'LMdecktools/0.1', Accept: '*/*' };
-
-		try {
-			const response = await fetch(url, { headers });
-			if (!response.ok) {
-				search_results = [];
-				notify(m.search_no_results(), 'error');
-			} else {
-				const json = await response.json();
-				search_results = json.data;
-				notify(m.search_found_cards({ count: json.data.length }));
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, { operation: 'search', query: querystring });
-			notify(m.search_failed(), 'error');
-		} finally {
-			isSearching = false;
-		}
-	}
 
 	// Add card to collection
 	async function addCard(card: any) {
@@ -211,9 +183,7 @@
 			</div>
 
 			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<SearchBar {isSearching} resultCount={search_results.length} onSearch={queryScryfall} />
-
-				<SearchResults {isSearching} results={search_results} onAddCard={addCard} />
+				<CardSearch onAddCard={addCard} />
 			</div>
 		</div>
 	</div>
@@ -278,6 +248,8 @@
 				</button>
 			</div>
 		</div>
+
+		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.collection} /></div>
 
 		{#if filteredCollection.length > 0}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

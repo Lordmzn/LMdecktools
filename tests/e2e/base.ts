@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import * as Y from 'yjs';
 
 /**
@@ -70,4 +71,73 @@ export async function persistedDocument(page: import('@playwright/test').Page): 
 	});
 
 	return { lists, collection };
+}
+
+/**
+ * Wait until a loaded page has started: hydrated, and its database settled.
+ *
+ * Not `networkidle`. That waits for half a second without traffic, which on a
+ * dev server says nothing about the app and sometimes never comes — it timed out
+ * a run on master with the page long since loaded (#112).
+ */
+export async function appStarted(page: import('@playwright/test').Page): Promise<void> {
+	await page.locator('html[data-started]').waitFor({ state: 'attached' });
+}
+
+/** A fresh database, made through the modal. Ends on '/' with it open for writing. */
+export async function setupWithDB(page: import('@playwright/test').Page): Promise<void> {
+	await page.goto('./');
+	await appStarted(page);
+	await page.getByTestId('db-modal-toggle').evaluate((btn) => (btn as HTMLElement).click());
+	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
+	await page.getByRole('button', { name: 'Delete and Create New' }).click();
+	// The header turns active before the modal closes, and its button is a toggle:
+	// clicking it in between would close the modal instead of opening it (#112).
+	await expect(page.getByRole('button', { name: 'In-browser DB', exact: true })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Database', exact: true })).toBeVisible();
+}
+
+/** Client-side navigation, so the store survives the route change. */
+export async function spaGoto(page: import('@playwright/test').Page, route: string): Promise<void> {
+	await page
+		.locator(`a[href="${appHref(route)}"]`)
+		.first()
+		.click();
+}
+
+/** Answer Scryfall searches with `reply`, and keep card images off the network. */
+export async function mockSearch(
+	page: import('@playwright/test').Page,
+	reply: (query: string) => { status?: number; body: unknown }
+): Promise<void> {
+	await page.route('**/api.scryfall.com/cards/search**', (route) => {
+		const query = new URL(route.request().url()).searchParams.get('q') ?? '';
+		const { status = 200, body } = reply(query);
+		return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+	});
+	await page.route('**/cards.scryfall.io/**', (route) =>
+		route.fulfill({
+			contentType: 'image/svg+xml',
+			body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+		})
+	);
+}
+
+/** A card as Scryfall returns it, trimmed to what the app reads. */
+export function scryfallCard(id: string, name: string, extra: Record<string, unknown> = {}) {
+	return {
+		id,
+		name,
+		lang: 'en',
+		mana_cost: '{R}',
+		type_line: 'Instant',
+		set: 'lea',
+		set_name: 'Limited Edition Alpha',
+		collector_number: '1',
+		image_uris: {
+			small: `https://cards.scryfall.io/small/front/${id}.jpg`,
+			normal: `https://cards.scryfall.io/normal/front/${id}.jpg`
+		},
+		...extra
+	};
 }

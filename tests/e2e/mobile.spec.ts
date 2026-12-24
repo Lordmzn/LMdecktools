@@ -11,7 +11,7 @@
  * collection with nothing ever drawn on screen.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { appHref } from './base';
+import { appStarted, appHref } from './base';
 
 const MOCK_BOLT = {
 	id: 'bolt-id-001',
@@ -62,7 +62,7 @@ async function setupWithDB(page: Page) {
 			})
 	);
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());
@@ -126,9 +126,14 @@ test.describe('Phone usability', () => {
 		await page.getByRole('button', { name: 'New List' }).click();
 		await page.getByRole('button', { name: 'New List' }).click(); // compare needs two
 
-		for (const route of ['/', '/collection', '/card-lists', '/card-lists/compare']) {
+		for (const [route, title] of [
+			['/', /^LM Deck Tools/],
+			['/collection', /Collection/],
+			['/card-lists', /^Card Lists/],
+			['/card-lists/compare', /^Compare Lists/]
+		] as const) {
 			await spaGoto(page, route);
-			await page.waitForLoadState('networkidle');
+			await expect(page).toHaveTitle(title);
 
 			const overflow = await page.evaluate(() => {
 				const width = window.innerWidth;
@@ -151,12 +156,58 @@ test.describe('Phone usability', () => {
 		// /diagnostics is footer-linked rather than in the nav, so it needs its own
 		// hop; nothing on it depends on store state surviving the navigation.
 		await page.goto('./diagnostics');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 		const diagnostics = await page.evaluate(() => ({
 			scrollWidth: document.body.scrollWidth,
 			width: window.innerWidth
 		}));
 		expect(diagnostics.scrollWidth).toBeLessThanOrEqual(diagnostics.width + 1);
+	});
+
+	for (const locale of ['', 'it-it/']) {
+		test(`header controls do not cover each other (${locale || 'en'})`, async ({ page }) => {
+			// The copy badge once sat on top of the Card Lists tab (#113): both were
+			// inside the viewport, so the overflow check above had nothing to say.
+			await setupWithDB(page);
+			await page.goto(`./${locale}`);
+			await expect(page.getByTestId('copy-counter')).toBeVisible();
+
+			for (const width of [390, 360, 320]) {
+				await page.setViewportSize({ width, height: 844 });
+				const overlaps = await page.evaluate(() => {
+					const boxes = [...document.querySelectorAll('header a, header button')]
+						.map((el) => ({
+							name: (el.textContent ?? '').trim().replace(/\s+/g, ' '),
+							rect: el.getBoundingClientRect()
+						}))
+						.filter(({ rect }) => rect.width > 0)
+						.sort((a, b) => a.rect.left - b.rect.left);
+					return boxes
+						.slice(1)
+						.map((box, i) => ({ box, previous: boxes[i] }))
+						.filter(({ box, previous }) => box.rect.left < previous.rect.right - 0.5)
+						.map(({ box, previous }) => `${previous.name} / ${box.name}`);
+				});
+				expect(overlaps, `overlapping header controls at ${width}px`).toEqual([]);
+			}
+		});
+	}
+
+	test('the search filters fit the search window', async ({ page }) => {
+		await setupWithDB(page);
+		await spaGoto(page, '/collection');
+		await page.getByRole('button', { name: 'Add Cards' }).click();
+		await page.getByRole('button', { name: 'Filters' }).click();
+		const filters = page.getByTestId('search-filters');
+		await filters.getByRole('button', { name: 'Red' }).click();
+
+		const outside = await filters.evaluate((panel) => {
+			const edge = panel.getBoundingClientRect().right;
+			return [...panel.querySelectorAll('input, select, button')]
+				.filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+				.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim());
+		});
+		expect(outside, 'controls past the edge of the panel').toEqual([]);
 	});
 
 	test('every non-inline control reaches 44px', async ({ page }) => {
@@ -168,7 +219,7 @@ test.describe('Phone usability', () => {
 
 		for (const route of ['', 'collection', 'card-lists', 'card-lists/compare', 'diagnostics']) {
 			await page.goto('./' + route);
-			await page.waitForLoadState('networkidle');
+			await appStarted(page);
 
 			const undersized = await page.evaluate((exempt) => {
 				const out: string[] = [];
@@ -274,7 +325,7 @@ test.describe('Phone usability', () => {
 	test('the DB modal is fully reachable on a 568px-tall screen', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 568 });
 		await page.goto('./');
-		await page.waitForLoadState('networkidle');
+		await appStarted(page);
 
 		await page
 			.locator('[data-testid="db-modal-toggle"]')

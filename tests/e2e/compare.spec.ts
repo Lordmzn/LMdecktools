@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appHref } from './base';
+import { appStarted, appHref } from './base';
 
 // Two Lightning Bolt printings with different Scryfall IDs but same name.
 // Generic matching groups by name → "in both".
@@ -73,7 +73,7 @@ async function setupWithDB(page: import('@playwright/test').Page) {
 		});
 	});
 	await page.goto('./');
-	await page.waitForLoadState('networkidle');
+	await appStarted(page);
 
 	const dbButton = page.getByTestId('db-modal-toggle');
 	await dbButton.evaluate((btn) => (btn as HTMLElement).click());
@@ -179,5 +179,16 @@ test.describe('Compare page toggles', () => {
 		await expect(page.locator('text=1 in both')).toBeVisible();
 		await expect(page.locator('text=0 only in A')).toBeVisible();
 		await expect(page.locator('text=0 only in B')).toBeVisible();
+	});
+
+	test('a column becomes a list of its own', async ({ page }) => {
+		// 4 in one list and 2 in the other: they share 2.
+		await page.getByRole('button', { name: 'New list from these' }).first().click();
+		await expect(page.locator('.animate-slide-in')).toContainText('Created the list');
+		await waitForToastGone(page);
+
+		await spaGoto(page, '/card-lists');
+		await expect(page.locator('h2').first()).toHaveText('List Alpha and List M10');
+		await expect(page.locator('[data-testid="list-cards"]')).toContainText('2×');
 	});
 });
