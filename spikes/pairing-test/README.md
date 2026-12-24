@@ -20,8 +20,8 @@ that turns it back on there.
 ## How one scan can last
 
 A web page cannot listen for connections, but a desktop program can. The desktop
-keeps a fixed UDP port, certificate and ICE password, and the QR code carries them
-with its addresses. The phone writes the desktop's WebRTC answer itself, so nothing
+keeps a fixed UDP port, certificate, ICE password and local name, and the QR code
+carries them with its addresses. The phone writes the desktop's WebRTC answer itself, so nothing
 has to travel back, and does the same on every later visit.
 
 - **The phone checks the desktop** by the certificate fingerprint from the QR code.
@@ -50,16 +50,32 @@ Each is ticked by itself, separately for the browser tab and the Home Screen:
 - 428 KB, the measured size of a 2,000-card collection, sent both ways undamaged
 - recognised after the phone page was reopened
 - recognised after the desktop restarted
-- connected by the computer's `.local` name alone, which would survive a changed
-  address
+- connected by a `.local` name alone, which would survive a changed address
 - a phone that was never paired is refused
 
 ## Results
 
-| Devices                         | Result                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------- |
-| Chromium and Linux, one machine | All pass except the `.local` name, which that machine does not publish |
-| iPhone and Mac                  | Not run yet                                                            |
+24 December 2026, an iPhone and a Mac on one home Wi-Fi, no server in between:
+
+| Check                                    | Safari tab             | Chrome tab             | Home Screen |
+| ---------------------------------------- | ---------------------- | ---------------------- | ----------- |
+| Paired with one scan                     | pass                   | pass                   | pass        |
+| 428 KB each way undamaged                | pass, 0.4 s            | pass, 0.4 s            | pass, 0.4 s |
+| Recognised after the page was reopened   | pass                   | pass                   | pass        |
+| Recognised after the desktop restarted   | pass                   | pass                   | pass        |
+| A phone that was never paired is refused | pass                   | pass                   | pass        |
+| Connected by the `.local` name alone     | not tried with the fix | not tried with the fix | pass, 2.2 s |
+
+So one scan is enough, and issue #11's scan per session isn't needed when one side is a
+desktop program.
+
+**The name has to be a random UUID.** The Mac's own name (`something.local`) failed in both
+browsers. WebKit looks up a `.local` name for WebRTC only if it is a version 4 UUID
+(`canStart` in `LibWebRTCResolver.cpp`), so the desktop makes one, keeps it, and answers for
+it over mDNS (`desktop/mdns.go`).
+
+Not tried: the Mac's address actually changing, a Windows desktop, Android, any other
+network, or a pairing left alone for days.
 
 ## Removing it
 

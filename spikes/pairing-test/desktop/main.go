@@ -38,10 +38,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	host := localName()
-	srv, err := newServer(st, *udpPort, host)
+	srv, err := newServer(st, *udpPort, localName())
 	if err != nil {
 		log.Fatal(err)
+	}
+	names, err := publishName(st.Host)
+	if err != nil {
+		st.log("Could not publish the local name: %v", err)
+	} else {
+		defer names.Close()
 	}
 
 	stop := make(chan os.Signal, 1)
@@ -58,7 +63,7 @@ func main() {
 	url := fmt.Sprintf("http://localhost:%d/", *uiPort)
 	st.log("Desktop started, run %s", srv.run)
 	fmt.Printf("\nResults page: %s\nResults file: %s\nAddresses: %s, name: %s, UDP port %d\nCtrl+C stops it.\n\n",
-		url, filepath.Join(*dir, "state.json"), strings.Join(lanAddrs(), ", "), host, *udpPort)
+		url, filepath.Join(*dir, "state.json"), strings.Join(lanAddrs(), ", "), st.Host, *udpPort)
 	if *open && os.Getenv("PAIRING_RESTARTED") == "" && runtime.GOOS == "darwin" {
 		exec.Command("open", url).Start()
 	}
@@ -90,8 +95,7 @@ func defaultDir() string {
 	return filepath.Join(base, "lmdecktools-pairing-test")
 }
 
-// localName is the name this computer answers to on the local network. If the
-// phone can connect by it, a changed address does not need a new scan.
+// localName is this computer's name, for people. Phones use the one in mdns.go.
 func localName() string {
 	if runtime.GOOS == "darwin" {
 		if out, err := exec.Command("scutil", "--get", "LocalHostName").Output(); err == nil {
