@@ -4660,15 +4660,7 @@ export const versions_reason_old = (params) => `Last edit: ${params.time}.`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_reason_synced = () => `Another device changed this deck.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const versions_reason_synced_collection = () => `Another device changed the collection.`
+export const versions_reason_synced = () => `Another device changed something.`
 
 
 /**
@@ -4708,7 +4700,7 @@ export const versions_change_aria = (params) => `from ${params.before} to ${para
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_elsewhere = () => `The cards of this version are on the desktop app.`
+export const versions_elsewhere = () => `What this version holds is on the desktop app.`
 
 
 /**
@@ -4716,7 +4708,7 @@ export const versions_elsewhere = () => `The cards of this version are on the de
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_same_as_now = () => `The same cards as now.`
+export const versions_same_as_now = () => `The same as now.`
 
 
 /**
@@ -4725,14 +4717,6 @@ export const versions_same_as_now = () => `The same cards as now.`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_restore_effect = () => `Going back to this version would change:`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const versions_restore = () => `Restore`
 
 
 /**
@@ -4797,6 +4781,86 @@ export const versions_before_import_collection = () => `This import changes the 
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_saved_first = () => `Version saved.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_covers = () => `A version holds the collection and every deck.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_decks_changed_since = (params) => `Decks changed since ${params.version}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_all = () => `Restore everything`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_deck = () => `Restore only this deck`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_collection = () => `Restore only the collection`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_new = () => `New deck`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_deleted = () => `Deleted`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_back = () => `Comes back`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_goes = () => `Did not exist yet, so it would be removed`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_renamed = (params) => `Was called “${params.name}”`
 
 
 /**

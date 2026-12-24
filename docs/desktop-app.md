@@ -8,8 +8,8 @@ piece of work. Parts marked _proposed_ are not final.
 This document wins where it differs from the older ones. See
 [What this changes](#what-this-changes-in-the-older-documents).
 
-A desktop app keeps decks in readable files, and the user decides when a deck or
-the collection becomes a saved version. The phone stays a web app and syncs over
+A desktop app keeps decks in readable files, and the user decides when to
+save a version of them. The phone stays a web app and syncs over
 Wi-Fi after a single QR scan. The app settles everything it safely can and asks
 about real clashes.
 
@@ -28,38 +28,43 @@ person sends is imported, never synced.
 
 ## Versions (#122)
 
-**A version is created on purpose, with an optional name.** Each deck has its own
-versions, and so does the collection. Editing never creates one. Edits are still
-saved as they are made, so closing the app loses nothing.
+**A version is created on purpose, with an optional name, and holds everything:**
+the collection and every deck. "Save a version" is always there, on the decks and
+on the collection, whether or not the app suggests it. Editing never creates one.
+Edits are still saved as they are made, so closing the app loses nothing.
 
-- **Unsaved changes stay visible.** Each deck, and the collection, shows what
-  changed since its last version, card by card, however long ago. This is what
+Until 24 December 2026 each deck had versions of its own, and so did the
+collection. Trying the app showed that one version of everything is what was
+wanted.
+
+- **Unsaved changes stay visible.** The app shows what changed since the last
+  version, deck by deck and card by card, however long ago. This is what
   `git status` and `git diff` do, without the git words.
-- **Going back:** open an old version, compare it with today's deck, restore it,
-  or keep it as a separate deck. If restoring would replace unsaved changes, the
-  app first offers to save them as a version.
+- **Going back:** open an old version, compare it with today, and restore all of
+  it, only one deck, or only the collection. A deck can also be kept as a separate
+  one. If there are unsaved changes, the app first offers to save them.
+- **Restoring everything** also brings back deleted decks and earlier names, and
+  removes the decks made since. The app lists all of that first.
 - **On the phone:** a version can be saved there too. It joins the history at the
   next sync, with the date it was saved.
 - **What the phone shows:** the name and date of every version. It can open and
-  restore the latest of each deck, and any it saved that have not reached the
-  desktop. The cards of the others stay on the desktop.
-- **Without a desktop,** the web app keeps every version itself.
-- **Going back keeps the deck's name.** A version holds cards, not settings.
-- **Decks and collection are independent.** Restoring a deck never changes the
-  cards owned, and restoring the collection never changes a deck.
+  restore the latest, and any it saved that have not reached the desktop. The
+  contents of the others stay on the desktop.
+- **Without a desktop,** the web app keeps every version itself. Each one is a
+  whole copy, so many versions of a large collection make its file larger.
 
 ### When the app suggests a version
 
-The suggestion is a line on the deck, never a pop-up that blocks. For example:
+The suggestion is a line above the cards, never a pop-up that blocks. For example:
 "14 cards changed since 'Before Friday night'. Last edit 9 days ago. Save a
 version?"
 
 | Trigger | Starting point |
 | --- | --- |
 | The last edit is old | Unsaved changes, and no edit for 7 days |
-| Many edits | 10 or more cards changed since the last version, or 50 for the collection |
+| Many edits | 30 or more cards changed since the last version |
 | A big change is about to happen | Before an import replaces a deck or the collection |
-| Another device changed the deck or collection | After a sync brings in changes from the phone |
+| Another device changed something | After a sync brings in changes from the phone |
 
 "Not now" keeps it quiet until as many cards change again, or another week
 passes. The numbers are guesses, to adjust with use.
@@ -295,7 +300,7 @@ The older text stays until the matching issue ships and rewrites it.
 | One device's count wins without notice | Clashes are asked about | `persistent-ydoc.md`, Decision 1 |
 | A scan every session | Pairing is remembered | `durability-convergence-transport.md` T1 and M4, `project-vision.md` §4.3 |
 | A single Yjs file on the desktop | Readable JSON files next to the sync data | `durability-convergence-transport.md` S1 and M5 |
-| Exports and linked files count as copies | Once a device has synced, only devices count | `durability-convergence-transport.md` D1 |
+| Exports, linked files and files read from other devices count as copies | Once a device has synced, only devices count. A file that was imported never does | `durability-convergence-transport.md` D1 |
 | Breaking changes are free while nobody else uses the app | The format changes once more, then has to survive every update | `durability-convergence-transport.md`, governing constraint |
 | Not covered | Saved versions and the update button are new | |
 

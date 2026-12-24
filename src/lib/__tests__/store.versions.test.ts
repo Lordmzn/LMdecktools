@@ -6,6 +6,7 @@ import {
 	addToCollection,
 	closeDB,
 	createNewCardList,
+	decrementListCard,
 	deleteCardList,
 	initDB,
 	quietVersion,
@@ -49,76 +50,108 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-const changes = (target: string) =>
-	versionStatus(target, Date.now()).changes.map((c) => [c.card.name, c.before, c.after]);
+const changes = () =>
+	versionStatus(Date.now()).parts.map((part) => [
+		part.target,
+		part.deck,
+		...part.cards.map((c) => [c.card.name, c.before, c.after])
+	]);
 const cards = () => store.currentCardList!.cards.map((c) => [c.name, c.LM_quantity]);
 
 describe('saved versions', () => {
-	it('are compared with the deck as it is edited', async () => {
-		expect(changes(deck)).toEqual([['Lightning Bolt', 0, 2]]);
-		await saveVersion(deck, ' Before Friday ');
-		expect(store.versions).toMatchObject([{ target: deck, name: 'Before Friday' }]);
-		expect(changes(deck)).toEqual([]);
+	it('hold everything, and are compared with it as it is edited', async () => {
+		await saveVersion(' Before Friday ');
+		expect(store.versions).toMatchObject([{ name: 'Before Friday' }]);
+		expect(changes()).toEqual([]);
 
 		await addCardToList(opt);
-		await removeCardFromList(bolt);
-		expect(changes(deck)).toEqual([
-			['Lightning Bolt', 2, 1],
-			['Opt', 0, 1]
+		await decrementListCard(bolt);
+		await addToCollection(bolt, 1);
+		expect(changes()).toEqual([
+			[COLLECTION_TARGET, undefined, ['Lightning Bolt', 3, 4]],
+			[deck, undefined, ['Lightning Bolt', 2, 1], ['Opt', 0, 1]]
 		]);
-		expect(changes(COLLECTION_TARGET)).toEqual([['Lightning Bolt', 0, 3]]);
+		expect(versionStatus(Date.now()).changed).toBe(3);
 	});
 
-	it('restore a deck without touching its name or the collection', async () => {
-		await saveVersion(deck);
-		await removeCardFromList(bolt);
-		await removeCardFromList(bolt);
-		await addCardToList(opt);
-		await updateListName('Blue');
-		await restoreVersion(store.versions[0]);
-
-		expect(cards()).toEqual([['Lightning Bolt', 2]]);
-		// Still held in the collection, so nothing had to be looked up.
-		expect(store.currentCardList).toMatchObject({ name: 'Blue', cards: [{ mana_cost: '{R}' }] });
-		expect(store.collection).toMatchObject([{ name: 'Lightning Bolt', quantity_owned: 3 }]);
-		expect(changes(deck)).toEqual([]);
+	it('can be saved with nothing changed', async () => {
+		await saveVersion('One');
+		await saveVersion('Two');
+		expect(store.versions.map((v) => v.name).sort()).toEqual(['One', 'Two']);
 	});
 
-	it('restore the collection, finishes included', async () => {
-		await saveVersion(COLLECTION_TARGET);
+	it('restore everything: cards, names, deleted decks and new ones', async () => {
+		await saveVersion();
+		await deleteCardList();
+		await createNewCardList();
+		await updateListName('Made since');
 		await setCollectionFinish(store.collection[0], true);
 		await addToCollection(opt, 1);
 		await restoreVersion(store.versions[0]);
+
+		expect(store.savedCardLists).toMatchObject([{ id: deck, name: 'Burn' }]);
+		expect(store.savedCardLists[0].cards).toMatchObject([
+			{ name: 'Lightning Bolt', LM_quantity: 2 }
+		]);
 		expect(store.collection).toHaveLength(1);
 		expect(store.collection[0]).toMatchObject({ id: 'bolt', quantity_owned: 3 });
 		expect(store.collection[0].is_foil).toBeUndefined();
+		expect(changes()).toEqual([]);
 	});
 
-	it('become a deck of their own', async () => {
-		await saveVersion(deck);
+	it('restore one deck, and leave the rest alone', async () => {
+		await saveVersion();
+		await removeCardFromList(bolt as never);
+		await updateListName('Blue');
+		await addToCollection(bolt, 1);
+		await createNewCardList();
+		await restoreVersion(store.versions[0], deck);
+
+		const restored = store.savedCardLists.find(({ id }) => id === deck);
+		// Still held in the collection, so nothing had to be looked up.
+		expect(restored).toMatchObject({ name: 'Burn', cards: [{ LM_quantity: 2, mana_cost: '{R}' }] });
+		expect(store.savedCardLists).toHaveLength(2);
+		expect(store.collection).toMatchObject([{ quantity_owned: 4 }]);
+	});
+
+	it('restore the collection without touching a deck', async () => {
+		await saveVersion();
+		await addToCollection(bolt, 1);
+		await addCardToList(bolt);
+		await restoreVersion(store.versions[0], COLLECTION_TARGET);
+		expect(store.collection).toMatchObject([{ quantity_owned: 3 }]);
+		expect(cards()).toEqual([['Lightning Bolt', 3]]);
+	});
+
+	it('give a deck of their own', async () => {
+		await saveVersion();
 		await addCardToList(opt);
-		await versionToNewDeck(store.versions[0], 'Burn, before');
+		await versionToNewDeck(store.versions[0], deck, 'Burn, before');
 		expect(store.savedCardLists.map((list) => list.name).sort()).toEqual(['Burn', 'Burn, before']);
+		expect(store.currentCardList!.name).toBe('Burn, before');
 		expect(cards()).toEqual([['Lightning Bolt', 2]]);
 	});
 
-	it('go with their deck when it is deleted', async () => {
-		await saveVersion(deck);
-		await saveVersion(COLLECTION_TARGET);
-		await deleteCardList();
-		expect(store.versions.map((v) => v.target)).toEqual([COLLECTION_TARGET]);
-	});
-
 	it('are remembered with the last "Not now" across a restart', async () => {
-		for (let i = 0; i < 10; i++) await addCardToList({ id: `c${i}`, name: `Card ${i}` });
-		expect(versionStatus(deck, Date.now()).suggestion).toBe('many');
-		await quietVersion(deck, 11);
-		expect(versionStatus(deck, Date.now()).suggestion).toBeNull();
+		for (let i = 0; i < 30; i++) await addCardToList({ id: `c${i}`, name: `Card ${i}` });
+		expect(versionStatus(Date.now()).suggestion).toBe('many');
+		await quietVersion(32);
+		expect(versionStatus(Date.now()).suggestion).toBeNull();
 		await closeDB();
-		store.versionNotes = { quiet: {}, synced: {}, collectionEdited: 0, lastChange: 0 };
+		store.versionNotes = { changedElsewhere: false, collectionEdited: 0, lastChange: 0 };
 		store.dbMode = 'none';
 		await initDB();
-		expect(versionStatus(deck, Date.now()).suggestion).toBeNull();
+		expect(versionStatus(Date.now()).suggestion).toBeNull();
 		expect(store.versionNotes.collectionEdited).toBeGreaterThan(0);
+	});
+});
+
+describe('the current list', () => {
+	it('loses one copy, or the whole card', async () => {
+		await decrementListCard(bolt);
+		expect(cards()).toEqual([['Lightning Bolt', 1]]);
+		await addCardToList(bolt);
+		await removeCardFromList(bolt as never);
+		expect(cards()).toEqual([]);
 	});
 });

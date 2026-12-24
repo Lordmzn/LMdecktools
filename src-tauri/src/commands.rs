@@ -16,7 +16,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     folder::{hide, Folder, Remove, Replace, TextFile},
-    history::{History, Version},
+    history::{Files, History, Version},
     identity::Identity,
     pairing::{Pairing, PeerId},
 };
@@ -272,13 +272,13 @@ pub fn history_list(state: State<'_, AppState>) -> Result<Vec<Version>, String> 
 pub fn history_add(
     state: State<'_, AppState>,
     version: Version,
-    text: String,
+    files: Files,
 ) -> Result<(), String> {
-    state.with_history(|history| history.add(&version, &text))
+    state.with_history(|history| history.add(&version, &files))
 }
 
 #[tauri::command(async)]
-pub fn history_read(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+pub fn history_read(state: State<'_, AppState>, id: String) -> Result<Option<Files>, String> {
     state.with_history(|history| history.read(&id))
 }
 

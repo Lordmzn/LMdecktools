@@ -2,10 +2,10 @@
  * Saved versions (#122): what one holds, what changed since, and when to suggest
  * saving another.
  *
- * A version is saved on purpose. The document lists every version, but carries
- * the cards of only the ones that need to be at hand: the latest of each deck,
- * which is what "changed since" compares with, and any the desktop's history has
- * not taken over yet.
+ * A version is saved on purpose and holds everything: the collection and every
+ * deck. The document lists every version, but carries the contents of only the
+ * ones that need to be at hand: the latest, which is what "changed since"
+ * compares with, and any the desktop's history has not taken over yet.
  *
  * Pure module: no Svelte, no Yjs, no storage.
  */
@@ -21,17 +21,15 @@ import {
 import type { FileCard } from './desktop/deck-files';
 import type { CardMatching, LanguageMatching } from './db';
 
-/** What the collection's versions are filed under, where a deck's use its id. */
+/** Stands for the collection where a deck would be named by its id. */
 export const COLLECTION_TARGET = 'collection';
 
 export interface Version {
 	id: string;
-	/** A deck's id, or `COLLECTION_TARGET`. */
-	target: string;
 	name?: string;
 	saved_at: number;
-	/** The cards, encoded. Absent when only the desktop has them. */
-	cards?: string;
+	/** Everything it holds, encoded. Absent when only the desktop has it. */
+	contents?: string;
 }
 
 /** A deck or the collection at one moment. */
@@ -43,6 +41,17 @@ export interface Snapshot {
 	cards: FileCard[];
 }
 
+export interface DeckSnapshot extends Snapshot {
+	id: string;
+	created_at: number;
+}
+
+/** What a version holds. */
+export interface Contents {
+	collection: Snapshot;
+	decks: DeckSnapshot[];
+}
+
 interface HeldCard {
 	id: string;
 	name: string;
@@ -51,10 +60,12 @@ interface HeldCard {
 	lang?: string;
 	is_foil?: boolean;
 	section?: string;
+	LM_quantity?: number;
+	quantity_owned?: number;
 }
 
 export function snapshotOf(
-	cards: (HeldCard & { LM_quantity?: number; quantity_owned?: number })[],
+	cards: HeldCard[],
 	list?: { name: string; cardMatching: CardMatching; languageMatching: LanguageMatching }
 ): Snapshot {
 	return {
@@ -70,6 +81,28 @@ export function snapshotOf(
 			lang: card.lang,
 			section: sectionOf(card),
 			id: card.id
+		}))
+	};
+}
+
+/** Everything at one moment. */
+export function contentsOf(
+	collection: HeldCard[],
+	lists: {
+		id?: string;
+		name: string;
+		created_at: number;
+		cardMatching: CardMatching;
+		languageMatching: LanguageMatching;
+		cards: HeldCard[];
+	}[]
+): Contents {
+	return {
+		collection: snapshotOf(collection),
+		decks: lists.map((list) => ({
+			...snapshotOf(list.cards, list),
+			id: list.id!,
+			created_at: list.created_at
 		}))
 	};
 }
@@ -94,21 +127,31 @@ const keyOf = (line: FileCard, inDeck: boolean) =>
 
 type Row = [key: string, count: number, name: string, set?: string, number?: string, lang?: string];
 
-/** Rows rather than objects: this travels to the phone with every deck. */
-export function encodeSnapshot(snapshot: Snapshot): string {
-	const rows = snapshot.cards.map(
-		(line): Row => [keyOf(line, true), line.count, line.name, line.set, line.number, line.lang]
-	);
-	return JSON.stringify([snapshot.name, snapshot.cardMatching, snapshot.languageMatching, rows]);
+type Rows = [
+	name: string,
+	cardMatching: CardMatching,
+	languageMatching: LanguageMatching,
+	cards: Row[]
+];
+
+/** Rows rather than objects: this travels to the phone. */
+function toRows(snapshot: Snapshot): Rows {
+	return [
+		snapshot.name,
+		snapshot.cardMatching,
+		snapshot.languageMatching,
+		snapshot.cards.map((line) => [
+			keyOf(line, true),
+			line.count,
+			line.name,
+			line.set,
+			line.number,
+			line.lang
+		])
+	];
 }
 
-export function decodeSnapshot(text: string): Snapshot {
-	const [name, cardMatching, languageMatching, rows] = JSON.parse(text) as [
-		string,
-		CardMatching,
-		LanguageMatching,
-		Row[]
-	];
+function fromRows([name, cardMatching, languageMatching, rows]: Rows): Snapshot {
 	return {
 		name,
 		cardMatching,
@@ -127,6 +170,26 @@ export function decodeSnapshot(text: string): Snapshot {
 				id
 			};
 		})
+	};
+}
+
+export const encodeSnapshot = (snapshot: Snapshot): string => JSON.stringify(toRows(snapshot));
+export const decodeSnapshot = (text: string): Snapshot => fromRows(JSON.parse(text));
+
+type DeckRows = [id: string, created_at: number, deck: Rows];
+
+export function encodeContents({ collection, decks }: Contents): string {
+	return JSON.stringify([
+		toRows(collection),
+		decks.map((deck): DeckRows => [deck.id, deck.created_at, toRows(deck)])
+	]);
+}
+
+export function decodeContents(text: string): Contents {
+	const [collection, decks] = JSON.parse(text) as [Rows, DeckRows[]];
+	return {
+		collection: fromRows(collection),
+		decks: decks.map(([id, created_at, deck]) => ({ ...fromRows(deck), id, created_at }))
 	};
 }
 
@@ -165,11 +228,56 @@ export function changesBetween(
 		);
 }
 
+/** What differs in the collection or in one deck. */
+export interface PartChange {
+	/** A deck's id, or `COLLECTION_TARGET`. */
+	target: string;
+	name: string;
+	/** The deck's earlier name, if it had another. */
+	renamedFrom?: string;
+	/** A deck that only one of the two has. */
+	deck?: 'added' | 'removed';
+	cards: CardChange[];
+}
+
+/** Everything that differs, the collection first and then deck by deck. */
+export function contentChanges(before: Contents | null, after: Contents): PartChange[] {
+	const parts: PartChange[] = [
+		{
+			target: COLLECTION_TARGET,
+			name: '',
+			cards: changesBetween(before?.collection ?? null, after.collection, false)
+		}
+	];
+	const earlier = new Map((before?.decks ?? []).map((deck) => [deck.id, deck]));
+	for (const deck of after.decks) {
+		const old = earlier.get(deck.id);
+		earlier.delete(deck.id);
+		parts.push({
+			target: deck.id,
+			name: deck.name,
+			renamedFrom: old && old.name !== deck.name ? old.name : undefined,
+			deck: old ? undefined : 'added',
+			cards: changesBetween(old ?? null, deck, true)
+		});
+	}
+	for (const deck of earlier.values()) {
+		parts.push({
+			target: deck.id,
+			name: deck.name,
+			deck: 'removed',
+			cards: changesBetween(deck, { ...deck, cards: [] }, true)
+		});
+	}
+	const [collection, ...decks] = parts;
+	return [collection, ...decks.sort((a, b) => a.name.localeCompare(b.name))].filter(
+		(part) => part.cards.length > 0 || part.deck || part.renamedFrom !== undefined
+	);
+}
+
 /** Newest first, and the same order on every device. */
-export function versionsOf(versions: Version[], target: string): Version[] {
-	return versions
-		.filter((version) => version.target === target)
-		.sort((a, b) => b.saved_at - a.saved_at || (a.id < b.id ? 1 : -1));
+export function newestFirst(versions: Version[]): Version[] {
+	return [...versions].sort((a, b) => b.saved_at - a.saved_at || (a.id < b.id ? 1 : -1));
 }
 
 // ==================== SUGGESTIONS ====================
@@ -178,16 +286,15 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Guesses, to adjust with use (`docs/desktop-app.md`). */
 export const SUGGEST_AFTER_DAYS = 7;
-export const SUGGEST_AFTER_CARDS = { deck: 10, collection: 50 };
+export const SUGGEST_AFTER_CARDS = 30;
 
 export type SuggestionReason = 'synced' | 'many' | 'old';
 
 export interface SuggestionInput {
-	target: string;
 	/** Cards changed since the last version. */
 	changed: number;
 	lastEdit: number;
-	/** Another device changed this since the last version. */
+	/** Another device changed something since the last version. */
 	synced: boolean;
 	/** The last "Not now", and how many cards had changed by then. */
 	quiet?: { at: number; changed: number };
@@ -196,17 +303,16 @@ export interface SuggestionInput {
 
 /** Whether to suggest saving a version, and why. */
 export function suggestVersion(input: SuggestionInput): SuggestionReason | null {
-	const { target, changed, lastEdit, synced, quiet, now } = input;
+	const { changed, lastEdit, synced, quiet, now } = input;
 	if (changed === 0) return null;
-	const many =
-		target === COLLECTION_TARGET ? SUGGEST_AFTER_CARDS.collection : SUGGEST_AFTER_CARDS.deck;
 
 	if (quiet) {
-		const isQuiet = changed < quiet.changed + many && now - quiet.at < SUGGEST_AFTER_DAYS * DAY;
+		const isQuiet =
+			changed < quiet.changed + SUGGEST_AFTER_CARDS && now - quiet.at < SUGGEST_AFTER_DAYS * DAY;
 		if (isQuiet) return null;
 	}
 	if (synced) return 'synced';
-	if (changed >= many) return 'many';
+	if (changed >= SUGGEST_AFTER_CARDS) return 'many';
 	if (lastEdit > 0 && now - lastEdit >= SUGGEST_AFTER_DAYS * DAY) return 'old';
 	return null;
 }

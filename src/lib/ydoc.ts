@@ -191,7 +191,7 @@ function listsMap(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 	return doc.getMap(CARD_LISTS);
 }
 
-/** Saved versions (#122): `versions.ts` says which of them carry their cards. */
+/** Saved versions (#122): `versions.ts` says which of them carry their contents. */
 function versionsMap(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 	return doc.getMap(VERSIONS);
 }
@@ -371,9 +371,6 @@ export function updateList(
 export function removeList(doc: Y.Doc, listId: string): void {
 	doc.transact(() => {
 		listsMap(doc).delete(listId);
-		for (const { id, target } of readVersions(doc)) {
-			if (target === listId) versionsMap(doc).delete(id);
-		}
 	}, LOCAL_ORIGIN);
 }
 
@@ -382,12 +379,13 @@ export function removeList(doc: Y.Doc, listId: string): void {
 export function readVersions(doc: Y.Doc): Version[] {
 	const out: Version[] = [];
 	versionsMap(doc).forEach((yVersion, id) => {
+		// Test builds of the desktop app saved versions of a single deck.
+		if (yVersion.has('target')) return;
 		out.push({
 			id,
-			target: yVersion.get('target') as string,
 			name: yVersion.get('name') as string | undefined,
 			saved_at: yVersion.get('saved_at') as number,
-			cards: yVersion.get('cards') as string | undefined
+			contents: yVersion.get('contents') as string | undefined
 		});
 	});
 	return out;
@@ -403,17 +401,17 @@ export function addVersion(doc: Y.Doc, { id, ...version }: Version): void {
 	}, LOCAL_ORIGIN);
 }
 
-/** Give back the cards of a version that only the history had. */
-export function setVersionCards(doc: Y.Doc, id: string, cards: string): void {
+/** Give back the contents of a version that only the history had. */
+export function setVersionContents(doc: Y.Doc, id: string, contents: string): void {
 	const yVersion = versionsMap(doc).get(id);
-	if (yVersion) doc.transact(() => setIfChanged(yVersion, 'cards', cards), LOCAL_ORIGIN);
+	if (yVersion) doc.transact(() => setIfChanged(yVersion, 'contents', contents), LOCAL_ORIGIN);
 }
 
-/** Leave only the mention of versions whose cards are kept elsewhere. */
-export function dropVersionCards(doc: Y.Doc, ids: string[]): void {
+/** Leave only the mention of versions whose contents are kept elsewhere. */
+export function dropVersionContents(doc: Y.Doc, ids: string[]): void {
 	if (ids.length === 0) return;
 	doc.transact(() => {
-		for (const id of ids) versionsMap(doc).get(id)?.delete('cards');
+		for (const id of ids) versionsMap(doc).get(id)?.delete('contents');
 	}, LOCAL_ORIGIN);
 }
 

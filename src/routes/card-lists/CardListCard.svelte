@@ -124,14 +124,15 @@
 		     rather than a bare glyph. `title` is the only label these ever had,
 		     and a tooltip needs a hover to exist, so on a phone the `+` here and
 		     the `+` in the stepper 40px away were the same wordless button
-		     meaning two different things (#76). -->
+		     meaning two different things (#76). It covers the whole card, stepper
+		     included, so only its own buttons may take a click. -->
 		<div
-			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
+			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
 			<button
 				onclick={() => onAddToCollection(card)}
 				{disabled}
-				class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
+				class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
 				aria-label={m.card_add_to_collection()}
 				title={m.card_add_to_collection()}
 			>
@@ -153,7 +154,7 @@
 			<button
 				onclick={() => onRemove(card)}
 				{disabled}
-				class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
+				class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
 				aria-label={m.card_remove_card()}
 				title={m.card_remove_card()}
 			>

@@ -22,7 +22,7 @@ import {
 	store,
 	updateListName
 } from '../store.svelte';
-import { versionsOf, type Version } from '../versions';
+import { newestFirst, type Version } from '../versions';
 import { resetDatabases } from './reset';
 
 const disk = vi.hoisted(() => ({
@@ -62,11 +62,11 @@ vi.mock('../desktop/backend', () => {
 		beforeClose: async () => {},
 		historyBackend: {
 			list: async () => [...current().history.values()].map(({ version }) => version),
-			add: async ({ cards: _cards, ...version }: Version, text: string) => {
+			add: async ({ contents: _held, ...version }: Version, files: Record<string, string>) => {
 				if (!current().history.has(version.id))
-					current().history.set(version.id, { version, text });
+					current().history.set(version.id, { version, files });
 			},
-			read: async (id: string) => current().history.get(id)?.text ?? null
+			read: async (id: string) => current().history.get(id)?.files ?? null
 		},
 		folderBackend: {
 			readFiles: () => current().readFiles(),
@@ -209,27 +209,29 @@ describe('the desktop folder', () => {
 describe('versions in the desktop history', () => {
 	it('moves versions out of the document, but for the latest', async () => {
 		await oneDeck();
-		await saveVersion('collection', 'First');
+		await saveVersion('First');
 		await addToCollection(bolt, 1);
-		await saveVersion('collection');
+		await saveVersion();
 
-		const versions = versionsOf(store.versions, 'collection');
-		expect(versions.map((v) => [v.name, v.cards !== undefined])).toEqual([
+		const versions = newestFirst(store.versions);
+		expect(versions.map((v) => [v.name, v.contents !== undefined])).toEqual([
 			[undefined, true],
 			['First', false]
 		]);
 		const first = await openVersion(versions[1]);
-		expect(first?.cards).toMatchObject([{ count: 2, name: 'Lightning Bolt', id: 'bolt' }]);
+		expect(first?.collection.cards).toMatchObject([
+			{ count: 2, name: 'Lightning Bolt', id: 'bolt' }
+		]);
+		expect(first?.decks).toMatchObject([{ id: store.savedCardLists[0].id, name: 'Burn' }]);
 	});
 
 	it('finds them again when everything but the files and the history is lost', async () => {
 		await oneDeck();
-		const deck = store.savedCardLists[0].id!;
-		await saveVersion(deck, 'Friday');
+		await saveVersion('Friday');
 		await closeDB();
 		disk.folders.home.document = null;
 		await startSession();
-		await vi.waitFor(() => expect(store.versions[0]?.cards).toBeDefined());
-		expect(store.versions).toMatchObject([{ target: deck, name: 'Friday' }]);
+		await vi.waitFor(() => expect(store.versions[0]?.contents).toBeDefined());
+		expect(store.versions).toMatchObject([{ name: 'Friday' }]);
 	});
 });

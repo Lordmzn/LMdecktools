@@ -1,18 +1,17 @@
 <script lang="ts">
 	/**
-	 * Where a deck or the collection stands against its last saved version, and now
-	 * and then the suggestion to save another (#122). A line, never a pop-up.
+	 * Where the decks and the collection stand against the last saved version, a
+	 * button to save another at any time, and now and then the suggestion to (#122).
+	 * A line, never a pop-up.
 	 */
-	import { COLLECTION_TARGET, quietVersion, store, versionStatus } from '$lib/store.svelte';
+	import { quietVersion, store, versionStatus } from '$lib/store.svelte';
 	import VersionsModal from '$lib/components/VersionsModal.svelte';
-	import { versionLabel } from '$lib/version-label';
+	import { versionSummary } from '$lib/version-label';
 	import { timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
-	let { target }: { target: string } = $props();
-
 	let now = $state(Date.now());
-	let showVersions = $state(false);
+	let shown = $state<'save' | 'list' | null>(null);
 
 	// A page left open overnight should still notice that a week has passed.
 	$effect(() => {
@@ -20,24 +19,10 @@
 		return () => clearInterval(timer);
 	});
 
-	let status = $derived(versionStatus(target, Math.max(now, Date.now())));
-	let count = $derived(status.changes.length);
-
-	let summary = $derived.by(() => {
-		if (!status.last) return m.versions_none_yet();
-		const label = versionLabel(status.last);
-		if (count === 0) return m.versions_unchanged_since({ version: label });
-		return count === 1
-			? m.versions_changed_since_one({ count, version: label })
-			: m.versions_changed_since_other({ count, version: label });
-	});
+	let status = $derived(versionStatus(Math.max(now, Date.now())));
 
 	let reason = $derived.by(() => {
-		if (status.suggestion === 'synced') {
-			return target === COLLECTION_TARGET
-				? m.versions_reason_synced_collection()
-				: m.versions_reason_synced();
-		}
+		if (status.suggestion === 'synced') return m.versions_reason_synced();
 		if (status.suggestion === 'old') {
 			return m.versions_reason_old({ time: timeAgo(status.lastEdit, now) });
 		}
@@ -45,7 +30,7 @@
 	});
 </script>
 
-{#if status.last || count > 0}
+{#if status.last || status.parts.length > 0}
 	<div
 		class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg text-sm {status.suggestion
 			? 'border-warning-edge bg-warning-surface border px-3 py-2'
@@ -53,16 +38,25 @@
 		data-testid="version-line"
 	>
 		<p class="min-w-0 {status.suggestion ? 'text-warning' : 'text-slate-400'}">
-			{summary}
+			{versionSummary(status)}
 			{reason}
 		</p>
 		<div class="flex flex-wrap gap-2">
-			<button onclick={() => (showVersions = true)} class="btn btn-sm btn-subtle">
-				{status.suggestion ? m.versions_save() : m.versions_open()}
+			<button
+				onclick={() => (shown = 'save')}
+				disabled={store.isReadOnly}
+				class="btn btn-sm btn-subtle"
+			>
+				{m.versions_save()}
 			</button>
+			{#if status.last}
+				<button onclick={() => (shown = 'list')} class="btn btn-sm btn-quiet">
+					{m.versions_open()}
+				</button>
+			{/if}
 			{#if status.suggestion}
 				<button
-					onclick={() => quietVersion(target, count)}
+					onclick={() => quietVersion(status.changed)}
 					disabled={store.isReadOnly}
 					class="btn btn-sm btn-quiet"
 				>
@@ -73,6 +67,6 @@
 	</div>
 {/if}
 
-{#if showVersions}
-	<VersionsModal {target} onclose={() => (showVersions = false)} />
+{#if shown}
+	<VersionsModal naming={shown === 'save'} onclose={() => (shown = null)} />
 {/if}

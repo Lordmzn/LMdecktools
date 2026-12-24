@@ -31,10 +31,10 @@
 		retryWrite,
 		saveNow,
 		importCardsToCollection,
+		importDatabase,
 		importCardsToNewList,
 		logAppError,
 		previewPayload,
-		importSiblingFile,
 		canShareFiles,
 		shareBackupCopy,
 		safetyCopies,
@@ -51,7 +51,6 @@
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
 	import DevicesPanel from '$lib/components/DevicesPanel.svelte';
 	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
-	import { COLLECTION_TARGET } from '$lib/versions';
 	import { dateAndTime, timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
@@ -167,12 +166,12 @@
 		const file = siblingQueue[siblingIndex];
 		try {
 			const data = new Uint8Array(await file.arrayBuffer());
-			const result = await importSiblingFile(data, file.name);
+			const result = await importDatabase(data, true);
 			siblingResult.imported += result.imported;
 			siblingResult.merged += result.merged;
 			siblingResult.errors += result.errors;
 		} catch (e) {
-			logAppError('import', e, { operation: 'importSiblingFile', fileName: file.name });
+			logAppError('import', e, { operation: 'importDatabase', fileName: file.name });
 			siblingResult.errors++;
 		}
 		siblingIndex++;
@@ -1870,7 +1869,7 @@
 						<!-- Import button -->
 						{#if !extImportSummary}
 							{#if extImportTarget === 'collection'}
-								<VersionBeforeImport target={COLLECTION_TARGET} held={store.uniqueOwnedCards} />
+								<VersionBeforeImport into="collection" held={store.uniqueOwnedCards} />
 							{/if}
 							<button
 								onclick={handleExtImportRun}

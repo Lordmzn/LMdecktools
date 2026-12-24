@@ -35,6 +35,9 @@ Principle 3.
   [ 1 copy   ]      warning state — brass, --color-warning
 ```
 
+In the desktop app, until a device has synced, **Connect a phone** sits here and
+opens the Devices tab.
+
 Three rules it must follow:
 
 - **Never green, and never a checkmark.** There is no "Synced ✓" state anywhere
@@ -370,36 +373,42 @@ uses more than the main section, the grid gets a heading with a count per sectio
 
 ### Versions (#122)
 
-A line above the cards of a deck, and above the collection:
+The same line above the cards of a deck and above the collection, because a
+version holds both:
 
 ```
-| 3 cards changed since “Before Friday night”.  [Versions] |
+| 3 cards changed since “Before Friday night”.  [Save a version] [Versions] |
 ```
 
 With a suggestion it becomes a brass notice, never a pop-up:
 
 ```
-| 14 cards changed since “Before Friday night”.            |
-| Last edit: 9d ago.       [Save a version]  [Not now]     |
+| 34 cards changed since “Before Friday night”.            |
+| Last edit: 9d ago.  [Save a version] [Versions] [Not now] |
 ```
 
-The dialog behind it:
+The dialog behind both buttons:
 
 ```
 +----------------------------------------------------------+
 | Versions                                        [Close]  |
-| Burn                                                     |
+| A version holds the collection and every deck.           |
 |----------------------------------------------------------|
-| 3 cards changed since “Before Friday night”.             |
-|   Lightning Bolt  LEA 161                        4 → 0   |
-|   Opt             DOM 60                         0 → 1   |
 | [ Name (optional)            ]  [Save a version]         |
+| 3 cards changed since “Before Friday night”.             |
+| Collection                                               |
+|   Opt             DOM 60                         0 → 1   |
+| Burn                                                     |
+|   Lightning Bolt  LEA 161                        4 → 0   |
 |                                                          |
 | Saved versions                                           |
 | +------------------------------------------------------+ |
 | | Before Friday night              24 Dec 2026, 10:44  | |
-| | Going back to this version would change: ...         | |
-| | [Restore]  [Keep as a separate deck]                 | |
+| | [Restore everything]                                 | |
+| | Going back to this version would change:             | |
+| | Burn                                                 | |
+| |   Lightning Bolt  LEA 161                    0 → 4   | |
+| |   [Restore only this deck] [Keep as a separate deck] | |
 | +------------------------------------------------------+ |
 +----------------------------------------------------------+
 ```

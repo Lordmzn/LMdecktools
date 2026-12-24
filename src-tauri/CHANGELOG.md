@@ -14,6 +14,6 @@ The first version.
   directly over your own network, because no server should hold your decks.
 - **It asks when two edits clash.** If the phone and the computer changed the same card
   differently, you choose, so that nothing you typed disappears without notice.
-- **It keeps versions of your decks.** A saved version can be looked at, compared and
-  restored later.
+- **It keeps versions.** A saved version holds the collection and every deck. It can be
+  looked at, compared and restored later, all of it or one deck.
 - **It lists the devices that hold your data,** with when each was last seen.

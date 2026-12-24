@@ -3,27 +3,35 @@
 //! Git only stores here. It does not compare or merge: what changed between two
 //! versions is a question about cards, and TypeScript answers it.
 //!
-//! One commit per version, holding every thing's latest version as a file. The
+//! One commit per version, holding the collection and every deck as files. The
 //! message ends in the lines the app reads back, so the history also makes sense
 //! to somebody who opens it with git.
 
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+};
 
 use git2::{
-    Commit, ErrorCode, FileMode, Oid, Repository, RepositoryInitOptions, Signature, Sort, Time,
+    Commit, ErrorCode, FileMode, ObjectType, Oid, Repository, RepositoryInitOptions, Signature,
+    Sort, Time, Tree,
 };
 use serde::{Deserialize, Serialize};
 
 const REF: &str = "refs/heads/main";
 const ID: &str = "Version: ";
+/// In versions of a single deck, which only test builds made.
 const TARGET: &str = "Of: ";
+const COLLECTION: &str = "Collection.json";
+const DECKS: &str = "Decks";
 const UNNAMED: &str = "Saved version";
+
+/// What a version holds: `Collection.json`, and `Decks/<id>.json` for each deck.
+pub type Files = BTreeMap<String, String>;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Version {
     pub id: String,
-    /// A deck's id, or `collection`.
-    pub target: String,
     pub name: Option<String>,
     /// Milliseconds since 1970, when the person saved it.
     pub saved_at: i64,
@@ -97,31 +105,25 @@ impl History {
 
     /// Keep a version. One that is already here is left as it is, so a phone can
     /// hand over the same one twice.
-    pub fn add(&mut self, version: &Version, text: &str) -> Result<(), git2::Error> {
+    pub fn add(&mut self, version: &Version, files: &Files) -> Result<(), git2::Error> {
         if self.known.contains_key(&version.id) {
             return Ok(());
         }
-        let path = file_for(&version.target)?;
-        let blob = self.repository.blob(text.as_bytes())?;
-        let head = self.head()?;
-        let before = head.as_ref().map(Commit::tree).transpose()?;
-
-        let mut root = self.repository.treebuilder(before.as_ref())?;
-        match path.split_once('/') {
-            None => {
-                root.insert(&path, blob, FileMode::Blob.into())?;
-            }
-            Some((dir, name)) => {
-                let inside = match before.as_ref().and_then(|tree| tree.get_name(dir)) {
-                    Some(entry) => Some(self.repository.find_tree(entry.id())?),
-                    None => None,
-                };
-                let mut decks = self.repository.treebuilder(inside.as_ref())?;
-                decks.insert(name, blob, FileMode::Blob.into())?;
-                root.insert(dir, decks.write()?, FileMode::Tree.into())?;
-            }
+        let mut root = self.repository.treebuilder(None)?;
+        let mut decks = self.repository.treebuilder(None)?;
+        for (path, text) in files {
+            let blob = self.repository.blob(text.as_bytes())?;
+            match deck_file(path) {
+                Some(name) => decks.insert(name, blob, FileMode::Blob.into())?,
+                None if path == COLLECTION => root.insert(path, blob, FileMode::Blob.into())?,
+                None => return Err(git2::Error::from_str("not a deck or the collection")),
+            };
+        }
+        if !decks.is_empty() {
+            root.insert(DECKS, decks.write()?, FileMode::Tree.into())?;
         }
         let tree = self.repository.find_tree(root.write()?)?;
+        let head = self.head()?;
 
         // Not the person's name: nobody asked for it, and a folder gets shared.
         let who = Signature::new(
@@ -134,39 +136,46 @@ impl History {
             self.repository
                 .commit(Some(REF), &who, &who, &message(version), &tree, &parents)?;
         drop(parents);
-        drop(before);
         drop(head);
         self.known.insert(version.id.clone(), id);
         Ok(())
     }
 
     /// What a version held, or `None` when it is not here.
-    pub fn read(&self, id: &str) -> Result<Option<String>, git2::Error> {
+    pub fn read(&self, id: &str) -> Result<Option<Files>, git2::Error> {
         let Some(commit) = self.known.get(id) else {
             return Ok(None);
         };
-        let commit = self.repository.find_commit(*commit)?;
-        let Some(version) = read_message(&commit) else {
-            return Ok(None);
-        };
-        let entry = commit
-            .tree()?
-            .get_path(Path::new(&file_for(&version.target)?))?;
-        let blob = self.repository.find_blob(entry.id())?;
-        Ok(String::from_utf8(blob.content().to_vec()).ok())
+        let mut files = Files::new();
+        let tree = self.repository.find_commit(*commit)?.tree()?;
+        self.collect(&tree, "", &mut files)?;
+        if let Some(decks) = tree.get_name(DECKS) {
+            let decks = self.repository.find_tree(decks.id())?;
+            self.collect(&decks, "Decks/", &mut files)?;
+        }
+        Ok(Some(files))
+    }
+
+    fn collect(&self, tree: &Tree, prefix: &str, files: &mut Files) -> Result<(), git2::Error> {
+        for entry in tree {
+            if entry.kind() != Some(ObjectType::Blob) {
+                continue;
+            }
+            let blob = self.repository.find_blob(entry.id())?;
+            let text = String::from_utf8_lossy(blob.content()).into_owned();
+            let name = String::from_utf8_lossy(entry.name_bytes()).into_owned();
+            files.insert(format!("{prefix}{name}"), text);
+        }
+        Ok(())
     }
 }
 
-/// By id rather than by name, so that renaming a deck does not split its history.
-fn file_for(target: &str) -> Result<String, git2::Error> {
-    if target == "collection" {
-        return Ok("Collection.json".into());
-    }
+/// The file name of `Decks/<id>.json`, when that is what the path is.
+fn deck_file(path: &str) -> Option<&str> {
+    let name = path.strip_prefix("Decks/")?;
+    let id = name.strip_suffix(".json")?;
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-    if target.is_empty() || !target.chars().all(plain) {
-        return Err(git2::Error::from_str("not a deck id"));
-    }
-    Ok(format!("Decks/{target}.json"))
+    (!id.is_empty() && id.chars().all(plain)).then_some(name)
 }
 
 fn one_line(text: &str) -> String {
@@ -180,9 +189,8 @@ fn message(version: &Version) -> String {
     let subject = subject.filter(|name| !name.is_empty());
     let details = serde_json::json!({ "name": version.name, "saved_at": version.saved_at });
     format!(
-        "{}\n\n{details}\n{TARGET}{}\n{ID}{}\n",
+        "{}\n\n{details}\n{ID}{}\n",
         subject.as_deref().unwrap_or(UNNAMED),
-        one_line(&version.target),
         one_line(&version.id)
     )
 }
@@ -200,11 +208,13 @@ fn read_message(commit: &Commit) -> Option<Version> {
             .rev()
             .find_map(|line| line.strip_prefix(label))
     };
+    if line(TARGET).is_some() {
+        return None;
+    }
     let details = message.lines().rev().find(|line| line.starts_with('{'))?;
     let details: Details = serde_json::from_str(details).ok()?;
     Some(Version {
         id: line(ID)?.to_string(),
-        target: line(TARGET)?.to_string(),
         name: details.name,
         saved_at: details.saved_at,
     })
@@ -214,13 +224,19 @@ fn read_message(commit: &Commit) -> Option<Version> {
 mod tests {
     use super::*;
 
-    fn version(id: &str, target: &str, name: Option<&str>, saved_at: i64) -> Version {
+    fn version(id: &str, name: Option<&str>, saved_at: i64) -> Version {
         Version {
             id: id.into(),
-            target: target.into(),
             name: name.map(Into::into),
             saved_at,
         }
+    }
+
+    fn files(entries: &[(&str, &str)]) -> Files {
+        entries
+            .iter()
+            .map(|(path, text)| (path.to_string(), text.to_string()))
+            .collect()
     }
 
     #[test]
@@ -230,36 +246,41 @@ mod tests {
         let mut history = History::open(&path).unwrap();
         assert!(history.list().unwrap().is_empty());
 
-        let first = version(
-            "v1",
-            "deck-1",
-            Some("Before Friday night"),
-            1_700_000_000_123,
-        );
-        let second = version("v2", "deck-1", None, 1_700_000_100_000);
-        let owned = version("v3", "collection", Some("{\"odd\"}\nVersion: v1"), 5);
-        history.add(&first, "one").unwrap();
-        history.add(&second, "two").unwrap();
-        history.add(&owned, "cards").unwrap();
+        let first = version("v1", Some("Before Friday night"), 1_700_000_000_123);
+        let second = version("v2", Some("{\"odd\"}\nVersion: v1"), 5);
+        let third = version("v3", None, 1_700_000_100_000);
+        let everything = files(&[("Collection.json", "cards"), ("Decks/deck-1.json", "one")]);
+        let one_deck_less = files(&[("Collection.json", "more cards")]);
+        history.add(&first, &everything).unwrap();
+        history.add(&second, &one_deck_less).unwrap();
+        history.add(&third, &Files::new()).unwrap();
         // Handed over twice.
-        history.add(&first, "changed").unwrap();
+        history.add(&first, &one_deck_less).unwrap();
 
         let history = History::open(&path).unwrap();
         let mut listed = history.list().unwrap();
         listed.sort_by(|a, b| a.id.cmp(&b.id));
-        assert_eq!(listed, [first, second, owned]);
-        assert_eq!(history.read("v1").unwrap().as_deref(), Some("one"));
-        assert_eq!(history.read("v2").unwrap().as_deref(), Some("two"));
-        assert_eq!(history.read("v3").unwrap().as_deref(), Some("cards"));
+        assert_eq!(listed, [first, second, third]);
+        assert_eq!(history.read("v1").unwrap(), Some(everything));
+        assert_eq!(history.read("v2").unwrap(), Some(one_deck_less));
+        assert_eq!(history.read("v3").unwrap(), Some(Files::new()));
         assert_eq!(history.read("v4").unwrap(), None);
     }
 
     #[test]
-    fn refuses_a_target_that_is_a_path() {
+    fn refuses_other_paths() {
         let dir = tempfile::tempdir().unwrap();
         let mut history = History::open(&dir.path().join(".history")).unwrap();
-        for target in ["../x", "", "a/b", ".git"] {
-            assert!(history.add(&version("v", target, None, 1), "x").is_err());
+        for path in [
+            "../x",
+            "",
+            "Decks/",
+            "Decks/a/b.json",
+            "Decks/../x.json",
+            "Decks/.json",
+        ] {
+            let refused = history.add(&version("v", None, 1), &files(&[(path, "x")]));
+            assert!(refused.is_err(), "{path}");
         }
     }
 }

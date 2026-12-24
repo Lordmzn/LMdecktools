@@ -1,10 +1,9 @@
 /**
- * `importSiblingFile()` (#91, T3): reading another device's `<deviceId>.ydelta`
+ * `importDatabase()` (#91, T3): reading another device's `<deviceId>.ydelta`
  * from a shared folder. Same two-way classification as every other import path
  * (C4) — this file only pins the two things specific to the sibling flow: it
- * is reachable directly (no linked-file handle involved), and a successful
- * import is recorded in the copy registry under a `sibling:` id so it never
- * collides with the device's own linked-file entry.
+ * is reachable directly (no linked-file handle involved), and the file that was
+ * read is not counted as a copy.
  *
  * Kept separate from the other store test files to avoid vi.mock conflicts.
  */
@@ -12,7 +11,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { resetDatabases } from './reset';
 import type { CardList, CollectionCard } from '../db';
 
-const { initDB, closeDB, importSiblingFile, documentGuid, store } = await import('../store.svelte');
+const { initDB, closeDB, importDatabase, documentGuid, store } = await import('../store.svelte');
 const { createDocument, seedDocument, updateFor } = await import('../ydoc');
 
 function makeCardList(overrides: Partial<CardList> = {}): CardList {
@@ -41,7 +40,7 @@ function foreignSnapshot(cardLists: CardList[], collection: CollectionCard[]): U
 	return updateFor(foreign);
 }
 
-describe('importSiblingFile', () => {
+describe('importDatabase', () => {
 	afterEach(async () => {
 		await closeDB();
 		store.dbMode = 'none';
@@ -51,43 +50,30 @@ describe('importSiblingFile', () => {
 		await resetDatabases();
 	});
 
-	it('merges a same-guid sibling and records it as a copy', async () => {
+	it('merges a same-guid sibling', async () => {
 		await initDB();
 
 		const data = siblingSnapshot(
 			[makeCardList({ name: 'From MacBook' })],
 			[{ id: 'bolt', name: 'Lightning Bolt', quantity_owned: 4 }]
 		);
-		const result = await importSiblingFile(data, 'MacBook.ydelta');
+		const result = await importDatabase(data, true);
 
 		expect(result.errors).toBe(0);
 		expect(store.savedCardLists.map((l) => l.name)).toContain('From MacBook');
 		expect(store.collection.find((c) => c.id === 'bolt')?.quantity_owned).toBe(4);
-		expect(store.copyRegistryEntries).toContainEqual(
-			expect.objectContaining({ id: 'sibling:MacBook.ydelta', kind: 'linked-file' })
-		);
+		// A file that was read is not kept up to date, so it is no copy to count on.
+		expect(store.copyRegistryEntries).toEqual([]);
 	});
 
-	it('unions a foreign-guid file and records it as a copy too', async () => {
+	it('unions a foreign-guid file', async () => {
 		await initDB();
 
 		const data = foreignSnapshot([makeCardList({ name: "Friend's Deck" })], []);
-		await importSiblingFile(data, 'friend.ydelta');
+		await importDatabase(data, true);
 
 		expect(store.savedCardLists.map((l) => l.name)).toContain("Friend's Deck");
-		expect(store.copyRegistryEntries).toContainEqual(
-			expect.objectContaining({ id: 'sibling:friend.ydelta' })
-		);
-	});
-
-	it('keeps two siblings as distinct registry entries', async () => {
-		await initDB();
-
-		await importSiblingFile(siblingSnapshot([makeCardList({ name: 'A' })], []), 'a.ydelta');
-		await importSiblingFile(siblingSnapshot([makeCardList({ name: 'B' })], []), 'b.ydelta');
-
-		const ids = store.copyRegistryEntries.map((e) => e.id);
-		expect(ids).toContain('sibling:a.ydelta');
-		expect(ids).toContain('sibling:b.ydelta');
+		// A file that was read is not kept up to date, so it is no copy to count on.
+		expect(store.copyRegistryEntries).toEqual([]);
 	});
 });

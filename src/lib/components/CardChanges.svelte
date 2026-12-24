@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Card by card, what differs between two versions (#122). */
-	import type { CardChange } from '$lib/store.svelte';
+	import type { CardChange } from '$lib/versions';
 	import { sectionName } from '$lib/section-name';
 	import * as m from '$lib/paraglide/messages';
 

@@ -556,8 +556,8 @@ working.
 - [x] `<input type="file" multiple>` sibling import — "Read other devices'
       files" in the In-browser DB tab (no File System Access API needed, so it
       sits outside the File DB tab that's hidden without it), one
-      `MergePreviewModal` confirmation per file, recorded in the copy registry
-      as `sibling:<filename>` (#91)
+      `MergePreviewModal` confirmation per file, (#91). It was recorded as a
+      copy at first; no longer, because nothing keeps the file up to date
 - [x] T2b `.json` envelope; T2a remove `accept`; two-way classification (C4) —
       `src/lib/share-envelope.ts` builds/decodes it; `ImportPayload.rawUpdate`
       is what lets `previewPayload()`/`importDatabase()` accept an envelope

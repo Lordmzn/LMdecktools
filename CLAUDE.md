@@ -218,7 +218,7 @@ Three files: `src/routes/manifest.webmanifest/+server.ts`, `src/service-worker.t
 ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
 ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
-├── versions      Y.Map<version id, Y.Map>    target, name, saved_at, cards? (#122)
+├── versions      Y.Map<version id, Y.Map>    name, saved_at, contents? (#122)
 ├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
                        cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
 ├── clashes       Y.Map    questions for the user, by what they are about (#123)
@@ -288,13 +288,14 @@ Collection.json
 
 ### Saved Versions (#122)
 
-`src/lib/versions.ts` is the pure half (encoding, card-by-card changes, when to suggest a version); the store functions are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
+`src/lib/versions.ts` is the pure half (encoding, changes part by part and card by card, when to suggest a version); the store functions are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
 
-- **The document lists every version, but carries the cards of only some**: the latest of each deck, which "changed since" compares with, and any that no desktop has taken over yet. A browser without a desktop therefore keeps them all, and a phone hands its own over by syncing.
-- **On the desktop, `collectVersions()` moves them into git** in `.history/` (`src-tauri/src/history.rs`, libgit2 built in) and then drops the cards of all but the latest. Git only stores: changes are always computed on cards.
+- **A version holds everything**: the collection and every deck. Going back can be all of it, or one deck or the collection (`restoreVersion(version, target)`).
+- **The document lists every version, but carries the contents of only some**: the latest, which "changed since" compares with, and any that no desktop has taken over yet. A browser without a desktop therefore keeps them all, and a phone hands its own over by syncing.
+- **On the desktop, `collectVersions()` moves them into git** in `.history/` (`src-tauri/src/history.rs`, libgit2 built in) and then drops the contents of all but the latest. One commit holds `Collection.json` and `Decks/<id>.json`. Git only stores: changes are always computed on cards.
 - **The word git, and its vocabulary, never reach the UI.**
-- Restoring keeps the deck's name and touches nothing else. Decks and collection are independent.
-- When to suggest is device-local (`versionNotes` in the metadata store). A transport that applies another device's change sets `versionNotes.synced[target]`.
+- When to suggest is device-local (`versionNotes` in the metadata store). A transport that applies another device's change sets `versionNotes.changedElsewhere`.
+- Entries with a `target`, and commits with an `Of:` line, are versions of a single deck from test builds. They are skipped.
 
 ### Pairing, Sync and Clashes (#11, #123)
 
@@ -308,7 +309,7 @@ A phone (or any browser) syncs with the desktop app over the local network, afte
 - **Open questions are records in the document** (`clashes`), and answered ones stay as `{ answer }`, because that is how two different answers given while apart are noticed.
 - **The first sync of two unrelated databases** keeps the older one's lineage: the other device takes it over (`adoptDocument()`), after a safety copy, and adds what it had.
 - **A device writes only its own line** in the `devices` map, at most every five minutes, because each write travels to every device. `store.otherDevices` joins that map with the pairings of this device, which is what the Devices tab lists (#124). Deleting a line ends the pairing on the computer that holds it (`onDeviceRemoved()`).
-- **`store.copyCount` counts devices once one has synced**, and files before that. No text may say that data is safe on a device: "last seen" is all the app knows.
+- **`store.copyCount` counts devices once one has synced**, and files before that. A file that was imported is never counted. No text may say that data is safe on a device: "last seen" is all the app knows.
 - **The desktop says goodbye** (`bye`) before it closes a connection. A phone's connection checks are answered by whoever has the port, so a connection that just stops looks alive to the phone, and a name that ended is never answered again.
 - Pairings, the device key and the last shared counts live in the metadata store of `LMdecktools` and never sync.
 

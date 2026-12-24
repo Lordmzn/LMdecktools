@@ -110,10 +110,10 @@
 		     live quantity say what they do without a label, which a bare pair of
 		     icon buttons does not. -->
 		<div
-			class="touch:static touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
+			class="touch:static touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
 			<div
-				class="touch:w-full touch:translate-y-0 touch:gap-px flex translate-y-4 transform gap-2 transition-all group-hover:translate-y-0"
+				class="touch:w-full touch:translate-y-0 touch:gap-px pointer-events-auto flex translate-y-4 transform gap-2 transition-all group-hover:translate-y-0"
 			>
 				<button
 					onclick={handleRemove}

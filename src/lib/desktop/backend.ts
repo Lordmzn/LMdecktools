@@ -54,9 +54,9 @@ export function keepInFolder(name: string, content: Uint8Array): Promise<void> {
 /** The desktop's lasting history of saved versions (#122). */
 export interface HistoryBackend {
 	list(): Promise<Version[]>;
-	/** `text` is the deck or collection as its file would say it. */
-	add(version: Version, text: string): Promise<void>;
-	read(id: string): Promise<string | null>;
+	/** `files` are the decks and the collection as their files would say them. */
+	add(version: Version, files: Record<string, string>): Promise<void>;
+	read(id: string): Promise<Record<string, string> | null>;
 }
 
 export const historyBackend: HistoryBackend = {
@@ -65,8 +65,8 @@ export const historyBackend: HistoryBackend = {
 			await call<(Omit<Version, 'name'> & { name: string | null })[]>('history_list');
 		return versions.map((version) => ({ ...version, name: version.name ?? undefined }));
 	},
-	add: ({ id, target, name, saved_at }, text) =>
-		call('history_add', { version: { id, target, name: name ?? null, saved_at }, text }),
+	add: ({ id, name, saved_at }, files) =>
+		call('history_add', { version: { id, name: name ?? null, saved_at }, files }),
 	read: (id) => call('history_read', { id })
 };
 

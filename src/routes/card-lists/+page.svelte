@@ -8,6 +8,7 @@
 		deleteCardList,
 		addCardToList,
 		removeCardFromList,
+		decrementListCard,
 		moveListCard,
 		importListFromText,
 		exportListToText,
@@ -93,7 +94,7 @@
 
 	async function handleDecrementQuantity(card: any) {
 		try {
-			await removeCardFromList(card);
+			await decrementListCard(card);
 		} catch {
 			notify(
 				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
@@ -364,9 +365,7 @@
 		>
 			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.lists_import_modal_title()}</h2>
 			<p class="mb-3 text-sm text-slate-400">{m.lists_import_hint()}</p>
-			{#if store.currentCardListId}
-				<VersionBeforeImport target={store.currentCardListId} held={store.uniqueCards} />
-			{/if}
+			<VersionBeforeImport into="deck" held={store.uniqueCards} />
 			<textarea
 				bind:value={importText}
 				disabled={isImporting}
@@ -781,11 +780,7 @@
 			</div>
 		{/if}
 
-		{#if store.currentCardListId}
-			{#key store.currentCardListId}
-				<VersionLine target={store.currentCardListId} />
-			{/key}
-		{/if}
+		{#if store.dbLoaded}<VersionLine />{/if}
 		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.listCards} /></div>
 
 		<!-- Card Grid -->

@@ -24,7 +24,7 @@
 	});
 
 	function openCount() {
-		requestedSection = store.syncsWithDevices ? 'devices' : 'copies';
+		requestedSection = store.syncsWithDevices || store.folder ? 'devices' : 'copies';
 		showStartupModal = true;
 	}
 

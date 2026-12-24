@@ -4660,15 +4660,7 @@ export const versions_reason_old = (params) => `Ultima modifica: ${params.time}.
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_reason_synced = () => `Un altro dispositivo ha modificato questo mazzo.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const versions_reason_synced_collection = () => `Un altro dispositivo ha modificato la collezione.`
+export const versions_reason_synced = () => `Un altro dispositivo ha modificato qualcosa.`
 
 
 /**
@@ -4708,7 +4700,7 @@ export const versions_change_aria = (params) => `da ${params.before} a ${params.
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_elsewhere = () => `Le carte di questa versione sono nell'app desktop.`
+export const versions_elsewhere = () => `Il contenuto di questa versione è nell'app desktop.`
 
 
 /**
@@ -4716,7 +4708,7 @@ export const versions_elsewhere = () => `Le carte di questa versione sono nell'a
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const versions_same_as_now = () => `Le stesse carte di adesso.`
+export const versions_same_as_now = () => `Uguale ad adesso.`
 
 
 /**
@@ -4725,14 +4717,6 @@ export const versions_same_as_now = () => `Le stesse carte di adesso.`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_restore_effect = () => `Tornare a questa versione cambierebbe:`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const versions_restore = () => `Ripristina`
 
 
 /**
@@ -4797,6 +4781,86 @@ export const versions_before_import_collection = () => `Questa importazione modi
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_saved_first = () => `Versione salvata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_covers = () => `Una versione contiene la collezione e tutti i mazzi.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_decks_changed_since = (params) => `Mazzi modificati da ${params.version}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_all = () => `Ripristina tutto`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_deck = () => `Ripristina solo questo mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_collection = () => `Ripristina solo la collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_new = () => `Mazzo nuovo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_deleted = () => `Eliminato`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_back = () => `Torna`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_goes = () => `Non esisteva ancora, quindi verrebbe rimosso`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_renamed = (params) => `Si chiamava “${params.name}”`
 
 
 /**

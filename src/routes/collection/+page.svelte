@@ -13,7 +13,6 @@
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import VersionLine from '$lib/components/VersionLine.svelte';
-	import { COLLECTION_TARGET } from '$lib/versions';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { collectionKey } from '$lib/card-entry';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
@@ -268,7 +267,7 @@
 		</div>
 
 		{#if store.dbLoaded}
-			<VersionLine target={COLLECTION_TARGET} />
+			<VersionLine />
 		{/if}
 		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.collection} /></div>
 

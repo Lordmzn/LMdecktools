@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * Save a version of a deck or the collection, see what changed, and go back (#122).
+	 * Save everything as a version, see what changed, and go back to all of it or to
+	 * one deck (#122).
 	 */
 	import {
 		COLLECTION_TARGET,
@@ -8,39 +9,40 @@
 		openVersion,
 		restoreVersion,
 		saveVersion,
+		shownContents,
 		store,
 		versionStatus,
 		versionToNewDeck,
-		type Snapshot,
+		type Contents,
+		type PartChange,
 		type Version
 	} from '$lib/store.svelte';
-	import { changesBetween, snapshotOf, versionsOf } from '$lib/versions';
-	import { versionLabel } from '$lib/version-label';
+	import PartChanges from '$lib/components/PartChanges.svelte';
+	import { contentChanges, newestFirst } from '$lib/versions';
+	import { versionSummary } from '$lib/version-label';
 	import { dateAndTime } from '$lib/when';
-	import CardChanges from '$lib/components/CardChanges.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	let { target, onclose }: { target: string; onclose: () => void } = $props();
+	let { onclose, naming = false }: { onclose: () => void; naming?: boolean } = $props();
 
 	let name = $state('');
 	let busy = $state(false);
 	let failed = $state(false);
 	/** The version being looked at, and what it held once that is known. */
-	let opened = $state<{ version: Version; snapshot: Snapshot | null } | null>(null);
-	let confirming = $state(false);
+	let opened = $state.raw<{ version: Version; contents: Contents | null } | null>(null);
+	/** What to go back to, once the person says what happens to unsaved changes. */
+	let asking = $state<{ target?: string } | null>(null);
 
-	let inDeck = $derived(target !== COLLECTION_TARGET);
-	let list = $derived(store.savedCardLists.find((list) => list.id === target));
-	let title = $derived(inDeck ? (list?.name ?? '') : m.versions_collection());
-	let status = $derived(versionStatus(target, Date.now()));
-	let versions = $derived(versionsOf(store.versions, target));
-	let current = $derived(
-		inDeck ? (list ? snapshotOf(list.cards, list) : null) : snapshotOf(store.collection)
-	);
+	let status = $derived(versionStatus(Date.now()));
+	let versions = $derived(newestFirst(store.versions));
 	/** What going back to the opened version would do. */
 	let restoring = $derived(
-		opened?.snapshot && current ? changesBetween(current, opened.snapshot, inDeck) : []
+		opened?.contents ? contentChanges(shownContents(), opened.contents) : []
 	);
+
+	const focusWhen = (wanted: boolean) => (input: HTMLInputElement) => {
+		if (wanted) input.focus();
+	};
 
 	async function run(operation: string, task: () => Promise<void>) {
 		busy = true;
@@ -57,37 +59,37 @@
 
 	const save = () =>
 		run('saveVersion', async () => {
-			await saveVersion(target, name);
+			await saveVersion(name);
 			name = '';
 		});
 
 	const open = (version: Version) =>
 		run('openVersion', async () => {
-			confirming = false;
+			asking = null;
 			if (opened?.version.id === version.id) {
 				opened = null;
 				return;
 			}
-			opened = { version, snapshot: await openVersion(version) };
+			opened = { version, contents: await openVersion(version) };
 		});
 
-	const restore = (version: Version, saveFirst: boolean) =>
+	const restore = (version: Version, target: string | undefined, saveFirst: boolean) =>
 		run('restoreVersion', async () => {
-			if (saveFirst) await saveVersion(target);
-			await restoreVersion(version);
+			if (saveFirst) await saveVersion();
+			await restoreVersion(version, target);
 			onclose();
 		});
 
-	const keepAsDeck = (version: Version) =>
+	const keepAsDeck = (version: Version, part: PartChange) =>
 		run('versionToNewDeck', async () => {
 			const suffix = version.name ?? dateAndTime(version.saved_at);
-			await versionToNewDeck(version, `${title} (${suffix})`);
+			await versionToNewDeck(version, part.target, `${part.name} (${suffix})`);
 			onclose();
 		});
 
-	function askOrRestore(version: Version) {
-		if (status.changes.length > 0) confirming = true;
-		else void restore(version, false);
+	function askOrRestore(version: Version, target?: string) {
+		if (status.parts.length > 0) asking = { target };
+		else void restore(version, target, false);
 	}
 </script>
 
@@ -110,7 +112,7 @@
 		>
 			<div class="min-w-0">
 				<h2 id="versions-title" class="text-xl font-bold text-slate-100">{m.versions_title()}</h2>
-				<p class="truncate text-sm text-slate-400">{title}</p>
+				<p class="text-sm text-slate-400">{m.versions_covers()}</p>
 			</div>
 			<button onclick={onclose} class="btn btn-sm btn-quiet shrink-0">{m.common_close()}</button>
 		</div>
@@ -121,32 +123,16 @@
 			{/if}
 
 			<section>
-				<h3 class="mb-2 text-sm font-semibold text-slate-100">
-					{#if !status.last}
-						{m.versions_none_yet()}
-					{:else if status.changes.length === 0}
-						{m.versions_unchanged_since({ version: versionLabel(status.last) })}
-					{:else if status.changes.length === 1}
-						{m.versions_changed_since_one({ count: 1, version: versionLabel(status.last) })}
-					{:else}
-						{m.versions_changed_since_other({
-							count: status.changes.length,
-							version: versionLabel(status.last)
-						})}
-					{/if}
-				</h3>
-				{#if status.last && status.changes.length > 0}
-					<CardChanges changes={status.changes} />
-				{/if}
-				{#if status.changes.length > 0 && !store.isReadOnly}
+				{#if !store.isReadOnly}
 					<form
-						class="mt-3 flex flex-wrap gap-2"
+						class="mb-4 flex flex-wrap gap-2"
 						onsubmit={(event) => {
 							event.preventDefault();
 							void save();
 						}}
 					>
 						<input
+							{@attach focusWhen(naming)}
 							bind:value={name}
 							maxlength="80"
 							placeholder={m.versions_name_placeholder()}
@@ -155,6 +141,10 @@
 						/>
 						<button disabled={busy} class="btn btn-primary">{m.versions_save()}</button>
 					</form>
+				{/if}
+				<h3 class="mb-2 text-sm font-semibold text-slate-100">{versionSummary(status)}</h3>
+				{#if status.last && status.parts.length > 0}
+					<PartChanges parts={status.parts} />
 				{/if}
 			</section>
 
@@ -179,59 +169,69 @@
 
 								{#if opened?.version.id === version.id}
 									<div class="space-y-3 border-t border-orange-500/[0.08] p-3 text-sm">
-										{#if !opened.snapshot}
+										{#if asking}
+											{@const { target } = asking}
+											<p class="text-warning">{m.versions_restore_unsaved()}</p>
+											<div class="flex flex-wrap gap-2">
+												<button
+													onclick={() => restore(version, target, true)}
+													disabled={busy}
+													class="btn btn-sm btn-primary"
+												>
+													{m.versions_save_and_restore()}
+												</button>
+												<button
+													onclick={() => restore(version, target, false)}
+													disabled={busy}
+													class="btn btn-sm btn-danger"
+												>
+													{m.versions_restore_without_saving()}
+												</button>
+												<button onclick={() => (asking = null)} class="btn btn-sm btn-quiet">
+													{m.common_cancel()}
+												</button>
+											</div>
+										{:else if !opened.contents}
 											<p class="text-slate-400">{m.versions_elsewhere()}</p>
 										{:else if restoring.length === 0}
 											<p class="text-slate-400">{m.versions_same_as_now()}</p>
 										{:else}
-											<p class="text-slate-400">{m.versions_restore_effect()}</p>
-											<CardChanges changes={restoring} />
-										{/if}
-
-										{#if opened.snapshot && !store.isReadOnly}
-											{#if confirming}
-												<p class="text-warning">{m.versions_restore_unsaved()}</p>
-												<div class="flex flex-wrap gap-2">
-													<button
-														onclick={() => restore(version, true)}
-														disabled={busy}
-														class="btn btn-sm btn-primary"
-													>
-														{m.versions_save_and_restore()}
-													</button>
-													<button
-														onclick={() => restore(version, false)}
-														disabled={busy}
-														class="btn btn-sm btn-danger"
-													>
-														{m.versions_restore_without_saving()}
-													</button>
-													<button onclick={() => (confirming = false)} class="btn btn-sm btn-quiet">
-														{m.common_cancel()}
-													</button>
-												</div>
-											{:else}
-												<div class="flex flex-wrap gap-2">
-													{#if restoring.length > 0}
-														<button
-															onclick={() => askOrRestore(version)}
-															disabled={busy}
-															class="btn btn-sm btn-subtle"
-														>
-															{m.versions_restore()}
-														</button>
-													{/if}
-													{#if inDeck}
-														<button
-															onclick={() => keepAsDeck(version)}
-															disabled={busy}
-															class="btn btn-sm btn-quiet"
-														>
-															{m.versions_keep_as_deck()}
-														</button>
-													{/if}
-												</div>
+											{#if !store.isReadOnly}
+												<button
+													onclick={() => askOrRestore(version)}
+													disabled={busy}
+													class="btn btn-sm btn-subtle"
+												>
+													{m.versions_restore_all()}
+												</button>
 											{/if}
+											<p class="text-slate-400">{m.versions_restore_effect()}</p>
+											<PartChanges parts={restoring} restoring>
+												{#snippet actions(part)}
+													{#if !store.isReadOnly && part.deck !== 'removed'}
+														<div class="flex flex-wrap gap-2">
+															<button
+																onclick={() => askOrRestore(version, part.target)}
+																disabled={busy}
+																class="btn btn-sm btn-quiet"
+															>
+																{part.target === COLLECTION_TARGET
+																	? m.versions_restore_collection()
+																	: m.versions_restore_deck()}
+															</button>
+															{#if part.target !== COLLECTION_TARGET && !part.deck}
+																<button
+																	onclick={() => keepAsDeck(version, part)}
+																	disabled={busy}
+																	class="btn btn-sm btn-quiet"
+																>
+																	{m.versions_keep_as_deck()}
+																</button>
+															{/if}
+														</div>
+													{/if}
+												{/snippet}
+											</PartChanges>
 										{/if}
 									</div>
 								{/if}

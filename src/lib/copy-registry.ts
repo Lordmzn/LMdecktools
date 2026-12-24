@@ -56,7 +56,8 @@ export async function getCopyRegistry(db: IDBDatabase, guid: string): Promise<Co
 	const stored = await getMetadata(db, COPY_REGISTRY_KEY);
 	const record = stored?.value as CopyRegistryRecord | undefined;
 	if (!record || record.guid !== guid) return [];
-	return record.entries;
+	// Imported files used to be listed too, as if they were kept up to date.
+	return record.entries.filter(({ id }) => !id.startsWith('sibling:'));
 }
 
 /** Upsert a copy by `entry.id`, and return the updated list. */

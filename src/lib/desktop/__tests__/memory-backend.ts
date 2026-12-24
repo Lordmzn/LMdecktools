@@ -6,7 +6,7 @@ export class MemoryBackend implements FolderBackend {
 	files = new Map<string, string>();
 	document: Uint8Array | null = null;
 	index: string | null = null;
-	history = new Map<string, { version: Version; text: string }>();
+	history = new Map<string, { version: Version; files: Record<string, string> }>();
 	/** Runs before a save reaches the disk, to act as somebody getting there first. */
 	beforeSave: (() => void) | null = null;
 

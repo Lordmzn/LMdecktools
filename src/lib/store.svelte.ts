@@ -71,20 +71,22 @@ import {
 } from './desktop/deck-files';
 import {
 	COLLECTION_TARGET,
-	changesBetween,
-	decodeSnapshot,
-	encodeSnapshot,
+	contentChanges,
+	contentsOf,
+	decodeContents,
+	encodeContents,
+	newestFirst,
 	snapshotOf,
 	suggestVersion,
 	toCard,
-	versionsOf,
-	type CardChange,
+	type Contents,
+	type PartChange,
 	type Snapshot,
 	type SuggestionReason,
 	type Version
 } from './versions';
 export { COLLECTION_TARGET } from './versions';
-export type { CardChange, Snapshot, Version } from './versions';
+export type { CardChange, Contents, PartChange, Version } from './versions';
 import {
 	beforeClose,
 	chooseFolder,
@@ -114,8 +116,8 @@ import {
 	isBlankDocument,
 	upgradeDocument,
 	addVersion as docAddVersion,
-	dropVersionCards as docDropVersionCards,
-	setVersionCards as docSetVersionCards,
+	dropVersionContents as docDropVersionContents,
+	setVersionContents as docSetVersionContents,
 	readVersions as docReadVersions,
 	createList as docCreateList,
 	destroyPersistence,
@@ -700,7 +702,7 @@ async function startLinks(): Promise<void> {
 			put: (key, value) => putMetadata(_db, key, value),
 			adopt: adoptDocument,
 			onChanged: (lists) => {
-				for (const list of lists) store.versionNotes.synced[list ?? COLLECTION_TARGET] = true;
+				if (lists.length > 0) store.versionNotes.changedElsewhere = true;
 				void saveVersionNotes();
 				void cacheMissingFacts();
 			},
@@ -799,7 +801,7 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 	const _db = await ensureDB();
 	const lists = liveLists();
 	const collection = liveCollection();
-	const versions = docReadVersions(requireDoc()).filter(({ cards }) => cards !== undefined);
+	const versions = docReadVersions(requireDoc()).filter(({ contents }) => contents !== undefined);
 	const { guid } = peekPayload(update);
 	if (!guid) throw new Error('The other database has no identity.');
 
@@ -820,13 +822,15 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 		replaceWith: (adopted) => {
 			applyRemoteUpdate(adopted, update, 'file');
 			unionInto(adopted, lists, collection);
+			// The decks go by the other database's ids from here on, old versions included.
+			 
+			const ids = new Map(docReadLists(adopted).map((list) => [list.name, list.id]));
+			 
+			const idOf = new Map(lists.map((list) => [list.id, ids.get(list.name)]));
 			for (const version of versions) {
-				const name = lists.find(({ id }) => id === version.target)?.name;
-				const target =
-					name === undefined
-						? version.target
-						: docReadLists(adopted).find((list) => list.name === name)?.id;
-				if (target) docAddVersion(adopted, { ...version, target });
+				const held = decodeContents(version.contents!);
+				const decks = held.decks.map((deck) => ({ ...deck, id: idOf.get(deck.id) ?? deck.id }));
+				docAddVersion(adopted, { ...version, contents: encodeContents({ ...held, decks }) });
 			}
 		}
 	});
@@ -837,10 +841,10 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 
 /** What this device remembers about when to suggest a version. Never synced. */
 export interface VersionNotes {
-	/** The last "Not now" for each deck. */
-	quiet: Record<string, { at: number; changed: number }>;
-	/** Decks another device changed since their last version. */
-	synced: Record<string, true>;
+	/** The last "Not now". */
+	notNow?: { at: number; changed: number };
+	/** Another device changed something since the last version. */
+	changedElsewhere: boolean;
 	/** A deck knows when it was last edited; the collection does not. */
 	collectionEdited: number;
 	/** When anything here last changed, to tell which devices do not have it (#124). */
@@ -859,8 +863,7 @@ async function saveVersionNotes(): Promise<void> {
 async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
 	const stored = await getMetadata(_db, VERSION_NOTES_KEY);
 	store.versionNotes = {
-		quiet: {},
-		synced: {},
+		changedElsewhere: false,
 		collectionEdited: 0,
 		lastChange: 0,
 		...((stored?.value as VersionNotes | undefined) ?? {})
@@ -881,22 +884,51 @@ async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
 	});
 }
 
-/** A version as the desktop's history keeps it: the text its file would have. */
-function versionText(snapshot: Snapshot, version: Version): string {
-	const cards = snapshot.cards.map((line) => ({
-		...toCard(line),
-		LM_quantity: line.count,
-		quantity_owned: line.count
-	}));
-	return version.target === COLLECTION_TARGET
-		? formatCollectionFile(cards)
-		: formatDeckFile({ ...snapshot, id: version.target, created_at: version.saved_at, cards });
+/** A version as the desktop's history keeps it: the text its files would have. */
+function versionFiles({ collection, decks }: Contents): Record<string, string> {
+	const cardsOf = (snapshot: Snapshot) =>
+		snapshot.cards.map((line) => ({
+			...toCard(line),
+			LM_quantity: line.count,
+			quantity_owned: line.count
+		}));
+	return {
+		'Collection.json': formatCollectionFile(cardsOf(collection)),
+		// By id rather than by name, so that renaming a deck does not split its history.
+		...Object.fromEntries(
+			decks.map((deck) => [
+				`Decks/${deck.id}.json`,
+				formatDeckFile({ ...deck, cards: cardsOf(deck) })
+			])
+		)
+	};
+}
+
+function contentsFromFiles(files: Record<string, string>): Contents {
+	const read = (text: string): Snapshot & { created_at: number } => {
+		const file = parseDeckFile(text);
+		return {
+			name: file.name ?? '',
+			cardMatching: file.cardMatching ?? 'generic',
+			languageMatching: file.languageMatching ?? 'any',
+			created_at: file.created_at ?? 0,
+			cards: file.cards
+		};
+	};
+	const { 'Collection.json': collection, ...decks } = files;
+	return {
+		collection: collection ? read(collection) : snapshotOf([]),
+		decks: Object.entries(decks).map(([path, text]) => ({
+			...read(text),
+			id: path.slice('Decks/'.length, -'.json'.length)
+		}))
+	};
 }
 
 /**
  * Move versions saved anywhere into the desktop's history, and list in the
- * document the ones only the history knows. Their cards then leave the document,
- * except for the latest of each deck, which every device compares with.
+ * document the ones only the history knows. Their contents then leave the
+ * document, except for the latest, which every device compares with.
  */
 function collectVersions(current: Y.Doc): Promise<void> {
 	collecting = collecting
@@ -905,34 +937,28 @@ function collectVersions(current: Y.Doc): Promise<void> {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
 			const held = new Set(kept.map(({ id }) => id));
 			for (const version of docReadVersions(current)) {
-				if (held.has(version.id) || !version.cards) continue;
-				await historyBackend.add(version, versionText(decodeSnapshot(version.cards), version));
+				if (held.has(version.id) || !version.contents) continue;
+				await historyBackend.add(version, versionFiles(decodeContents(version.contents)));
 				held.add(version.id);
 			}
 			if (current !== doc) return;
 			inHistory = held;
 
 			const listed = new Set(docReadVersions(current).map(({ id }) => id));
-			const targets = new Set([COLLECTION_TARGET, ...docReadLists(current).map(({ id }) => id)]);
 			for (const version of kept) {
-				if (listed.has(version.id) || !targets.has(version.target)) continue;
-				docAddVersion(current, version);
+				if (!listed.has(version.id)) docAddVersion(current, version);
 			}
 
-			const versions = docReadVersions(current);
-			const latest = new Set([...targets].map((target) => versionsOf(versions, target)[0]?.id));
-			docDropVersionCards(
+			const [latest, ...older] = newestFirst(docReadVersions(current));
+			docDropVersionContents(
 				current,
-				versions
-					.filter(({ id, cards }) => cards !== undefined && held.has(id) && !latest.has(id))
-					.map(({ id }) => id)
+				older.filter(({ id, contents }) => contents !== undefined && held.has(id)).map((v) => v.id)
 			);
-			// After a rebuild from the files alone, the latest have to come back.
-			for (const version of versions) {
-				if (!latest.has(version.id) || version.cards || !held.has(version.id)) continue;
-				const snapshot = await openVersion(version);
-				if (snapshot && current === doc) {
-					docSetVersionCards(current, version.id, encodeSnapshot(snapshot));
+			// After a rebuild from the files alone, the latest has to come back.
+			if (latest && !latest.contents && held.has(latest.id)) {
+				const contents = await openVersion(latest);
+				if (contents && current === doc) {
+					docSetVersionContents(current, latest.id, encodeContents(contents));
 				}
 			}
 		})
@@ -940,106 +966,97 @@ function collectVersions(current: Y.Doc): Promise<void> {
 	return collecting;
 }
 
-/** The deck or collection as it is on screen. Null for a deck that is gone. */
-function shownSnapshot(target: string): Snapshot | null {
-	if (target === COLLECTION_TARGET) return snapshotOf(store.collection);
-	const list = store.savedCardLists.find((list) => list.id === target);
-	return list ? snapshotOf(list.cards, list) : null;
+/** The decks and the collection as they are on screen. */
+export function shownContents(): Contents {
+	return contentsOf(store.collection, store.savedCardLists);
 }
 
 export interface VersionStatus {
 	last: Version | null;
-	/** Card by card, what changed since the last version. */
-	changes: CardChange[];
+	/** What changed since the last version, part by part. */
+	parts: PartChange[];
+	/** How many cards that is. */
+	changed: number;
 	lastEdit: number;
 	suggestion: SuggestionReason | null;
 }
 
-/** Where a deck stands against its last version. Reads runes, so it can be derived. */
-export function versionStatus(target: string, now: number): VersionStatus {
-	const last = versionsOf(store.versions, target)[0] ?? null;
-	const current = shownSnapshot(target);
-	const inDeck = target !== COLLECTION_TARGET;
-	const lastEdit = inDeck
-		? (store.savedCardLists.find((list) => list.id === target)?.updated_at ?? 0)
-		: store.versionNotes.collectionEdited;
-	// A version from another device whose cards are not here yet says nothing
+/** Where things stand against the last version. Reads runes, so it can be derived. */
+export function versionStatus(now: number): VersionStatus {
+	const last = newestFirst(store.versions)[0] ?? null;
+	const lastEdit = Math.max(
+		store.versionNotes.collectionEdited,
+		...store.savedCardLists.map((list) => list.updated_at)
+	);
+	// A version from another device whose contents are not here yet says nothing
 	// about what changed.
-	if (!current || (last && !last.cards)) return { last, changes: [], lastEdit, suggestion: null };
+	if (last && !last.contents) return { last, parts: [], changed: 0, lastEdit, suggestion: null };
 
-	const changes = changesBetween(last ? decodeSnapshot(last.cards!) : null, current, inDeck);
+	const parts = contentChanges(last ? decodeContents(last.contents!) : null, shownContents());
+	const changed = parts.reduce((sum, part) => sum + part.cards.length, 0);
 	const suggestion = suggestVersion({
-		target,
-		changed: changes.length,
+		changed,
 		lastEdit,
-		synced: store.versionNotes.synced[target] === true,
-		quiet: store.versionNotes.quiet[target],
+		synced: store.versionNotes.changedElsewhere,
+		quiet: store.versionNotes.notNow,
 		now
 	});
-	return { last, changes, lastEdit, suggestion };
+	return { last, parts, changed, lastEdit, suggestion };
 }
 
-/** Save the deck or the collection as it is now. */
-export async function saveVersion(target: string, name?: string): Promise<void> {
+/** Save the collection and every deck as they are now. */
+export async function saveVersion(name?: string): Promise<void> {
 	assertWritable();
 	const current = requireDoc();
-	const list = target === COLLECTION_TARGET ? undefined : liveList(target);
-	if (list === null) throw new Error('No such deck.');
-
-	const snapshot = list ? snapshotOf(list.cards, list) : snapshotOf(liveCollection());
-	const last = versionsOf(docReadVersions(current), target)[0];
-	const version: Version = {
+	const last = newestFirst(docReadVersions(current))[0];
+	docAddVersion(current, {
 		id: crypto.randomUUID(),
-		target,
 		name: name?.trim() || undefined,
 		// Always the latest, even if another device's clock runs ahead of this one.
 		saved_at: Math.max(Date.now(), (last?.saved_at ?? 0) + 1),
-		cards: encodeSnapshot(snapshot)
-	};
-	docAddVersion(current, version);
-	delete store.versionNotes.quiet[target];
-	delete store.versionNotes.synced[target];
+		contents: encodeContents(contentsOf(liveCollection(), liveLists()))
+	});
+	store.versionNotes.notNow = undefined;
+	store.versionNotes.changedElsewhere = false;
 	await saveVersionNotes();
 	if (inHistory) await collectVersions(current);
 }
 
-/** "Not now": say nothing more until it changes as much again, or a week passes. */
-export async function quietVersion(target: string, changed: number): Promise<void> {
-	store.versionNotes.quiet[target] = { at: Date.now(), changed };
+/** "Not now": say nothing more until as much changes again, or a week passes. */
+export async function quietVersion(changed: number): Promise<void> {
+	store.versionNotes.notNow = { at: Date.now(), changed };
 	await saveVersionNotes();
 }
 
 /** What a version held, or null when only another device has it. */
-export async function openVersion(version: Version): Promise<Snapshot | null> {
-	if (version.cards) return decodeSnapshot(version.cards);
+export async function openVersion(version: Version): Promise<Contents | null> {
+	if (version.contents) return decodeContents(version.contents);
 	if (!inHistory?.has(version.id)) return null;
-	const text = await historyBackend.read(version.id);
-	if (text === null) return null;
-	const file = parseDeckFile(text);
-	return {
-		name: file.name ?? '',
-		cardMatching: file.cardMatching ?? 'generic',
-		languageMatching: file.languageMatching ?? 'any',
-		cards: file.cards
-	};
+	const files = await historyBackend.read(version.id);
+	return files && contentsFromFiles(files);
 }
 
-/** The cards of a version as they can be stored, looked up where not held. */
-async function versionCards(snapshot: Snapshot): Promise<Card[]> {
+async function requireContents(version: Version): Promise<Contents> {
+	const contents = await openVersion(version);
+	if (!contents) throw new Error('That version is on another device.');
+	return contents;
+}
+
+/** How to store the lines of a version, once those not held here are looked up. */
+async function versionCards(lines: FileCard[]): Promise<(line: FileCard) => Card> {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
 	const known = new Map<string, object>(
 		[...liveCollection(), ...liveLists().flatMap((list) => list.cards)].map((c) => [c.id, c])
 	);
-	const missing = snapshot.cards.filter((line) => !known.has(line.id!));
+	const missing = lines.filter((line) => !known.has(line.id!));
 	if (missing.length > 0) {
 		const found = await resolveFileCards(missing);
 		missing.forEach((line, i) => {
 			if (found[i]?.id === line.id) known.set(line.id!, found[i]);
 		});
 	}
-	return snapshot.cards.map((line) =>
-		toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count)
-	);
+	return (line) =>
+		toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count);
 }
 
 function definedOnly<T extends object>(value: T): Partial<T> {
@@ -1048,21 +1065,44 @@ function definedOnly<T extends object>(value: T): Partial<T> {
 	) as Partial<T>;
 }
 
-/** Go back to a version. The deck keeps its name, and nothing else changes. */
-export async function restoreVersion(version: Version): Promise<void> {
+/**
+ * Go back to a version: all of it, or with a `target` only one deck or the
+ * collection. A deck deleted since comes back, and going back to all of it
+ * removes the decks made since.
+ */
+export async function restoreVersion(version: Version, target?: string): Promise<void> {
 	assertWritable();
-	const snapshot = await openVersion(version);
-	if (!snapshot) throw new Error('That version is on another device.');
-	const cards = await versionCards(snapshot);
-
-	if (version.target !== COLLECTION_TARGET) {
-		await replaceListCards(version.target, cards);
-		return;
-	}
-	const current = requireDoc();
+	const contents = await requireContents(version);
+	const now = contentsOf(liveCollection(), liveLists());
+	// What is already the same is left alone, or every device would hear about it.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const wanted = new Set(cards.map((card) => collectionKey(card)));
+	const differs = new Set(contentChanges(now, contents).map((part) => part.target));
+	const wants = (id: string) => differs.has(id) && (target === undefined || target === id);
+	const decks = contents.decks.filter(({ id }) => wants(id));
+	const collection = wants(COLLECTION_TARGET) ? contents.collection : null;
+	const toStored = await versionCards(
+		[...decks, ...(collection ? [collection] : [])].flatMap(({ cards }) => cards)
+	);
+
+	const current = requireDoc();
+	// In one transaction, so that no device ever sees half of it.
 	current.transact(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const present = new Set(docReadLists(current).map(({ id }) => id));
+		for (const deck of decks) {
+			if (present.has(deck.id)) docUpdateList(current, deck.id, deck);
+			else docCreateList(current, deck.name, deck);
+			writeListCards(current, deck.id, deck.cards.map(toStored));
+		}
+		if (target === undefined) {
+			for (const { id } of contents.decks) present.delete(id);
+			for (const id of present) docRemoveList(current, id);
+		}
+
+		if (!collection) return;
+		const cards = collection.cards.map(toStored);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const wanted = new Set(cards.map((card) => collectionKey(card)));
 		for (const card of docReadCollection(current)) {
 			if (!wanted.has(collectionKey(card))) {
 				docRemoveCollectionCard(current, collectionKey(card));
@@ -1073,15 +1113,18 @@ export async function restoreVersion(version: Version): Promise<void> {
 	await Promise.resolve();
 }
 
-/** Turn a deck's version into a deck of its own, and select it. */
-export async function versionToNewDeck(version: Version, name: string): Promise<void> {
+/** Turn a deck as a version had it into a deck of its own, and select it. */
+export async function versionToNewDeck(
+	version: Version,
+	target: string,
+	name: string
+): Promise<void> {
 	assertWritable();
-	const snapshot = await openVersion(version);
-	if (!snapshot) throw new Error('That version is on another device.');
-	const cards = await versionCards(snapshot);
-	const id = docCreateList(requireDoc(), name, snapshot);
-	await replaceListCards(id, cards);
-	store.currentCardListId = id;
+	const deck = (await requireContents(version)).decks.find(({ id }) => id === target);
+	if (!deck) throw new Error('That version does not have this deck.');
+	const toStored = await versionCards(deck.cards);
+	const { cardMatching, languageMatching } = deck;
+	await createListFromCards(name, deck.cards.map(toStored), { cardMatching, languageMatching });
 }
 
 /** The whole document, as the bytes a file or a peer receives (T0). */
@@ -1258,8 +1301,7 @@ class Store implements StoreInterface {
 	/** Every saved version, with the cards of those at hand (#122). */
 	versions = $state<Version[]>([]);
 	versionNotes = $state<VersionNotes>({
-		quiet: {},
-		synced: {},
+		changedElsewhere: false,
 		collectionEdited: 0,
 		lastChange: 0
 	});
@@ -2348,24 +2390,6 @@ export async function importDatabase(
 	return { imported: added, merged: payload.cardLists.length - added, errors: 0 };
 }
 
-/**
- * Import one sibling's file (T3, #91) and record it as a known copy.
- *
- * "Sibling" means a file another device wrote into the same shared folder —
- * always non-destructive, same two-way classification as every other import
- * path. The copy-registry id is prefixed so it never collides with this
- * device's own linked-file entry (`recordCopySeen('linked-file', 'linked-file', …)`
- * above), and a device's siblings can be told apart by filename.
- */
-export async function importSiblingFile(
-	data: Uint8Array,
-	fileName: string
-): Promise<{ imported: number; merged: number; errors: number }> {
-	const result = await importDatabase(data, true);
-	await recordCopySeen('linked-file', `sibling:${fileName}`, fileName);
-	return result;
-}
-
 // ==================== SCRYFALL BATCH FETCH ====================
 
 const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
@@ -3037,8 +3061,16 @@ export async function addCardToList(card: any) {
 	docUpsertListCard(requireDoc(), listId, card, (existing?.LM_quantity ?? 0) + 1);
 }
 
-/** Remove one copy; the card itself goes when the last copy does. */
-export async function removeCardFromList(card: any) {
+/** Take an entry out of the current list, however many copies it has. */
+export async function removeCardFromList(card: Card): Promise<void> {
+	assertWritable();
+	const listId = store.currentCardListId;
+	if (listId) docRemoveListCard(requireDoc(), listId, listKey(card));
+	await Promise.resolve();
+}
+
+/** Take away one copy of a card in the current list, and the card with the last one. */
+export async function decrementListCard(card: any) {
 	assertWritable();
 
 	const listId = store.currentCardListId;

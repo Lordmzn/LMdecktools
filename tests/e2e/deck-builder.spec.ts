@@ -210,17 +210,17 @@ test.describe('Card Lists', () => {
 			page.locator('[data-testid="list-cards"]').getByAltText('Lightning Bolt')
 		).toBeVisible();
 
-		// The decrement button (−) doubles as "Remove from list" at qty=1, which is
-		// now also its accessible name — the glyph alone was a tooltip-only label,
-		// and a tooltip is not a label a phone or a screen reader ever sees (#76).
-		// Still via evaluate: on a hover-capable pointer this stepper is the small
-		// pill floating on the card art.
-		await page
-			.locator('[data-testid="list-cards"] div.group')
-			.first()
-			.getByRole('button', { name: 'Remove from list' })
-			.evaluate((btn) => (btn as HTMLElement).click());
+		// Real clicks, on the pill that floats on the card art: the layer with the
+		// card's other buttons lies over it, and once swallowed every one of them.
+		const card = page.locator('[data-testid="list-cards"] div.group').first();
+		await card.getByRole('button', { name: 'Increase quantity' }).click();
+		await card.getByRole('button', { name: 'Increase quantity' }).click();
+		await expect(card.getByText('3×')).toBeVisible();
+		await card.getByRole('button', { name: 'Decrease quantity' }).click();
+		await expect(card.getByText('2×')).toBeVisible();
 
+		// The X takes the card out, however many copies there are.
+		await card.getByRole('button', { name: 'Remove card' }).click();
 		await expect(page.getByText('No cards in list yet')).toBeVisible();
 	});
 
