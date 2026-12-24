@@ -33,7 +33,7 @@ Requires Node 22 and pnpm 11 (see `.tool-versions`). With [asdf](https://asdf-vm
 - **Paraglide** (`@inlang/paraglide-sveltekit`) for i18n (EN + IT), auto-generated runtime in `src/lib/paraglide/`
 - **Vitest 4** + **@testing-library/svelte** for unit/component tests, **fake-indexeddb** for DB mocking
 - **Playwright** for E2E tests (Chromium)
-- **GitHub Actions** CI runs lint, type-check, unit tests, and E2E on every push/PR
+- **GitHub Actions** CI runs lint, type-check, unit tests, and E2E on pushes to `master` only (merged PRs included), and deploys if they pass; PRs run nothing, so run the checks locally before merging
 
 ## Architecture
 

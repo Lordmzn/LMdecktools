@@ -228,10 +228,20 @@ production.
 
 ## Automated deploy
 
-`.github/workflows/deploy.yml` builds and uploads on every push to `master`, and
-on manual dispatch (which offers a `dry-run` checkbox that logs what would be
-uploaded without touching the server — use it after any change to the target
-path).
+`.github/workflows/deploy.yml` runs on every push to `master` — a merged PR or a
+direct push. It first runs CI (lint, type-check, unit, E2E) by calling
+`.github/workflows/ci.yml`, then builds and uploads **only if every test job
+passes**, on that same commit. Nothing runs on pull requests or other branches,
+so a PR shows no test results: a failure appears on `master` after the merge, and
+the live site stays on the last version that passed.
+
+Runs are queued one at a time. GitHub keeps only the newest one waiting, so in a
+burst of pushes the commits in between are skipped and the last one, which
+contains them, is tested and deployed.
+
+The workflow can also be run by hand, and the tests gate that run too. It offers a
+`dry-run` checkbox that logs what would be uploaded without touching the server —
+use it after any change to the target path.
 
 ### Configuration surface
 
@@ -309,12 +319,6 @@ to a host of our own.** The app has none today, and §5.5's closing rule says
 anything fetching in the background does not belong in that table at all.
 
 ### What it does not do
-
-CI (lint, type-check, unit, E2E) runs on the same push as a **separate**
-workflow and does not gate this one. A failing test therefore still deploys; a
-failing `pnpm run build` does not, since the job stops there. If gating matters
-more than deploy latency, switch the trigger to `workflow_run` on CI completion
-with `conclusion == 'success'`.
 
 The action uploads only changed files and does not guarantee the
 assets-before-HTML order described above. For a site this small the exposure is a
