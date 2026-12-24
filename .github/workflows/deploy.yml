@@ -75,6 +75,10 @@ jobs:
 
       - name: Upload to Tophost
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        env:
+          # The host has an IPv4 and an IPv6 address, and then Node gives each one
+          # 250 ms to answer. Tophost can take longer, which failed whole deploys.
+          NODE_OPTIONS: --network-family-autoselection-attempt-timeout=10000
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
