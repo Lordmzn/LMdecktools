@@ -3,6 +3,7 @@ import {
 	escapeCSVField,
 	formatCollectionAsCSV,
 	formatCollectionAsText,
+	formatListAsText,
 	buildExportPreview,
 	PREVIEW_ROWS,
 	type ExportableCard
@@ -167,8 +168,51 @@ describe('formatCollectionAsText', () => {
 
 	it('marks foils inline', () => {
 		const text = formatCollectionAsText(collection, ['Name', 'Foil']);
-		expect(text).toContain('Counterspell (Foil)');
-		expect(text).toMatch(/Lightning Bolt\s/);
+		expect(text).toContain('Counterspell *F*\n');
+		expect(text).toContain('Lightning Bolt\n');
+	});
+});
+
+describe('text export round-trips through the importer (#121)', () => {
+	it('keeps the printing and finish of a collection row', () => {
+		const text = formatCollectionAsText(collection, [
+			'Count',
+			'Name',
+			'Edition',
+			'Collector Number',
+			'Foil'
+		]);
+
+		expect(parseImportInput(text).cards).toEqual([
+			{ quantity: 2, name: 'Counterspell', setCode: 'M25', collectorNumber: '50', foil: true },
+			{ quantity: 4, name: 'Lightning Bolt', setCode: 'LEA', collectorNumber: '161' }
+		]);
+	});
+
+	it('keeps the sections and finishes of a deck', () => {
+		const card = { id: 'x', name: 'Bolt', set: 'lea', collector_number: '161' };
+		const text = formatListAsText('Burn', [
+			{ ...card, LM_quantity: 4 },
+			{ ...card, LM_quantity: 1, is_foil: true },
+			{ ...card, LM_quantity: 2, section: 'sideboard' },
+			{ id: 'y', name: 'Krenko, Mob Boss', LM_quantity: 1, section: 'commander' }
+		]);
+		const printing = { name: 'Bolt', setCode: 'LEA', collectorNumber: '161' };
+
+		const result = parseImportInput(text);
+		expect(result.warnings).toEqual([]);
+		expect(result.listName).toBe('Burn');
+		expect(result.cards).toEqual([
+			{ quantity: 1, name: 'Krenko, Mob Boss', section: 'commander' },
+			{ quantity: 4, ...printing },
+			{ quantity: 1, ...printing, foil: true },
+			{ quantity: 2, ...printing, section: 'sideboard' }
+		]);
+	});
+
+	it('writes a deck with only a main section without headers', () => {
+		const text = formatListAsText('Burn', [{ id: 'x', name: 'Bolt', LM_quantity: 4 }]);
+		expect(text).toBe('# Burn\n\n4 Bolt\n');
 	});
 });
 

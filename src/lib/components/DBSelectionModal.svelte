@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	type Section = 'localdb' | 'link' | 'cache' | 'import' | 'export' | 'copies';
-	let { show = $bindable(false), initialSection }: { show: boolean; initialSection?: Section } =
-		$props();
+	type Section = 'localdb' | 'link' | 'cache' | 'import' | 'export' | 'copies' | 'devices';
+	let {
+		show = $bindable(false),
+		initialSection,
+		pairingCode = ''
+	}: { show: boolean; initialSection?: Section; pairingCode?: string } = $props();
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import { localDatabaseExists } from '$lib/store.svelte';
 	import { getImageCacheStats, clearImageCache, formatBytes } from '$lib/image-cache';
@@ -28,12 +31,16 @@
 		retryWrite,
 		saveNow,
 		importCardsToCollection,
+		importDatabase,
 		importCardsToNewList,
 		logAppError,
 		previewPayload,
-		importSiblingFile,
 		canShareFiles,
 		shareBackupCopy,
+		safetyCopies,
+		showFolder,
+		changeFolder,
+		type SafetyCopy,
 		type MergePreview
 	} from '$lib/store.svelte';
 	import type { ExportFormat } from '$lib/export-format';
@@ -42,6 +49,9 @@
 	import type { ParseResult } from '$lib/import-parser';
 	import { fetchDeckFromUrl, URL_IMPORT_HOST } from '$lib/import-url';
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
+	import DevicesPanel from '$lib/components/DevicesPanel.svelte';
+	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
+	import { dateAndTime, timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
 	const fsAccessSupported = isFileSystemAccessSupported();
@@ -74,22 +84,11 @@
 	let now = $state(Date.now());
 	let clockInterval: ReturnType<typeof setInterval> | undefined;
 
-	function formatRelativeTime(timestamp: number): string {
-		const delta = Math.floor((now - timestamp) / 1000);
-		if (delta < 60) return m.time_just_now();
-		const mins = Math.floor(delta / 60);
-		if (mins < 60) return m.time_minutes_ago({ count: mins });
-		const hours = Math.floor(mins / 60);
-		if (hours < 24) return m.time_hours_ago({ count: hours });
-		const days = Math.floor(hours / 24);
-		return m.time_days_ago({ count: days });
-	}
-
 	let lastSavedText = $derived(
 		store.linkedFileWriting
 			? m.db_saving()
 			: store.linkedFileLastSaved
-				? m.db_last_saved({ time: formatRelativeTime(store.linkedFileLastSaved) })
+				? m.db_last_saved({ time: timeAgo(store.linkedFileLastSaved, now) })
 				: null
 	);
 
@@ -167,12 +166,12 @@
 		const file = siblingQueue[siblingIndex];
 		try {
 			const data = new Uint8Array(await file.arrayBuffer());
-			const result = await importSiblingFile(data, file.name);
+			const result = await importDatabase(data, true);
 			siblingResult.imported += result.imported;
 			siblingResult.merged += result.merged;
 			siblingResult.errors += result.errors;
 		} catch (e) {
-			logAppError('import', e, { operation: 'importSiblingFile', fileName: file.name });
+			logAppError('import', e, { operation: 'importDatabase', fileName: file.name });
 			siblingResult.errors++;
 		}
 		siblingIndex++;
@@ -292,11 +291,11 @@
 					} else {
 						localDBexists = false;
 					}
-					activeSection = computeDefaultSection();
+					activeSection = (show && initialSection) || computeDefaultSection();
 				},
 				() => {
 					localDBexists = false;
-					activeSection = computeDefaultSection();
+					activeSection = (show && initialSection) || computeDefaultSection();
 				}
 			);
 		} else {
@@ -488,6 +487,21 @@
 		}
 	}
 
+	// What the data was before this app converted it to a newer format (#121)
+	let keptCopies = $state<SafetyCopy[]>([]);
+	$effect(() => {
+		if (show && store.dbLoaded) void safetyCopies().then((copies) => (keptCopies = copies));
+	});
+
+	function handleSafetyCopyDownload(copy: SafetyCopy) {
+		const day = new Date(copy.savedAt).toISOString().slice(0, 10);
+		triggerDownload(
+			new Uint8Array(copy.update),
+			`lm-decktools-format-${copy.format}-${day}.ydelta`,
+			'application/octet-stream'
+		);
+	}
+
 	// Share sheet (#91, T2)
 	let isSharing = $state(false);
 	let shareError = $state<string | null>(null);
@@ -517,7 +531,7 @@
 		{ label: m.db_export_field_language(), value: 'Language' },
 		{ label: m.db_export_field_scryfall_id(), value: 'Scryfall ID' }
 	];
-	let csvSelectedFields = $state(['Count', 'Name', 'Edition']);
+	let csvSelectedFields = $state(['Count', 'Name', 'Edition', 'Collector Number', 'Foil']);
 	// CSV re-imports into this app and opens in a spreadsheet; text is what other MTG tools paste (#50)
 	let exportFormat = $state<ExportFormat>('csv');
 
@@ -647,34 +661,55 @@
 							d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
 						></path>
 					</svg>
-					{m.db_tab_local()}
+					{store.folder ? m.db_tab_folder() : m.db_tab_local()}
 				</button>
 				<button
-					onclick={() => {
-						toggleSection('copies');
-						exportBackupSuccess = false;
-					}}
-					disabled={store.dbMode !== 'active'}
-					aria-expanded={activeSection === 'copies'}
-					class="relative flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
-						{activeSection === 'copies'
+					onclick={() => toggleSection('devices')}
+					aria-expanded={activeSection === 'devices'}
+					class="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
+						{activeSection === 'devices'
 						? 'bg-orange-500/10 text-orange-400'
-						: 'text-slate-400 hover:text-orange-300'}
-						disabled:cursor-not-allowed disabled:opacity-40"
+						: 'text-slate-400 hover:text-orange-300'}"
 				>
-					{#if store.copyCount <= 1}
-						<span class="bg-warning-solid absolute top-1 right-1 h-2 w-2 rounded-full"></span>
-					{/if}
 					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
 							stroke-linecap="round"
 							stroke-linejoin="round"
 							stroke-width="2"
-							d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3m-8-4h9a2 2 0 002-2V5a2 2 0 00-2-2h-9a2 2 0 00-2 2v9a2 2 0 002 2z"
+							d="M9 18H4a1 1 0 01-1-1V6a1 1 0 011-1h15a1 1 0 011 1v2M7 21h3m4-9a1 1 0 011-1h5a1 1 0 011 1v8a1 1 0 01-1 1h-5a1 1 0 01-1-1v-8zm3 6.5h1"
 						></path>
 					</svg>
-					{m.db_tab_copies()}
+					{m.db_tab_devices()}
 				</button>
+				<!-- The desktop app keeps ordinary files, so it has none to save aside (#92) -->
+				{#if !store.folder}
+					<button
+						onclick={() => {
+							toggleSection('copies');
+							exportBackupSuccess = false;
+						}}
+						disabled={store.dbMode !== 'active'}
+						aria-expanded={activeSection === 'copies'}
+						class="relative flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
+							{activeSection === 'copies'
+							? 'bg-orange-500/10 text-orange-400'
+							: 'text-slate-400 hover:text-orange-300'}
+							disabled:cursor-not-allowed disabled:opacity-40"
+					>
+						{#if store.copyCount <= 1}
+							<span class="bg-warning-solid absolute top-1 right-1 h-2 w-2 rounded-full"></span>
+						{/if}
+						<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3m-8-4h9a2 2 0 002-2V5a2 2 0 00-2-2h-9a2 2 0 00-2 2v9a2 2 0 002 2z"
+							></path>
+						</svg>
+						{m.db_tab_copies()}
+					</button>
+				{/if}
 				<!-- Without the File System Access API there is no file DB to speak of;
 				     the In-browser DB section says so next to Download copy instead -->
 				{#if fsAccessSupported}
@@ -766,6 +801,20 @@
 			<div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
 				<!-- Local DB Section (merged: connect + import + create) -->
 				{#if activeSection === 'localdb'}
+					{#if store.folder}
+						<div class="mb-4 rounded-xl border border-orange-500/[0.12] p-5">
+							<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.folder_title()}</h3>
+							<p class="mb-3 font-mono text-sm break-all text-orange-300" data-testid="folder-path">
+								{store.folder.path}
+							</p>
+							<p class="mb-4 text-sm text-slate-400">{m.folder_body()}</p>
+							<div class="flex flex-wrap gap-2">
+								<button onclick={showFolder} class="btn btn-subtle">{m.folder_show()}</button>
+								<button onclick={changeFolder} class="btn btn-subtle">{m.folder_change()}</button>
+							</div>
+							<p class="mt-3 text-xs text-slate-500">{m.folder_change_hint()}</p>
+						</div>
+					{/if}
 					<!-- Connect to existing local DB (only if DB exists but not active) -->
 					{#if localDBexists === true && store.dbMode !== 'active'}
 						<div
@@ -837,7 +886,9 @@
 									</svg>
 								</div>
 								<div class="flex-1">
-									<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_local_active()}</h3>
+									<h3 class="mb-2 text-lg font-semibold text-slate-100">
+										{store.folder ? m.folder_contents() : m.db_local_active()}
+									</h3>
 									<div class="space-y-2 text-sm text-slate-400">
 										{@render dbContentStats()}
 									</div>
@@ -852,7 +903,7 @@
 						nothing stored, and preview mode writes to no container at all, so a
 						quota reading there would describe somewhere the app never touches.
 					-->
-					{#if store.dbLoaded && !store.previewMode}
+					{#if store.dbLoaded && !store.previewMode && !store.folder}
 						<div class="mt-4 rounded-xl border border-orange-500/[0.08] p-5">
 							<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_storage_title()}</h3>
 							<div class="mb-3 space-y-2 text-sm text-slate-400">
@@ -922,7 +973,7 @@
 							<div class="flex-1">
 								<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_download_title()}</h3>
 								<p class="mb-4 text-sm text-slate-400">
-									{m.db_download_body()}
+									{store.folder ? m.folder_download_body() : m.db_download_body()}
 								</p>
 								{#if exportBackupSuccess}
 									<div
@@ -1067,7 +1118,7 @@
 						</div>
 					</div>
 
-					{#if !fsAccessSupported}
+					{#if !fsAccessSupported && !store.folder}
 						<p class="mt-4 text-xs text-slate-500">
 							{m.db_no_fs_access()}
 						</p>
@@ -1181,6 +1232,10 @@
 				{/if}
 
 				<!-- Copies Section (#90): durability as a copy count, not a storage setting -->
+				{#if activeSection === 'devices'}
+					<DevicesPanel code={pairingCode} />
+				{/if}
+
 				{#if activeSection === 'copies'}
 					<div class="space-y-4">
 						{#if store.copyCount <= 1}
@@ -1192,25 +1247,62 @@
 							</div>
 						{/if}
 
+						{#if store.syncsWithDevices}
+							<p class="text-sm text-slate-400" data-testid="copies-files-only">
+								{m.db_copies_files_only()}
+							</p>
+						{/if}
+
 						<div class="rounded-xl border border-orange-500/[0.08] p-5">
 							<h3 class="mb-3 text-lg font-semibold text-slate-100" data-testid="copies-count">
-								{store.copyCount === 1
-									? m.db_copies_count_one({ count: store.copyCount })
-									: m.db_copies_count_other({ count: store.copyCount })}
+								{store.syncsWithDevices
+									? m.db_copies_files_title()
+									: store.copyCount === 1
+										? m.db_copies_count_one({ count: store.copyCount })
+										: m.db_copies_count_other({ count: store.copyCount })}
 							</h3>
 							<ul class="space-y-2 text-sm">
-								<li class="flex justify-between gap-4">
-									<span class="text-slate-200">{m.db_copies_this_device()}</span>
-									<span class="text-slate-400">{m.db_copies_live()}</span>
-								</li>
+								{#if !store.syncsWithDevices}
+									<li class="flex justify-between gap-4">
+										<span class="text-slate-200">{m.db_copies_this_device()}</span>
+										<span class="text-slate-400">{m.db_copies_live()}</span>
+									</li>
+								{/if}
 								{#each store.copyRegistryEntries as entry (entry.id)}
 									<li class="flex justify-between gap-4">
 										<span class="text-slate-200">{entry.label}</span>
-										<span class="text-slate-400">{formatRelativeTime(entry.lastSeen)}</span>
+										<span class="text-slate-400">{timeAgo(entry.lastSeen, now)}</span>
 									</li>
+								{:else}
+									{#if store.syncsWithDevices}
+										<li class="text-slate-400">{m.db_copies_files_none()}</li>
+									{/if}
 								{/each}
 							</ul>
 						</div>
+
+						{#each keptCopies as copy (copy.savedAt)}
+							<div
+								class="flex items-center justify-between gap-4 rounded-xl border border-orange-500/[0.08] p-5 text-sm"
+								data-testid="safety-copy"
+							>
+								<div>
+									<p class="font-semibold text-slate-200">
+										{copy.before === 'first-sync'
+											? m.db_first_sync_copy_title()
+											: m.db_safety_copy_title()}
+									</p>
+									<p class="text-slate-400">
+										{copy.before === 'first-sync'
+											? m.db_first_sync_copy_body({ date: dateAndTime(copy.savedAt) })
+											: m.db_safety_copy_body({ date: dateAndTime(copy.savedAt) })}
+									</p>
+								</div>
+								<button onclick={() => handleSafetyCopyDownload(copy)} class="btn btn-quiet">
+									{m.db_safety_copy_download()}
+								</button>
+							</div>
+						{/each}
 
 						{#if exportBackupSuccess}
 							<div
@@ -1246,13 +1338,6 @@
 									{m.db_copies_share_button()}
 								</button>
 							{/if}
-							<button
-								disabled
-								title={m.db_copies_pair_caption()}
-								class="btn btn-quiet flex-1 cursor-not-allowed opacity-40"
-							>
-								{m.db_copies_pair_button()}
-							</button>
 						</div>
 					</div>
 				{/if}
@@ -1783,6 +1868,9 @@
 
 						<!-- Import button -->
 						{#if !extImportSummary}
+							{#if extImportTarget === 'collection'}
+								<VersionBeforeImport into="collection" held={store.uniqueOwnedCards} />
+							{/if}
 							<button
 								onclick={handleExtImportRun}
 								disabled={extImportRunning ||

@@ -5,6 +5,9 @@
 	import LinkedFileToast from '$lib/components/LinkedFileToast.svelte';
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
 	import PreviewBanner from '$lib/components/PreviewBanner.svelte';
+	import NewerFormatBanner from '$lib/components/NewerFormatBanner.svelte';
+	import FolderNotice from '$lib/components/FolderNotice.svelte';
+	import ClashesNotice from '$lib/components/ClashesNotice.svelte';
 	import FirstRunCopyNudge from '$lib/components/FirstRunCopyNudge.svelte';
 	import { i18n } from '$lib/i18n';
 	import { ParaglideJS } from '@inlang/paraglide-sveltekit';
@@ -14,9 +17,12 @@
 		previewMergeFromFile,
 		downloadBackupCopy,
 		startSession,
+		saveFolder,
 		logAppError
 	} from '$lib/store.svelte';
 	import type { MergePreview } from '$lib/store.svelte';
+	import { isDesktop } from '$lib/desktop/backend';
+	import { prepareWindow } from '$lib/desktop/window';
 	import { startServiceWorker } from '$lib/service-worker-client';
 	import * as m from '$lib/paraglide/messages';
 	import { page } from '$app/stores';
@@ -66,6 +72,9 @@
 	let firstRunNudgeShown = $state(false);
 
 	onMount(() => {
+		// The desktop window may be about to reload in the person's language (#92).
+		if (isDesktop() && prepareWindow(saveFolder)) return;
+
 		// Decides preview vs. full app before anything can open IndexedDB (#87).
 		startSession()
 			.catch((e) => logAppError('indexeddb', e, { operation: 'startSession' }))
@@ -105,6 +114,8 @@
 		if (
 			!firstRunNudgeShown &&
 			!store.previewMode &&
+			// The folder is ordinary files, which the computer's backups cover (#92).
+			!store.folder &&
 			store.uniqueOwnedCards >= 50 &&
 			store.copyCount <= 1
 		) {
@@ -195,6 +206,16 @@
 		{#if store.previewMode}
 			<PreviewBanner />
 		{/if}
+
+		{#if store.newerFormat}
+			<NewerFormatBanner />
+		{/if}
+
+		{#if store.folder}
+			<FolderNotice folder={store.folder} />
+		{/if}
+
+		<ClashesNotice />
 
 		<Header />
 

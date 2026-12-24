@@ -303,26 +303,57 @@ to the run log; **do not use it here**, because `personal-website` is a public
 repository and its logs are world-readable. Reset the password instead, and
 update the secret in both repos if the other one is ever revived.
 
-### Not covered here: the desktop build
-
-`durability-convergence-transport.md` S1 adds a Tauri desktop app, and this
-document describes shipping exactly one artifact to one static host. That gap is
-the real cost of the anchor — not the Rust. A second pipeline means per-platform
-builds, macOS signing and notarisation, Windows signing, and hosting the binaries
-somewhere with stable URLs. Direct download from lordmzn.it keeps it store-free
-and AGPL-clean (`project-vision.md` §5.4), but nothing about the current deploy
-generalises to it. Write that section when the first binary exists, not before.
-
-One thing to decide early because it is a §5.5 question: **if the desktop app
-ever checks for updates, that is the project's first background network request
-to a host of our own.** The app has none today, and §5.5's closing rule says
-anything fetching in the background does not belong in that table at all.
-
 ### What it does not do
 
 The action uploads only changed files and does not guarantee the
 assets-before-HTML order described above. For a site this small the exposure is a
 few seconds; if it ever bites, split it into two upload steps.
+
+## Desktop releases
+
+`.github/workflows/desktop.yml` builds the desktop app (#125) on GitHub's Mac and
+Windows machines and puts it on
+[the releases page](https://github.com/Lordmzn/LMdecktools/releases). It has nothing
+to do with the site's deploy, and the site only links to it (`/decktools/desktop/`).
+
+| Started by | Result |
+| --- | --- |
+| "Run workflow" on the Actions page | Installers attached to the run, to try out. They cannot be updated later. |
+| A tag `desktop-v0.2.0` | A **draft** release with the installers, the updates and their signatures |
+| Publishing that draft | The download on the site, and what "Check for updates" finds |
+
+A release, in order:
+
+1. The version in `src-tauri/Cargo.toml` goes up, and `src-tauri/CHANGELOG.md` gets a
+   section for it that gives the reason for each change. A test fails without one.
+2. The tag is pushed. The workflow stops if it does not match the version.
+3. The draft is tried on a real Mac and a real Windows computer: a fresh install, and
+   an update from the previous version with decks, collection and saved versions kept.
+4. The draft is published.
+
+`DESKTOP_RELEASED` in `src/lib/site.ts` turns the download buttons on. It is off until
+the first release is published, because the links lead nowhere before that.
+
+### The update key
+
+The app installs an update only if it is signed with this key, whoever serves the
+file. The signature also names the version, so an old release cannot be passed off as
+a new one (`requireSignedVersion`).
+
+| Part | Where |
+| --- | --- |
+| Public | `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. Empty until the key exists, and the workflow refuses to release without it. |
+| Private | The Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and a copy kept somewhere else |
+
+`pnpm exec tauri signer generate -w <file>` makes both. **If the private key is lost,
+the apps already installed can never be updated again**, only replaced by hand, and
+GitHub does not show a secret once it is saved. That is what the second copy is for.
+
+### What is not signed
+
+Neither installer carries a paid certificate, so both systems warn at the first
+opening. The download page says what each shows. The Mac app has an ad-hoc signature,
+without which Macs with Apple chips would not run it at all.
 
 ## Privacy note
 

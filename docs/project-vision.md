@@ -79,23 +79,16 @@ The Android half carries a caveat of its own, not yet verified on a device: hand
 
 **One file per device, not one shared file.** A single mutable file in a cloud folder has two writers, and every sync provider resolves that collision by renaming one side and propagating the rename — Syncthing's `.sync-conflict-<date>-<device>` being the familiar shape. Giving each device its own file removes the collision by construction: read every sibling, write only your own, and let the CRDT resolve the data. This also drops `showDirectoryPicker` from the requirements — auto-discovering siblings is a Chromium-desktop enhancement, while `<input type="file" multiple>` reads them on every platform.
 
-**And this is one transport among several, not the sync story.** It cannot run on an iPhone at all, which is why §4.4 treats installation as a storage feature and §4.3 builds a peer channel that does not depend on any filesystem API.
+**And this is one transport among several, not the sync story.** It cannot run on an iPhone at all, which is why §4.4 treats installation as a storage feature and §4.3 is a peer channel that does not depend on any filesystem API.
 
-### 4.3 P2P QR Sync (planned)
+### 4.3 Sync between a phone and the desktop app
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so pairing is no longer per session (#11).
+One QR scan connects a phone, or any other browser, to the desktop app for good. After that the two sync directly over the local network whenever both are open. No application server, no signaling server, no data leaving the two devices. How it works is in [`desktop-app.md`](desktop-app.md).
 
-Two devices running LM Deck Tools sync directly over the local network. One shows a QR code, the other scans it, and a WebRTC data channel carries Yjs CRDT updates between them. No application server, no signaling server, no data leaving the two devices.
-
-This section previously called the feature experimental and listed three blockers. All three are now resolved on paper, and the design is `docs/durability-convergence-transport.md` §4.
-
-- **(a) The signaling dependency is removed, not mitigated.** The QR code *is* the signaling channel. It carries the peer's location (packed ICE candidates, or an mDNS hostname on Apple platforms) and its identity (the 32-byte DTLS fingerprint, which both keys the channel and authenticates the peer). This is viable because the signaling payload compresses from ~2,487 bytes to 55–100 — semantically, by hardcoding constants and deriving ICE credentials from the fingerprint, not by generic compression. **The app ships with no STUN server configured:** it works on a shared local network and says so plainly anywhere else. §5.5 therefore gains no row.
-- **(b) Merge semantics are settled.** Quantities are last-writer-wins registers rather than counters, for reasons argued at length in `docs/persistent-ydoc.md` Decision 1 — a collection quantity asserts the state of a physical stack of cardboard, and a counter fabricates numbers when the same shelf is reconciled twice. Deletions propagate via tombstones once a persistent document exists.
-- **(c) The persistent CRDT document** is #47, designed in `docs/persistent-ydoc.md`, and it remains the prerequisite for everything here.
-
-Why the QR at all, when both devices are on the same Wi-Fi: same network means packets *can* travel, but it supplies neither an address nor proof of ownership. A browser has no LAN discovery API and no listening socket, so two tabs on one subnet are mutually invisible. Wi-Fi is the data path; the QR is the control path. And since café Wi-Fi is full of strangers, "same network" is not a trust boundary — the optical exchange makes physical proximity the authentication factor.
-
-Two consequences worth stating before anyone builds it. **Both devices need a camera**, because a one-way scan cannot complete the exchange; at 55–100 bytes the payload is 80–140 base64 characters, so pasting, typing or reading it aloud is the webcam-less path rather than a degraded mode. And **pairing is per session** — persistent pairing would need a rendezvous point, which is a server again.
+- **There is nothing to signal through, so there is no signaling server.** The desktop app can listen for connections, which a web page cannot. The code carries its address and the fingerprint of its certificate, and the phone's own key is recognised from then on. **No STUN server is configured:** it works on a shared local network and says so plainly anywhere else. §5.5 therefore gains no row.
+- **Being on the same network is not enough.** Café Wi-Fi is full of strangers, so a device gets in only with the code shown on the screen, which works once.
+- **Edits that clash are asked about, everything else is settled** (#123). Quantities are values rather than counters, for reasons argued at length in `docs/persistent-ydoc.md` Decision 1, and deletions propagate.
+- **Two browsers cannot sync with each other this way.** One side has to be the desktop app.
 
 ### 4.4 Durability and installation
 
@@ -111,9 +104,9 @@ The full design is in [`desktop-app.md`](desktop-app.md), tracked in #126.
 
 Phones are replicas: expendable, syncing on contact, made safe by redundancy rather than by durability. What redundancy needs is something durable to be redundant *with*, and that is a desktop build (Tauri wrapping the existing SvelteKit output).
 
-The strongest argument for it is not the filesystem API or the absence of an eviction regime, though it has both. It is that **the data becomes a real file in the user's real filesystem, which their existing backup already covers** — Time Machine, File History, Backblaze, a NAS, rsync. IndexedDB is covered by none of those in restorable form. This is the same move Delta Chat makes with email infrastructure, applied to storage: parasitise infrastructure the user already owns and pays for, rather than building or renting any.
+The strongest argument for it is not the filesystem API or the absence of an eviction regime, though it has both. It is that **the data becomes real files in the user's real filesystem, which their existing backup already covers** — Time Machine, File History, Backblaze, a NAS, rsync. IndexedDB is covered by none of those in restorable form. This is the same move Delta Chat makes with email infrastructure, applied to storage: parasitise infrastructure the user already owns and pays for, rather than building or renting any.
 
-What it does not buy: it does not remove the QR bootstrap, because a phone browser still cannot discover a host on the LAN.
+The files are readable: one per deck and one for the collection, with one card per line. They can be opened, copied and edited with any program, and the app takes the edits in (#92).
 
 **Phones stay PWAs, and that is a licensing conclusion rather than a technical one** — see §5.4.
 
@@ -173,6 +166,7 @@ Absolute Privacy is a claim about *where data goes*, so the set of hosts this ap
 | `cards.scryfall.io` | Card images (first load only; cached thereafter) | The image URL |
 | `archidekt.com/api` | Only when the user pastes an Archidekt deck URL and confirms the import | The deck ID in that URL |
 | `github.com` | Only when the user selects entries on /diagnostics and confirms "Open GitHub issue" | The selected error entries, shown verbatim in a preview first — a new tab opens on GitHub's issue form, which the user can still edit or abandon |
+| `github.com` and the hosts it sends downloads from (`*.githubusercontent.com`) | Desktop app only, when the user presses "Check for updates", and again when they accept the download (#125) | Nothing beyond the request itself |
 
 Collection contents, card lists, and the linked file are never transmitted to any of them — a card name leaves the device only because resolving it is the whole point of the request. No analytics, no automatic error reporting, no fonts or scripts from a CDN: the build is fully self-hosted and static. The error journal behind /diagnostics (#30) is written to local IndexedDB and stays there; reporting one is a navigation the user initiates, having read exactly what it carries, not a background upload.
 
@@ -180,7 +174,7 @@ Recent card searches are kept in local IndexedDB too (#81), as the last 50 queri
 
 **Two features move collection data off the device without adding a host, and both belong in this section rather than in a footnote — one shipped (#91), one still planned.**
 
-*Peer sync (§4.3)* contacts nothing. The QR code replaces the signaling server, the app ships with no STUN or TURN configured, and both peers connect over the local network via host candidates. If a network cannot carry a direct connection, the sync fails and says so — it does not fall back to a relay. That is why this table gains no row for it, and adding one later would mean the design changed. Still planned (M4).
+*Peer sync (§4.3)* contacts nothing outside the local network. No signaling server is needed, the app ships with no STUN or TURN configured, and both peers connect over the local network via host candidates. If a network cannot carry a direct connection, the sync fails and says so — it does not fall back to a relay. That is why this table gains no row for it, and adding one later would mean the design changed.
 
 *Share and file exchange (§4.2, shipped)* hands the user's document to the operating system — `navigator.share()`, AirDrop, Mail, Save to Files, or a file the user places in a cloud folder themselves. No host is contacted by the app, but this is the first path by which collection data deliberately leaves the device, so it is named here rather than covered by the sentence above. It is user-initiated in the same sense the existing export is: nothing moves without a gesture, and the user chooses the destination. Where the data goes afterwards is the user's cloud provider's business and outside this app's control — which is the point of "Bring Your Own Cloud", and worth being explicit about rather than implying the file stays local by nature.
 

@@ -1,21 +1,35 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
-	import { cardFactsOf } from '$lib/store.svelte';
+	import { cardFactsOf, store } from '$lib/store.svelte';
 	import CardPrice from '$lib/components/CardPrice.svelte';
+	import ClashBadge from '$lib/components/ClashBadge.svelte';
+	import FoilBadge from '$lib/components/FoilBadge.svelte';
+	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
+	import { sectionName } from '$lib/section-name';
 	import * as m from '$lib/paraglide/messages';
 
-	let { card, owned, missing, onRemove, onAddToCollection, onIncrement, onDecrement, disabled } =
-		$props<{
-			card: any;
-			owned: boolean;
-			/** Copies the collection is short of. */
-			missing: number;
-			onRemove: (card: any) => void;
-			onAddToCollection: (card: any) => void;
-			onIncrement: (card: any) => void;
-			onDecrement: (card: any) => void;
-			disabled: boolean;
-		}>();
+	let {
+		card,
+		owned,
+		missing,
+		onRemove,
+		onAddToCollection,
+		onIncrement,
+		onDecrement,
+		onMove,
+		disabled
+	} = $props<{
+		card: any;
+		owned: boolean;
+		/** Copies the collection is short of. */
+		missing: number;
+		onRemove: (card: any) => void;
+		onAddToCollection: (card: any) => void;
+		onIncrement: (card: any) => void;
+		onDecrement: (card: any) => void;
+		onMove: (card: any, to: { section?: Section; is_foil?: boolean }) => void;
+		disabled: boolean;
+	}>();
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -76,6 +90,9 @@
 			</button>
 		</div>
 
+		{#if card.is_foil}<FoilBadge />{/if}
+		<ClashBadge list={store.currentCardListId} entry={listKey(card)} />
+
 		<!-- Flip Button for DFCs -->
 		{#if isDFC}
 			<button
@@ -107,14 +124,15 @@
 		     rather than a bare glyph. `title` is the only label these ever had,
 		     and a tooltip needs a hover to exist, so on a phone the `+` here and
 		     the `+` in the stepper 40px away were the same wordless button
-		     meaning two different things (#76). -->
+		     meaning two different things (#76). It covers the whole card, stepper
+		     included, so only its own buttons may take a click. -->
 		<div
-			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
+			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
 			<button
 				onclick={() => onAddToCollection(card)}
 				{disabled}
-				class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
+				class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
 				aria-label={m.card_add_to_collection()}
 				title={m.card_add_to_collection()}
 			>
@@ -136,7 +154,7 @@
 			<button
 				onclick={() => onRemove(card)}
 				{disabled}
-				class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
+				class="bg-danger-solid hover:bg-danger touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
 				aria-label={m.card_remove_card()}
 				title={m.card_remove_card()}
 			>
@@ -163,4 +181,31 @@
 		{owned ? m.card_owned() : m.card_missing({ count: missing })}
 	</div>
 	<CardPrice {card} />
+
+	<!-- Section and finish: both are part of which entry this is (#121), so
+	     changing either moves its copies rather than editing a label. -->
+	<div class="mt-1 flex w-full gap-1">
+		<select
+			value={sectionOf(card)}
+			onchange={(e) => onMove(card, { section: e.currentTarget.value as Section })}
+			{disabled}
+			aria-label={m.section_label()}
+			class="field touch:min-h-11 min-w-0 flex-1 px-2 py-1 text-xs disabled:opacity-50"
+		>
+			{#each SECTIONS as section (section)}
+				<option value={section}>{sectionName(section)}</option>
+			{/each}
+		</select>
+		<button
+			onclick={() => onMove(card, { is_foil: !card.is_foil })}
+			{disabled}
+			aria-pressed={Boolean(card.is_foil)}
+			title={card.is_foil ? m.card_mark_nonfoil() : m.card_mark_foil()}
+			class="btn btn-sm touch:min-w-11 px-2 text-xs disabled:opacity-50 {card.is_foil
+				? 'btn-primary'
+				: 'btn-quiet'}"
+		>
+			{m.card_foil()}
+		</button>
+	</div>
 </div>

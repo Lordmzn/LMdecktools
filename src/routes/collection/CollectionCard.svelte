@@ -1,10 +1,13 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import ClashBadge from '$lib/components/ClashBadge.svelte';
+	import FoilBadge from '$lib/components/FoilBadge.svelte';
+	import { collectionKey } from '$lib/card-entry';
 	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	let { card, onAdd, onRemove, onUpdate } = $props();
+	let { card, onAdd, onRemove, onUpdate, onFinish } = $props();
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -18,6 +21,7 @@
 
 	let isEditing = $state(false);
 	let editQuantity = $derived(card.quantity_owned);
+	let editFoil = $derived(Boolean(card.is_foil));
 
 	function handleAdd() {
 		onAdd(card);
@@ -30,12 +34,15 @@
 	function startEdit() {
 		isEditing = true;
 		editQuantity = card.quantity_owned;
+		editFoil = Boolean(card.is_foil);
 	}
 
-	function saveEdit() {
+	async function saveEdit() {
 		if (editQuantity !== card.quantity_owned) {
-			onUpdate(card, parseInt(editQuantity));
+			await onUpdate(card, parseInt(editQuantity));
 		}
+		// After the count: the entry has to still be there under its old finish.
+		if (editFoil !== Boolean(card.is_foil)) await onFinish(card, editFoil);
 		isEditing = false;
 	}
 
@@ -64,6 +71,9 @@
 		>
 			{card.quantity_owned}×
 		</div>
+
+		{#if card.is_foil}<FoilBadge />{/if}
+		<ClashBadge list={null} entry={collectionKey(card)} />
 
 		<!-- Flip Button for DFCs -->
 		{#if isDFC}
@@ -100,10 +110,10 @@
 		     live quantity say what they do without a label, which a bare pair of
 		     icon buttons does not. -->
 		<div
-			class="touch:static touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
+			class="touch:static touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
 			<div
-				class="touch:w-full touch:translate-y-0 touch:gap-px flex translate-y-4 transform gap-2 transition-all group-hover:translate-y-0"
+				class="touch:w-full touch:translate-y-0 touch:gap-px pointer-events-auto flex translate-y-4 transform gap-2 transition-all group-hover:translate-y-0"
 			>
 				<button
 					onclick={handleRemove}
@@ -190,6 +200,10 @@
 			<div class="mb-6 flex items-center gap-3">
 				<label class="text-sm font-medium text-slate-300">{m.card_quantity_label()}</label>
 				<input type="number" bind:value={editQuantity} min="0" class="field flex-1" />
+				<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
+					<input type="checkbox" bind:checked={editFoil} class="h-4 w-4 accent-orange-500" />
+					{m.card_foil()}
+				</label>
 			</div>
 
 			<div class="flex gap-3">

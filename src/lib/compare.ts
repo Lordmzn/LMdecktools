@@ -3,6 +3,7 @@
  * No Svelte dependencies — safe to unit-test directly.
  */
 
+import { collectionKey } from './card-entry';
 import type { Card, CardMatching, LanguageMatching } from './db';
 
 export interface ComparedCard {
@@ -24,6 +25,10 @@ export interface CompareResult {
 
 /**
  * Build a grouping key for a card based on matching + language settings.
+ *
+ * "Specific" means this exact piece of cardboard, so a foil is its own row
+ * there (#121). The deck section never splits a row: a comparison asks how many
+ * copies each deck runs, wherever they sit.
  */
 function cardKey(card: Card, matching: CardMatching, lang: LanguageMatching): string {
 	if (matching === 'generic') {
@@ -31,7 +36,8 @@ function cardKey(card: Card, matching: CardMatching, lang: LanguageMatching): st
 		return lang === 'strict' ? `${base}|${card.lang ?? ''}` : base;
 	}
 	// specific
-	return lang === 'strict' ? `${card.id}|${card.lang ?? ''}` : card.id;
+	const key = collectionKey(card);
+	return lang === 'strict' ? `${key}|${card.lang ?? ''}` : key;
 }
 
 interface CardGroup {

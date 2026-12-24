@@ -66,7 +66,7 @@ in #58.
 
 ### D1 — Durability is a copy count, not a storage setting
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** only synced devices would count as copies, not exports or linked files (proposed, #124).
+> **Changed by [`desktop-app.md`](desktop-app.md):** once another device has synced, only devices count, not exports or linked files (#124). Until then, on the website, the rule below still holds.
 
 `navigator.storage.persist()` defends against eviction under disk pressure.
 That is not what kills collections.
@@ -289,7 +289,7 @@ handshake-then-diff viable over a QR code.
 
 ### T1 — QWBP (QR-WebRTC Bootstrap Protocol)
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so there is no scan per session (#11).
+> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so there is no scan per session, and only the phone needs a camera (#11). It is built in `src/lib/sync/` and `src-tauri/src/pairing.rs`, without the QWBP library: the desktop listens, so the exchange this section compresses is not needed. The rest is the record of the older design.
 
 | | Chrome desk | Safari desk | Firefox desk | iPhone | Android |
 | --- | --- | --- | --- | --- | --- |
@@ -415,16 +415,16 @@ lifetimes; do not let them collapse.
 
 ### S1 — Anchor and replica
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** the desktop keeps readable JSON files next to the sync data, and serving the app over the LAN is ruled out (#92).
+Built in #92. The design is [`desktop-app.md`](desktop-app.md).
 
 | Role | Platform | Rationale |
 | --- | --- | --- |
-| **Anchor** — durable, always-on, holds the master file | Desktop native (Tauri) | Real filesystem, real backup coverage, no eviction regime |
+| **Anchor** — durable, holds the lasting copy | Desktop native (Tauri) | Real filesystem, real backup coverage, no eviction regime |
 | **Replica** — expendable, syncs on contact | Phone PWA | Redundancy substitutes for durability |
 
 **What the anchor buys, ranked:**
 
-1. **The data becomes a real file in the user's real filesystem**, which their
+1. **The data becomes real files in the user's real filesystem**, which their
    existing backup already covers — Time Machine, File History, Backblaze, a NAS,
    rsync. IndexedDB is covered by none of these in restorable form. This is the
    Delta Chat move applied to storage: parasitise infrastructure the user already
@@ -434,11 +434,9 @@ lifetimes; do not let them collapse.
 3. No eviction regime. No ITP, no quota, no `persist()`.
 4. An always-on LAN peer, so the phone syncs to something that is there.
 
-**What it does not buy:** it does not remove the QR bootstrap. A phone browser
-still cannot do mDNS discovery. The alternative is the Kolibri model — the anchor
-serves the app over the LAN at `http://<ip>:port` — which costs a second origin
-with its own storage container and no secure context. Prototype it; do not assume
-it.
+**It listens for connections**, which a web page cannot, and that is what lets a
+phone pair with one scan (#11). Serving the app to the phone over the LAN is ruled
+out: it would be a second origin with its own empty storage and no secure context.
 
 **Cost:** Tauri + SvelteKit is a documented first-class pairing (static adapter,
 `build/` as `frontendDist`, SSR off). Bundles land in the single-digit-to-low-
@@ -558,8 +556,8 @@ working.
 - [x] `<input type="file" multiple>` sibling import — "Read other devices'
       files" in the In-browser DB tab (no File System Access API needed, so it
       sits outside the File DB tab that's hidden without it), one
-      `MergePreviewModal` confirmation per file, recorded in the copy registry
-      as `sibling:<filename>` (#91)
+      `MergePreviewModal` confirmation per file, (#91). It was recorded as a
+      copy at first; no longer, because nothing keeps the file up to date
 - [x] T2b `.json` envelope; T2a remove `accept`; two-way classification (C4) —
       `src/lib/share-envelope.ts` builds/decodes it; `ImportPayload.rawUpdate`
       is what lets `previewPayload()`/`importDatabase()` accept an envelope
@@ -578,20 +576,21 @@ working.
   worker's intercept/stash/redirect against a production build
 
 ### M4 — Peer transport
-- [ ] QWBP, LAN-only, no STUN configured (T1)
-- [ ] QR decode with jsQR fallback; paste/type fallback for webcam-less devices
-- [ ] Pairing UI; last-merge time per peer feeds the M2 copy registry
+- [x] Phone to desktop app over the local network, no STUN configured (#11)
+- [x] QR decode with jsQR fallback; photo and paste for webcam-less devices
+- [x] Pairing UI
+- Two browsers with no desktop app between them are not covered
 - **Exit:** phone and desktop converge over one scan with no external host
   contacted. **Closes #11**
 
 ### M5 — Anchor
-- [ ] Tauri shell around the existing SvelteKit build (S1)
-- [ ] Native file store; silent writes; file watching
-- [ ] QWBP peer on the desktop side
-- [ ] Direct download + signing/notarisation for macOS and Windows
+- [x] Tauri shell around the existing SvelteKit build (S1, #92)
+- [x] Readable files, silent writes, file watching (#92)
+- [x] Pairing on the desktop side (#11)
+- [ ] Direct download for macOS and Windows, without paid signing (#125): built, waiting for the first release
 - **Exit:** the anchor holds a real file that the user's own backup covers
 
-**M0 through M3 are done.** M4 (peer transport) and M5 (anchor) remain.
+**M0 through M3 are done.** M4 (peer transport) is built too. The downloads of M5 remain (#125).
 
 **Constraints:** M0 is independent and ships immediately. M1 blocks M2–M5. M3 and
 M4 are parallel. M5 depends on M1 only. **M2 was the gate on inviting users** —
@@ -626,9 +625,6 @@ optional for anyone who wants file-based sync at all.
 
 - **The share sheet is not a backup.** A file AirDropped and left in Downloads has
   no lineage tracking and drifts. M2's age counter is what keeps this honest.
-- **M4 has more moving parts than anything shipped so far**: camera permission, QR
-  fallback, WebRTC state machine, signaling rollback, mDNS packing. Use the
-  published library.
 - **File writes stay O(document) per change** on the T3 path, and C0 guarantees
   no per-deck path exists. The whitelist is load-bearing for autosave latency,
   share size and first-sync time at once.

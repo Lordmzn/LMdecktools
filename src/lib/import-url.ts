@@ -1,4 +1,4 @@
-import type { ParsedCard } from './import-parser';
+import { parseSection, type ParsedCard } from './import-parser';
 import * as m from './paraglide/messages';
 
 export interface FetchedDeck {
@@ -45,12 +45,19 @@ export async function fetchArchidektDeck(url: string): Promise<FetchedDeck> {
 	for (const entry of data.cards || []) {
 		const name = entry.card?.oracleCard?.name;
 		if (!name || !entry.quantity) continue;
-		cards.push({
+		const card: ParsedCard = {
 			quantity: entry.quantity,
 			name,
 			setCode: entry.card?.edition?.editioncode,
 			collectorNumber: entry.card?.collectorNumber
-		});
+		};
+		// Archidekt calls the finish a modifier, and a section is a category (#121).
+		if (entry.modifier === 'Foil' || entry.modifier === 'Etched') card.foil = true;
+		const section = (entry.categories ?? [])
+			.map((category: unknown) => parseSection(String(category)))
+			.find((s: string | undefined) => s === 'sideboard' || s === 'commander');
+		if (section) card.section = section;
+		cards.push(card);
 	}
 
 	return { name: deckName, cards };

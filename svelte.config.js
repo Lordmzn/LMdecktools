@@ -12,7 +12,15 @@ const config = {
 		// ErrorDocument serves 404.html, the client router fails to match the
 		// path, and +error.svelte renders. It is the one page in the build that
 		// is a client-rendered shell rather than prerendered HTML.
-		adapter: adapter({ fallback: '404.html' }),
+		//
+		// The desktop app (#92) serves the same pages from the same base path, so
+		// its build sits one folder deeper. Tauri sets the variable when it runs
+		// the build for itself.
+		adapter: adapter(
+			process.env.TAURI_ENV_PLATFORM
+				? { pages: 'build-desktop/decktools', fallback: '404.html' }
+				: { fallback: '404.html' }
+		),
 
 		paths: {
 			// The app is served from a subfolder of the main site, because
@@ -51,9 +59,8 @@ const config = {
 			// it is for scrapers — and `.htaccess`, which the server refuses to
 			// serve at all. A 403 in the precache is not fatal, since the fill
 			// tolerates failures, but it is a request made on every launch for a
-			// file that can never arrive. `pairing-test/` is a throwaway page no
-			// visitor of the app opens (#11).
-			files: (filename) => !/(^|\/)(\.|robots\.txt$|og-image\.jpg$|pairing-test\/)/.test(filename)
+			// file that can never arrive.
+			files: (filename) => !/(^|\/)(\.|robots\.txt$|og-image\.jpg$)/.test(filename)
 		},
 
 		prerender: {

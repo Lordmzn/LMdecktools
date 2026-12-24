@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import HeaderNav from '$lib/components/HeaderNav.svelte';
 	import DBSelectionModal from '$lib/components/DBSelectionModal.svelte';
 	import CopyCounter from '$lib/components/CopyCounter.svelte';
@@ -8,10 +9,22 @@
 
 	let showStartupModal = $state(false);
 	/** Set right before opening, so the copy counter jumps straight to its tab. */
-	let requestedSection = $state<'copies' | undefined>(undefined);
+	let requestedSection = $state<'copies' | 'devices' | undefined>(undefined);
 
-	function openCopiesTab() {
-		requestedSection = 'copies';
+	/** The desktop's code, when a phone's own camera app opened this page with it (#11). */
+	let pairingCode = $state('');
+
+	onMount(() => {
+		if (!location.hash.startsWith('#p=')) return;
+		pairingCode = location.href;
+		// It is good for one use, so it should not come back with the page.
+		history.replaceState(history.state, '', location.pathname + location.search);
+		requestedSection = 'devices';
+		showStartupModal = true;
+	});
+
+	function openCount() {
+		requestedSection = store.syncsWithDevices || store.folder ? 'devices' : 'copies';
 		showStartupModal = true;
 	}
 
@@ -21,7 +34,7 @@
 	}
 </script>
 
-<DBSelectionModal bind:show={showStartupModal} initialSection={requestedSection} />
+<DBSelectionModal bind:show={showStartupModal} initialSection={requestedSection} {pairingCode} />
 <header
 	class="sticky top-0 z-40 border-b border-orange-500/[0.08] bg-slate-950/80 backdrop-blur-xl backdrop-saturate-150"
 >
@@ -31,7 +44,7 @@
 
 		<!-- DB Status -->
 		<div class="flex shrink-0 items-center gap-2">
-			<CopyCounter onclick={openCopiesTab} />
+			<CopyCounter onclick={openCount} />
 			<button
 				onclick={toggleDBModal}
 				class="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-semibold tracking-tight transition-all duration-200 sm:min-h-0 sm:px-3 {store.dbMode ===

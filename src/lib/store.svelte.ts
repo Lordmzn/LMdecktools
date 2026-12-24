@@ -25,16 +25,100 @@ import { extractPrices, isPriceChoice, isPriceStale, type PriceChoice, type Pric
 export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
+import * as m from './paraglide/messages';
 import { claimLeadership, type Leadership } from './leader';
+import {
+	answerClash,
+	countPath,
+	readClashes,
+	recordFindings,
+	type ClashValue,
+	type OpenClash
+} from './sync/clashes';
+import type { Clash } from './three-way';
+import {
+	browserDevice,
+	onDeviceRemoved,
+	readDevices,
+	removeDevice as docRemoveDevice,
+	type KnownDevice
+} from './sync/devices';
+import { parseInvite } from './sync/invite';
+import { Links, forgetPeers, type PeerState, type PeerStatus } from './sync/links';
+export type { ClashValue, OpenClash } from './sync/clashes';
+export type { PeerStatus } from './sync/links';
+
+/** A line of the device list (#124). */
+export interface OtherDevice {
+	/** Its id in the document. Missing until the first sync. */
+	id?: string;
+	/** Only for a device this one is paired with. */
+	key?: string;
+	name: string;
+	/** Only for a device this one is paired with. The others are known from hearsay. */
+	state?: PeerState;
+	/** The last completed sync. */
+	seen?: number;
+	/** Something changed here after that. */
+	behind?: boolean;
+}
+import { FolderSync, type FileProblem } from './desktop/folder-sync';
+import {
+	formatCollectionFile,
+	formatDeckFile,
+	parseDeckFile,
+	type FileCard
+} from './desktop/deck-files';
+import {
+	COLLECTION_TARGET,
+	contentChanges,
+	contentsOf,
+	decodeContents,
+	encodeContents,
+	newestFirst,
+	snapshotOf,
+	suggestVersion,
+	toCard,
+	type Contents,
+	type PartChange,
+	type Snapshot,
+	type SuggestionReason,
+	type Version
+} from './versions';
+export { COLLECTION_TARGET } from './versions';
+export type { CardChange, Contents, PartChange, Version } from './versions';
+import {
+	beforeClose,
+	chooseFolder,
+	computerName,
+	folderBackend,
+	historyBackend,
+	keepInFolder,
+	onFolderChanged,
+	openFolder,
+	pairingBackend,
+	revealFolder
+} from './desktop/backend';
+export type { FileProblem } from './desktop/folder-sync';
 import * as Y from 'yjs';
 import type { IndexeddbPersistence } from 'y-indexeddb';
 import {
 	APP_NAME,
 	DOC_PERSISTENCE_NAME,
 	DOC_SCHEMA_VERSION,
+	OLDEST_SCHEMA_VERSION,
+	NewerFormatError,
 	applyRemoteUpdate,
 	attachPersistence,
 	createDocument,
+	documentFormat,
+	initialiseMeta,
+	isBlankDocument,
+	upgradeDocument,
+	addVersion as docAddVersion,
+	dropVersionContents as docDropVersionContents,
+	setVersionContents as docSetVersionContents,
+	readVersions as docReadVersions,
 	createList as docCreateList,
 	destroyPersistence,
 	observeDocument,
@@ -70,7 +154,8 @@ import {
 	extractCardFacts,
 	toStoredCollectionCard,
 	toStoredListCard,
-	type CardFacts
+	type CardFacts,
+	type StoredCard
 } from './card-fields';
 import {
 	loadCardFacts as dbLoadCardFacts,
@@ -78,14 +163,16 @@ import {
 	missingFactIds,
 	type CardFactsIndex
 } from './card-facts';
+import { collectionKey, listKey, sectionOf, type Section } from './card-entry';
 import { diffProjections, mergeCardListSets, mergeCollections } from './merge';
 import type { CardsDelta, ListMergeDetail } from './merge';
-import { parseDeckLine, type ParsedCard } from './import-parser';
+import { parsePlainText, type ParsedCard } from './import-parser';
 import { parseImportFile, assertRestorable, type ImportPayload } from './import-guard';
 import { buildShareEnvelope } from './share-envelope';
 import {
 	formatCollectionAsCSV,
 	formatCollectionAsText,
+	formatListAsText,
 	buildExportPreview,
 	type ExportFormat,
 	type ExportPreview
@@ -149,6 +236,10 @@ let persistence: IndexeddbPersistence | null = null;
 let stopObserving: (() => void) | null = null;
 let tabs: TabSync | null = null;
 let leadership: Leadership | null = null;
+/** On the desktop, what keeps the files in step with the document (#92). */
+let folderSync: FolderSync | null = null;
+/** The connections to other devices, in the one tab that has them (#11). */
+let links: Links | null = null;
 
 /** The guid lives in device-local metadata; the lineage it names lives in the document. */
 const GUID_KEY = 'documentGuid';
@@ -183,6 +274,9 @@ function projectDocument(): void {
 	const current = requireDoc();
 	store.savedCardLists = docReadLists(current) as CardList[];
 	store.collection = docReadCollection(current);
+	store.versions = docReadVersions(current);
+	store.clashes = readClashes(current);
+	store.devices = readDevices(current);
 
 	// A list can vanish under the selection now — a remote replica may have
 	// deleted the one this tab was looking at.
@@ -202,20 +296,59 @@ function projectDocument(): void {
  * `persist` is false in two cases: preview mode, where nothing may be written
  * to the browser's container (#87), and peek mode, which is a look at the data
  * without adopting it.
+ *
+ * `replaceWith` fills a document that takes the place of the stored one, whose
+ * guid has been set in the metadata beforehand.
  */
-async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
+async function openDocument(options: {
+	persist: boolean;
+	replaceWith?: (doc: Y.Doc) => void;
+}): Promise<Y.Doc> {
 	if (doc) return doc;
 
 	const _db = await ensureDB();
 	const stored = await getMetadata(_db, GUID_KEY);
 	const guid = (stored?.value as string | undefined) ?? crypto.randomUUID();
 
-	doc = createDocument(guid);
-	if (!stored?.value && options.persist) await putMetadata(_db, GUID_KEY, guid);
+	const inFolder = options.persist && store.installContext === 'desktop';
+	let folderIndex: string | null = null;
 
-	if (options.persist) {
+	// Not stamped yet when there is a store to read: an identity written before the
+	// stored one arrives is a concurrent write, and could win over it.
+	doc = options.persist ? new Y.Doc({ guid }) : createDocument(guid);
+
+	if (inFolder) {
+		const { document, index } = await openDataFolder();
+		try {
+			const stored = options.replaceWith || !document ? null : await documentFromFolder(document);
+			if (stored) {
+				doc.destroy();
+				doc = stored;
+			}
+			// The index says which files the document already covers. Without that
+			// document they all have to be read, or their decks would look deleted.
+			if (stored || options.replaceWith) folderIndex = index;
+			await settleFormat(_db, doc);
+		} catch (error) {
+			doc.destroy();
+			doc = null;
+			throw error;
+		}
+		await putMetadata(_db, GUID_KEY, doc.guid);
+	} else if (options.persist) {
 		persistence = attachPersistence(doc);
 		await persistence.whenSynced;
+
+		try {
+			await settleFormat(_db, doc);
+		} catch (error) {
+			await persistence.destroy();
+			persistence = null;
+			doc.destroy();
+			doc = null;
+			throw error;
+		}
+		if (!stored?.value) await putMetadata(_db, GUID_KEY, guid);
 
 		// The moment there is something in the browser's container worth keeping,
 		// ask for it to be exempt from eviction under disk pressure (#88). Not
@@ -227,9 +360,10 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
 		// Same moment: this is where "how many copies exist" starts being able to
 		// answer anything (#90). Preview mode never gets here for the same reason —
 		// nothing is written to that container, so there is nothing to count.
-		store.deviceId = await getOrCreateDeviceId(_db);
 		store.copyRegistryEntries = await getCopyRegistry(_db, guid);
 	}
+
+	options.replaceWith?.(doc);
 
 	// One-time, expiring with the v6 upgrade: rows rescued from the stores that
 	// upgrade dropped. A database created after #47 never has any.
@@ -253,7 +387,7 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
 	// The other tabs of this browser are the first transport (C2), and they are
 	// live from the moment there is a document — no persistence required, which
 	// is why preview mode gets this too.
-	tabs = connectTabs(doc);
+	tabs = connectTabs(doc, undefined, () => void stopForNewerFormat());
 
 	// One tab owns the file handle (C3). The rest edit freely and their changes
 	// reach the file through the leader, over the channel above.
@@ -264,12 +398,90 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
 				// Promoted mid-session — the previous leader may have closed with the
 				// file behind the document.
 				void initLinkedFile().then(() => triggerAutoSave());
+				void startLinks();
+			} else {
+				stopLinks();
 			}
 		});
 	}
 
+	await followVersions(doc, _db);
+	if (options.persist) store.deviceId = await getOrCreateDeviceId(_db);
+
 	projectDocument();
+	// Last, because a file edited while the app was closed may name a card that has
+	// to be looked up, and the decks can be shown meanwhile.
+	if (inFolder) {
+		await followFolder(doc, folderIndex);
+		await collectVersions(doc);
+	}
 	return doc;
+}
+
+/** Where the copy made before a conversion is kept, one per format (#121). */
+const safetyCopyKey = (format: number) => `safetyCopy:${format}`;
+
+/** The document as it was before this app converted it to the current format. */
+export interface SafetyCopy {
+	/** What it was made before. */
+	before?: 'first-sync';
+	format: number;
+	savedAt: number;
+	update: Uint8Array;
+}
+
+/**
+ * Make what was just read from disk usable by this build (#121): stamp a blank
+ * store, convert an older one after copying it aside, and refuse a newer one by
+ * throwing — before anything has been written to it.
+ */
+async function settleFormat(target: IDBDatabase, current: Y.Doc): Promise<void> {
+	if (isBlankDocument(current)) {
+		initialiseMeta(current);
+		return;
+	}
+
+	const format = documentFormat(current);
+	if (format > DOC_SCHEMA_VERSION) throw new NewerFormatError(format);
+	if (format === DOC_SCHEMA_VERSION) return;
+
+	const copy: SafetyCopy = { format, savedAt: Date.now(), update: updateFor(current) };
+	await putMetadata(target, safetyCopyKey(format), copy);
+	if (store.installContext === 'desktop') {
+		await keepInFolder(`before-format-${DOC_SCHEMA_VERSION}.ydelta`, copy.update);
+	}
+	upgradeDocument(current, format);
+}
+
+/** The copies kept from before a conversion, newest format first, or a first sync. */
+export async function safetyCopies(): Promise<SafetyCopy[]> {
+	const source = db;
+	if (!source) return [];
+	const formats = Array.from(
+		{ length: DOC_SCHEMA_VERSION - OLDEST_SCHEMA_VERSION },
+		(_, i) => DOC_SCHEMA_VERSION - 1 - i
+	);
+	// All asked for at once: the database can be closed while this waits.
+	const records = await Promise.all(
+		[...formats.map(safetyCopyKey), SAFETY_COPY_FIRST_SYNC].map((key) => getMetadata(source, key))
+	);
+	return records.flatMap((record) => (record?.value ? [record.value as SafetyCopy] : []));
+}
+
+/**
+ * Another tab, on a newer build, has moved the shared data to a format this one
+ * does not know. Stop here: whatever this tab wrote next would be in the old one.
+ */
+async function stopForNewerFormat(): Promise<void> {
+	if (store.newerFormat) return;
+	store.newerFormat = true;
+	store.dbMode = 'none';
+	cancelDebouncedWrite();
+	stopPolling();
+	await closeDocument();
+	store.savedCardLists = [];
+	store.collection = [];
+	store.currentCardListId = null;
 }
 
 /**
@@ -280,6 +492,12 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
  * connection blocks — silently, until something times out.
  */
 async function closeDocument(): Promise<void> {
+	stopLinks();
+	stopWatchingFolder?.();
+	stopWatchingFolder = null;
+	await folderSync?.stop();
+	folderSync = null;
+	inHistory = null;
 	tabs?.disconnect();
 	tabs = null;
 	leadership?.release();
@@ -291,6 +509,622 @@ async function closeDocument(): Promise<void> {
 	persistence = null;
 	doc?.destroy();
 	doc = null;
+}
+
+// ==================== THE FOLDER (#92) ====================
+
+let stopWatchingFolder: (() => void) | null = null;
+/** A folder just picked, until it has been opened. */
+let pickedFolder: string | undefined;
+
+/** Nothing can be opened, because the folder used last time is not there. */
+class FolderMissingError extends Error {}
+
+async function openDataFolder() {
+	const opened = await openFolder(pickedFolder);
+	pickedFolder = undefined;
+	store.folder = { path: opened.path, missing: opened.missing, problems: [], error: null };
+	if (opened.missing) throw new FolderMissingError(opened.path);
+	return opened;
+}
+
+/**
+ * The document as the folder has it, or null when it cannot be read: the readable
+ * files hold the same decks, and are what it is rebuilt from.
+ */
+async function documentFromFolder(update: Uint8Array): Promise<Y.Doc | null> {
+	const probe = new Y.Doc();
+	try {
+		Y.applyUpdate(probe, update);
+		const { guid } = readMeta(probe);
+		if (!guid) throw new Error('The document in the folder has no identity.');
+		const stored = new Y.Doc({ guid });
+		applyRemoteUpdate(stored, update, 'file');
+		return stored;
+	} catch (error) {
+		logAppError('indexeddb', error, { operation: 'documentFromFolder' });
+		await keepInFolder('unreadable.ydelta', update);
+		return null;
+	} finally {
+		probe.destroy();
+	}
+}
+
+async function followFolder(current: Y.Doc, index: string | null): Promise<void> {
+	const sync = new FolderSync(
+		current,
+		folderBackend,
+		{
+			resolve: resolveFileCards,
+			onProblems: (problems) => {
+				if (store.folder) store.folder.problems = problems;
+			},
+			onClash: ({ listId, counts, cards }) => recordHandEdits(current, listId, counts, cards),
+			onSaved: () => {
+				if (store.folder) store.folder.error = null;
+			},
+			onError: (error) => {
+				logAppError('linked-file', error, { operation: 'folderSync' });
+				if (store.folder) store.folder.error = String(error);
+			}
+		},
+		index
+	);
+	folderSync = sync;
+	await sync.start();
+	stopWatchingFolder = await onFolderChanged(() => void sync.folderChanged());
+}
+
+/** A count changed in a file and in the app at once is asked about like any other (#123). */
+function recordHandEdits(
+	current: Y.Doc,
+	list: string | null,
+	counts: Clash<number>[],
+	cards: Map<string, StoredCard>
+): void {
+	recordFindings(
+		current,
+		counts.map(({ key, base, mine, theirs }) => ({
+			path: countPath(list, key),
+			ask: {
+				base,
+				options: [
+					{ by: store.deviceId ?? '', value: mine ?? null },
+					{ by: 'file', value: theirs ?? null }
+				],
+				card: cards.get(key)
+			}
+		}))
+	);
+}
+
+/** Cards for lines of a file that name one this device does not hold. */
+async function resolveFileCards(lines: FileCard[]) {
+	const { cards } = await resolveParsedCards(
+		lines.map((line) => ({
+			quantity: line.count,
+			name: line.name,
+			setCode: line.set,
+			collectorNumber: line.number,
+			scryfallId: line.id
+		}))
+	);
+	return cards.map((card) => card ?? null);
+}
+
+/** Save what is not in the files yet. The window waits for this before it closes. */
+/** Write what is still waiting, and keep a copy apart from it, before the app is replaced (#125). */
+export async function prepareForUpdate(current: string): Promise<void> {
+	await saveFolder();
+	if (doc) await keepInFolder(`before-update-from-${current}.ydelta`, documentUpdate());
+}
+
+export async function saveFolder(): Promise<void> {
+	await folderSync?.flush();
+}
+
+/** Read the files again, for a problem that was not in the file itself. */
+export async function checkFolder(): Promise<void> {
+	await folderSync?.folderChanged();
+}
+
+export async function showFolder(): Promise<void> {
+	await revealFolder();
+}
+
+/**
+ * Keep the data in another folder. One that already holds decks is opened, and
+ * an empty one gets a copy of what is open now. The old folder stays as it is.
+ */
+export async function changeFolder(): Promise<void> {
+	const path = await chooseFolder();
+	if (!path) return;
+
+	const carried = doc ? { update: documentUpdate(), guid: doc.guid } : null;
+	await closeDocument();
+	pickedFolder = path;
+	store.currentCardListId = null;
+	if (!(await startInFolder()) || !carried) return;
+
+	const isNew = isEmptyDocument();
+	if (!isNew) return;
+	const _db = await ensureDB();
+	await closeDocument();
+	await putMetadata(_db, GUID_KEY, carried.guid);
+	await openDocument({
+		persist: true,
+		replaceWith: (fresh) => applyRemoteUpdate(fresh, carried.update, 'file')
+	});
+}
+
+function isEmptyDocument(): boolean {
+	return liveLists().length === 0 && liveCollection().length === 0;
+}
+
+/** Open the desktop app's data. False when the folder cannot be opened. */
+async function startInFolder(): Promise<boolean> {
+	db = await ensureDB();
+	store.dbMode = 'active';
+	try {
+		return await loadCardData();
+	} catch (error) {
+		store.dbMode = 'none';
+		if (!(error instanceof FolderMissingError)) {
+			logAppError('linked-file', error, { operation: 'startInFolder' });
+			store.folder = {
+				path: '',
+				problems: [],
+				missing: false,
+				...store.folder,
+				error: String(error)
+			};
+		}
+		return false;
+	}
+}
+
+// ==================== OTHER DEVICES (#11) ====================
+
+const SAFETY_COPY_FIRST_SYNC = 'before-first-sync';
+
+/** Only one tab connects, and only over data that may be written to. */
+async function startLinks(): Promise<void> {
+	const current = doc;
+	const _db = db;
+	if (!current || !_db || links || !store.isLeaderTab || store.dbMode !== 'active') return;
+	const onDesktop = store.installContext === 'desktop';
+
+	const starting = new Links(
+		{
+			doc: current,
+			me: { id: '', name: '', kind: 'computer' },
+			get: async (key) => (await getMetadata(_db, key))?.value,
+			put: (key, value) => putMetadata(_db, key, value),
+			adopt: adoptDocument,
+			onChanged: (lists) => {
+				if (lists.length > 0) store.versionNotes.changedElsewhere = true;
+				void saveVersionNotes();
+				void cacheMissingFacts();
+			},
+			onPeers: (peers) => (store.peers = peers),
+			onError: (error) => logAppError('sync', error)
+		},
+		onDesktop ? pairingBackend : null
+	);
+	links = starting;
+	const stopWatching = onDeviceRemoved(current, (id) => {
+		if (links !== starting) return stopWatching();
+		// Removed on a phone, but this computer is the one that lets it in.
+		const key = store.peers.find((peer) => peer.device === id)?.key;
+		if (key) starting.forget(key).catch(starting.host.onError);
+	});
+	try {
+		const device = onDesktop
+			? { name: await computerName(), kind: 'computer' as const }
+			: browserDevice();
+		if (links !== starting) return;
+		starting.host.me = { ...device, id: await getOrCreateDeviceId(_db) };
+		await starting.start();
+	} catch (error) {
+		// Stopped meanwhile, which closes what it was reading.
+		if (links === starting) logAppError('sync', error, { operation: 'startLinks' });
+	}
+}
+
+function stopLinks(): void {
+	links?.stop();
+	links = null;
+	store.peers = [];
+}
+
+/** Cards another device added are drawn from facts this one has to look up. */
+async function cacheMissingFacts(): Promise<void> {
+	await Promise.resolve();
+	await hydrateCardFacts();
+}
+
+/**
+ * Connect to the computer whose code was scanned or pasted. False when the text is
+ * not a code of ours, or when another tab is the one that connects. Throws a
+ * `DialError` when the computer cannot be reached.
+ */
+export async function pairWith(text: string): Promise<boolean> {
+	const invite = parseInvite(text);
+	if (!invite) return false;
+	// The code may have opened the app, on a phone that never had data before.
+	await sessionStarted;
+	if (store.dbMode !== 'active') await initDB();
+	// The browser says a moment later which tab connects.
+	for (let tries = 0; !links && tries < 20; tries++) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	if (!links) return false;
+	await links.pair(invite);
+	return true;
+}
+
+/** Let phones connect, and return what the QR code has to say. */
+export async function invitePhone(): Promise<string> {
+	if (!links) throw new Error('No document is open.');
+	await links.listen();
+	return pairingBackend.invite();
+}
+
+/**
+ * Take a device off the list on every device, and end its pairing. It keeps what
+ * it has, and needs a new code to come back.
+ */
+export async function removeDevice({ id, key }: Pick<OtherDevice, 'id' | 'key'>): Promise<void> {
+	// First the pairing, or the device would hear about it and add itself again.
+	if (key) await links?.forget(key);
+	if (id) docRemoveDevice(requireDoc(), id);
+	await Promise.resolve();
+}
+
+/** Try the other devices now rather than in a while. */
+export function reconnectDevices(): void {
+	links?.callAll();
+}
+
+export async function answerClashWith(path: string, value: ClashValue): Promise<void> {
+	assertWritable();
+	answerClash(requireDoc(), path, value);
+	await Promise.resolve();
+}
+
+/**
+ * Two databases met that have nothing to do with each other, and the other one is
+ * older: go on with that one, and add what this device had. Nothing is lost on
+ * either side, and from here on the two are the same database.
+ */
+async function adoptDocument(update: Uint8Array): Promise<void> {
+	const _db = await ensureDB();
+	const lists = liveLists();
+	const collection = liveCollection();
+	const versions = docReadVersions(requireDoc()).filter(({ contents }) => contents !== undefined);
+	const { guid } = peekPayload(update);
+	if (!guid) throw new Error('The other database has no identity.');
+
+	const copy: SafetyCopy = {
+		before: 'first-sync',
+		format: DOC_SCHEMA_VERSION,
+		savedAt: Date.now(),
+		update: documentUpdate()
+	};
+	await putMetadata(_db, SAFETY_COPY_FIRST_SYNC, copy);
+	if (store.folder) await keepInFolder(`${SAFETY_COPY_FIRST_SYNC}.ydelta`, copy.update);
+
+	await closeDocument();
+	if (!store.folder) await destroyPersistence();
+	await putMetadata(_db, GUID_KEY, guid);
+	await openDocument({
+		persist: true,
+		replaceWith: (adopted) => {
+			applyRemoteUpdate(adopted, update, 'file');
+			unionInto(adopted, lists, collection);
+			// The decks go by the other database's ids from here on, old versions included.
+
+			const ids = new Map(docReadLists(adopted).map((list) => [list.name, list.id]));
+
+			const idOf = new Map(lists.map((list) => [list.id, ids.get(list.name)]));
+			for (const version of versions) {
+				const held = decodeContents(version.contents!);
+				const decks = held.decks.map((deck) => ({ ...deck, id: idOf.get(deck.id) ?? deck.id }));
+				docAddVersion(adopted, { ...version, contents: encodeContents({ ...held, decks }) });
+			}
+		}
+	});
+	await hydrateCardFacts();
+}
+
+// ==================== SAVED VERSIONS (#122) ====================
+
+/** What this device remembers about when to suggest a version. Never synced. */
+export interface VersionNotes {
+	/** The last "Not now". */
+	notNow?: { at: number; changed: number };
+	/** Another device changed something since the last version. */
+	changedElsewhere: boolean;
+	/** A deck knows when it was last edited; the collection does not. */
+	collectionEdited: number;
+	/** When anything here last changed, to tell which devices do not have it (#124). */
+	lastChange: number;
+}
+
+const VERSION_NOTES_KEY = 'versionNotes';
+/** The versions the desktop's history holds, or null in a browser. */
+let inHistory: Set<string> | null = null;
+let collecting: Promise<void> = Promise.resolve();
+
+async function saveVersionNotes(): Promise<void> {
+	if (db) await putMetadata(db, VERSION_NOTES_KEY, $state.snapshot(store.versionNotes));
+}
+
+async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
+	const stored = await getMetadata(_db, VERSION_NOTES_KEY);
+	store.versionNotes = {
+		changedElsewhere: false,
+		collectionEdited: 0,
+		lastChange: 0,
+		...((stored?.value as VersionNotes | undefined) ?? {})
+	};
+	current.getMap('collection').observeDeep(() => {
+		store.versionNotes.collectionEdited = Date.now();
+	});
+	for (const part of ['collection', 'card_lists', 'versions', 'clashes']) {
+		current.getMap(part).observeDeep(() => {
+			store.versionNotes.lastChange = Date.now();
+			void saveVersionNotes();
+		});
+	}
+	current.getMap('versions').observe(() => {
+		if (inHistory && docReadVersions(current).some(({ id }) => !inHistory!.has(id))) {
+			void collectVersions(current);
+		}
+	});
+}
+
+/** A version as the desktop's history keeps it: the text its files would have. */
+function versionFiles({ collection, decks }: Contents): Record<string, string> {
+	const cardsOf = (snapshot: Snapshot) =>
+		snapshot.cards.map((line) => ({
+			...toCard(line),
+			LM_quantity: line.count,
+			quantity_owned: line.count
+		}));
+	return {
+		'Collection.json': formatCollectionFile(cardsOf(collection)),
+		// By id rather than by name, so that renaming a deck does not split its history.
+		...Object.fromEntries(
+			decks.map((deck) => [
+				`Decks/${deck.id}.json`,
+				formatDeckFile({ ...deck, cards: cardsOf(deck) })
+			])
+		)
+	};
+}
+
+function contentsFromFiles(files: Record<string, string>): Contents {
+	const read = (text: string): Snapshot & { created_at: number } => {
+		const file = parseDeckFile(text);
+		return {
+			name: file.name ?? '',
+			cardMatching: file.cardMatching ?? 'generic',
+			languageMatching: file.languageMatching ?? 'any',
+			created_at: file.created_at ?? 0,
+			cards: file.cards
+		};
+	};
+	const { 'Collection.json': collection, ...decks } = files;
+	return {
+		collection: collection ? read(collection) : snapshotOf([]),
+		decks: Object.entries(decks).map(([path, text]) => ({
+			...read(text),
+			id: path.slice('Decks/'.length, -'.json'.length)
+		}))
+	};
+}
+
+/**
+ * Move versions saved anywhere into the desktop's history, and list in the
+ * document the ones only the history knows. Their contents then leave the
+ * document, except for the latest, which every device compares with.
+ */
+function collectVersions(current: Y.Doc): Promise<void> {
+	collecting = collecting
+		.then(async () => {
+			const kept = await historyBackend.list();
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+			const held = new Set(kept.map(({ id }) => id));
+			for (const version of docReadVersions(current)) {
+				if (held.has(version.id) || !version.contents) continue;
+				await historyBackend.add(version, versionFiles(decodeContents(version.contents)));
+				held.add(version.id);
+			}
+			if (current !== doc) return;
+			inHistory = held;
+
+			const listed = new Set(docReadVersions(current).map(({ id }) => id));
+			for (const version of kept) {
+				if (!listed.has(version.id)) docAddVersion(current, version);
+			}
+
+			const [latest, ...older] = newestFirst(docReadVersions(current));
+			docDropVersionContents(
+				current,
+				older.filter(({ id, contents }) => contents !== undefined && held.has(id)).map((v) => v.id)
+			);
+			// After a rebuild from the files alone, the latest has to come back.
+			if (latest && !latest.contents && held.has(latest.id)) {
+				const contents = await openVersion(latest);
+				if (contents && current === doc) {
+					docSetVersionContents(current, latest.id, encodeContents(contents));
+				}
+			}
+		})
+		.catch((error) => logAppError('linked-file', error, { operation: 'collectVersions' }));
+	return collecting;
+}
+
+/** The decks and the collection as they are on screen. */
+export function shownContents(): Contents {
+	return contentsOf(store.collection, store.savedCardLists);
+}
+
+export interface VersionStatus {
+	last: Version | null;
+	/** What changed since the last version, part by part. */
+	parts: PartChange[];
+	/** How many cards that is. */
+	changed: number;
+	lastEdit: number;
+	suggestion: SuggestionReason | null;
+}
+
+/** Where things stand against the last version. Reads runes, so it can be derived. */
+export function versionStatus(now: number): VersionStatus {
+	const last = newestFirst(store.versions)[0] ?? null;
+	const lastEdit = Math.max(
+		store.versionNotes.collectionEdited,
+		...store.savedCardLists.map((list) => list.updated_at)
+	);
+	// A version from another device whose contents are not here yet says nothing
+	// about what changed.
+	if (last && !last.contents) return { last, parts: [], changed: 0, lastEdit, suggestion: null };
+
+	const parts = contentChanges(last ? decodeContents(last.contents!) : null, shownContents());
+	const changed = parts.reduce((sum, part) => sum + part.cards.length, 0);
+	const suggestion = suggestVersion({
+		changed,
+		lastEdit,
+		synced: store.versionNotes.changedElsewhere,
+		quiet: store.versionNotes.notNow,
+		now
+	});
+	return { last, parts, changed, lastEdit, suggestion };
+}
+
+/** Save the collection and every deck as they are now. */
+export async function saveVersion(name?: string): Promise<void> {
+	assertWritable();
+	const current = requireDoc();
+	const last = newestFirst(docReadVersions(current))[0];
+	docAddVersion(current, {
+		id: crypto.randomUUID(),
+		name: name?.trim() || undefined,
+		// Always the latest, even if another device's clock runs ahead of this one.
+		saved_at: Math.max(Date.now(), (last?.saved_at ?? 0) + 1),
+		contents: encodeContents(contentsOf(liveCollection(), liveLists()))
+	});
+	store.versionNotes.notNow = undefined;
+	store.versionNotes.changedElsewhere = false;
+	await saveVersionNotes();
+	if (inHistory) await collectVersions(current);
+}
+
+/** "Not now": say nothing more until as much changes again, or a week passes. */
+export async function quietVersion(changed: number): Promise<void> {
+	store.versionNotes.notNow = { at: Date.now(), changed };
+	await saveVersionNotes();
+}
+
+/** What a version held, or null when only another device has it. */
+export async function openVersion(version: Version): Promise<Contents | null> {
+	if (version.contents) return decodeContents(version.contents);
+	if (!inHistory?.has(version.id)) return null;
+	const files = await historyBackend.read(version.id);
+	return files && contentsFromFiles(files);
+}
+
+async function requireContents(version: Version): Promise<Contents> {
+	const contents = await openVersion(version);
+	if (!contents) throw new Error('That version is on another device.');
+	return contents;
+}
+
+/** How to store the lines of a version, once those not held here are looked up. */
+async function versionCards(lines: FileCard[]): Promise<(line: FileCard) => Card> {
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const known = new Map<string, object>(
+		[...liveCollection(), ...liveLists().flatMap((list) => list.cards)].map((c) => [c.id, c])
+	);
+	const missing = lines.filter((line) => !known.has(line.id!));
+	if (missing.length > 0) {
+		const found = await resolveFileCards(missing);
+		missing.forEach((line, i) => {
+			if (found[i]?.id === line.id) known.set(line.id!, found[i]);
+		});
+	}
+	return (line) =>
+		toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count);
+}
+
+function definedOnly<T extends object>(value: T): Partial<T> {
+	return Object.fromEntries(
+		Object.entries(value).filter(([key, v]) => v !== undefined || key === 'is_foil')
+	) as Partial<T>;
+}
+
+/**
+ * Go back to a version: all of it, or with a `target` only one deck or the
+ * collection. A deck deleted since comes back, and going back to all of it
+ * removes the decks made since.
+ */
+export async function restoreVersion(version: Version, target?: string): Promise<void> {
+	assertWritable();
+	const contents = await requireContents(version);
+	const now = contentsOf(liveCollection(), liveLists());
+	// What is already the same is left alone, or every device would hear about it.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const differs = new Set(contentChanges(now, contents).map((part) => part.target));
+	const wants = (id: string) => differs.has(id) && (target === undefined || target === id);
+	const decks = contents.decks.filter(({ id }) => wants(id));
+	const collection = wants(COLLECTION_TARGET) ? contents.collection : null;
+	const toStored = await versionCards(
+		[...decks, ...(collection ? [collection] : [])].flatMap(({ cards }) => cards)
+	);
+
+	const current = requireDoc();
+	// In one transaction, so that no device ever sees half of it.
+	current.transact(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const present = new Set(docReadLists(current).map(({ id }) => id));
+		for (const deck of decks) {
+			if (present.has(deck.id)) docUpdateList(current, deck.id, deck);
+			else docCreateList(current, deck.name, deck);
+			writeListCards(current, deck.id, deck.cards.map(toStored));
+		}
+		if (target === undefined) {
+			for (const { id } of contents.decks) present.delete(id);
+			for (const id of present) docRemoveList(current, id);
+		}
+
+		if (!collection) return;
+		const cards = collection.cards.map(toStored);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const wanted = new Set(cards.map((card) => collectionKey(card)));
+		for (const card of docReadCollection(current)) {
+			if (!wanted.has(collectionKey(card))) {
+				docRemoveCollectionCard(current, collectionKey(card));
+			}
+		}
+		for (const card of cards) docUpsertCollectionCard(current, card, card.LM_quantity);
+	});
+	await Promise.resolve();
+}
+
+/** Turn a deck as a version had it into a deck of its own, and select it. */
+export async function versionToNewDeck(
+	version: Version,
+	target: string,
+	name: string
+): Promise<void> {
+	assertWritable();
+	const deck = (await requireContents(version)).decks.find(({ id }) => id === target);
+	if (!deck) throw new Error('That version does not have this deck.');
+	const toStored = await versionCards(deck.cards);
+	const { cardMatching, languageMatching } = deck;
+	await createListFromCards(name, deck.cards.map(toStored), { cardMatching, languageMatching });
 }
 
 /** The whole document, as the bytes a file or a peer receives (T0). */
@@ -360,6 +1194,12 @@ class Store implements StoreInterface {
 	}
 
 	/**
+	 * The data on this device was written by a newer build than this one (#121).
+	 * Nothing is loaded and nothing is written until the page is reloaded.
+	 */
+	newerFormat = $state(false);
+
+	/**
 	 * Preview mode: the whole app over an in-memory store, nothing written to the
 	 * browser's container. Not read-only — the point is that it is fully usable,
 	 * only impermanent, so the banner is what tells the user, not disabled UI.
@@ -375,13 +1215,38 @@ class Store implements StoreInterface {
 	copyRegistryEntries = $state<CopyEntry[]>([]);
 
 	/**
-	 * This device plus every registry entry. 0 until `deviceId` is provisioned —
-	 * which only happens on the persisting path, so this is naturally 0 in
-	 * preview mode without needing to check `previewMode` separately.
+	 * How many places hold the decks and collection. Once another device has synced
+	 * that is what counts, and a file saved some day no longer does (#124). Until
+	 * then files count (#90), because a browser on its own has no other way to have
+	 * a second copy.
+	 *
+	 * 0 while there is nothing to say: in preview mode, which never gets a
+	 * `deviceId`, and in the desktop's folder, which is not a browser's storage.
 	 */
 	get copyCount(): number {
 		if (!this.deviceId) return 0;
-		return this.copyRegistryEntries.length + 1;
+		if (this.syncsWithDevices) return this.otherDevices.length + 1;
+		return this.folder ? 0 : this.copyRegistryEntries.length + 1;
+	}
+
+	get syncsWithDevices(): boolean {
+		return this.otherDevices.some(({ seen }) => seen !== undefined);
+	}
+
+	/** The devices this one is paired with, and those it only knows from them. */
+	get otherDevices(): OtherDevice[] {
+		const paired = this.peers.map(({ key, name, state, device, lastSync }) => ({
+			key,
+			id: device,
+			name,
+			state,
+			seen: lastSync,
+			behind: lastSync !== undefined && this.versionNotes.lastChange > lastSync
+		}));
+		const known = this.devices.filter(
+			({ id }) => id !== this.deviceId && !paired.some((peer) => peer.id === id)
+		);
+		return [...paired, ...known.map(({ id, name, seen }) => ({ id, name, seen }))];
 	}
 
 	// Card list state
@@ -425,10 +1290,39 @@ class Store implements StoreInterface {
 	collection = $state<CollectionCard[]>([]);
 	totalOwnedCards = $derived(this.collection.reduce((sum, card) => sum + card.quantity_owned, 0));
 	uniqueOwnedCards = $derived(this.collection.length);
+	/** Copies owned of one printing, foil and non-foil together. */
 	isCardOwned(cardId: string) {
-		const card = this.collection.find((c) => c.id === cardId);
-		return card ? card.quantity_owned : 0;
+		return this.collection.reduce(
+			(total, card) => (card.id === cardId ? total + card.quantity_owned : total),
+			0
+		);
 	}
+
+	/** Every saved version, with the cards of those at hand (#122). */
+	versions = $state<Version[]>([]);
+	versionNotes = $state<VersionNotes>({
+		changedElsewhere: false,
+		collectionEdited: 0,
+		lastChange: 0
+	});
+
+	/** The devices this one is paired with, and how each is doing (#11). */
+	peers = $state<PeerStatus[]>([]);
+	/** Every device that holds this data, as far as the document knows (#124). */
+	devices = $state<KnownDevice[]>([]);
+	/** What two devices changed differently, until somebody answers (#123). */
+	clashes = $state<OpenClash[]>([]);
+
+	/**
+	 * The desktop app's folder (#92), null in a browser. `missing` means the one
+	 * used last time is not there, and nothing is open.
+	 */
+	folder = $state<{
+		path: string;
+		missing: boolean;
+		problems: FileProblem[];
+		error: string | null;
+	} | null>(null);
 
 	// Linked file state
 	linkedFileStatus = $state<LinkedFileStatus>('none');
@@ -638,12 +1532,23 @@ async function loadCardFactsIndex(): Promise<void> {
  * Load everything the UI reads: the document, then the facts that make it
  * drawable. The refetch of what the cache is missing is deliberately not
  * awaited — it needs the network, and the lists are readable without it.
+ *
+ * False when the data turned out to be in a newer format than this build reads
+ * (#121): nothing is loaded, and the caller has nothing to go on with.
  */
-async function loadCardData(options: { persist?: boolean } = {}): Promise<void> {
-	await openDocument({ persist: options.persist ?? true });
+async function loadCardData(options: { persist?: boolean } = {}): Promise<boolean> {
+	try {
+		await openDocument({ persist: options.persist ?? true });
+	} catch (error) {
+		if (!(error instanceof NewerFormatError)) throw error;
+		// Not a defect to journal: the data is fine, this build is behind it.
+		await stopForNewerFormat();
+		return false;
+	}
 	await loadCardFactsIndex();
 	await loadPriceField();
 	void hydrateCardFacts();
+	return true;
 }
 
 // ==================== INITIALIZATION ====================
@@ -655,11 +1560,23 @@ async function loadCardData(options: { persist?: boolean } = {}): Promise<void> 
  * an iOS browser tab never gets the chance to write to a container the
  * installed app cannot read. Everywhere else this is just `tryAutoLoadDB()`.
  */
-export async function startSession() {
+export function startSession(): Promise<void> {
+	return (sessionStarted = openSession());
+}
+
+let sessionStarted: Promise<void> = Promise.resolve();
+
+async function openSession(): Promise<void> {
 	store.installContext = detectInstallContext();
 
 	if (store.installContext === 'ios-browser') {
 		await enterPreviewMode();
+		return;
+	}
+
+	if (store.installContext === 'desktop') {
+		await beforeClose(saveFolder);
+		await startInFolder();
 		return;
 	}
 
@@ -724,7 +1641,7 @@ export async function tryAutoLoadDB() {
 	}
 
 	store.dbMode = 'active';
-	await loadCardData();
+	if (!(await loadCardData())) return;
 	await initLinkedFile();
 }
 
@@ -749,11 +1666,12 @@ export async function initDB() {
 		store.dbMode = 'active';
 		await putMetadata(db!, 'autoLoadDB', true);
 		await initLinkedFile();
+		await startLinks();
 		return;
 	}
 	db = await openDatabase();
 	store.dbMode = 'active';
-	await loadCardData();
+	if (!(await loadCardData())) return;
 	await putMetadata(db!, 'autoLoadDB', true);
 	await initLinkedFile();
 	console.log('initDB done');
@@ -773,8 +1691,11 @@ export async function initDB() {
 export async function clearDB() {
 	const _db = await ensureDB();
 
+	// Or the emptied database would fill up again from the first device it meets.
+	for (const { key } of store.peers) await links?.forget(key);
 	await closeDocument();
 	await destroyPersistence();
+	await forgetPeers((key, value) => putMetadata(_db, key, value));
 
 	const guid = crypto.randomUUID();
 	await putMetadata(_db, GUID_KEY, guid);
@@ -783,7 +1704,10 @@ export async function clearDB() {
 	await clearSearches(_db);
 
 	store.currentCardListId = null;
-	await openDocument({ persist: store.dbMode === 'active' || store.dbMode === 'peek' });
+	await openDocument({
+		persist: store.dbMode === 'active' || store.dbMode === 'peek',
+		replaceWith: () => {}
+	});
 }
 
 /** Close both connections (used in tests to allow deleteDatabase) */
@@ -999,8 +1923,31 @@ export async function saveNow(): Promise<void> {
 	await performWrite(linkedHandle);
 }
 
-function handleExternalChange(): void {
+async function handleExternalChange(): Promise<void> {
+	if (linkedHandle && (await refuseNewerFile(linkedHandle))) return;
 	store.linkedFileExternalChange = true;
+}
+
+/**
+ * Stop using a linked file another device has moved to a newer format (#121).
+ *
+ * Saving over it would replace it with the older one, so the file is left as it
+ * is and the status says why. An empty or unreadable file is not a newer one.
+ */
+async function refuseNewerFile(handle: FileSystemFileHandle): Promise<boolean> {
+	try {
+		const { schema_version } = peekPayload(await readFileData(handle));
+		if ((schema_version ?? 0) <= DOC_SCHEMA_VERSION) return false;
+	} catch {
+		return false;
+	}
+
+	cancelDebouncedWrite();
+	stopPolling();
+	store.linkedFileStatus = 'write-error';
+	store.linkedFileError = m.import_error_newer_format();
+	store.linkedFileWriting = false;
+	return true;
 }
 
 export async function initLinkedFile(): Promise<void> {
@@ -1018,6 +1965,7 @@ export async function initLinkedFile(): Promise<void> {
 	try {
 		const perm = await checkPermission(handle);
 		if (perm === 'granted') {
+			if (await refuseNewerFile(handle)) return;
 			store.linkedFileStatus = 'active';
 			try {
 				const modified = await readFileLastModified(handle);
@@ -1073,9 +2021,13 @@ export async function linkFile(): Promise<void> {
 async function applyPayloadToDocument(data: Uint8Array): Promise<void> {
 	const current = requireDoc();
 	const incoming = peekPayload(data);
+	const format = incoming.schema_version ?? DOC_SCHEMA_VERSION;
+	if (format > DOC_SCHEMA_VERSION) throw new NewerFormatError(format);
 
 	if (incoming.guid && incoming.guid === documentGuid()) {
 		applyRemoteUpdate(current, data, 'file');
+		// An older replica brings its entries under their old keys (#121).
+		upgradeDocument(current, format);
 		await cacheCardFacts(allHeldCards(), db ?? undefined);
 		return;
 	}
@@ -1099,17 +2051,25 @@ async function applyPayloadToDocument(data: Uint8Array): Promise<void> {
  * reason it survives the arrival of a real CRDT.
  */
 function unionIntoDocument(remoteLists: CardList[], remoteCollection: CollectionCard[]): void {
-	const current = requireDoc();
+	unionInto(requireDoc(), remoteLists, remoteCollection);
+}
 
-	const localLists = liveLists();
+function unionInto(
+	current: Y.Doc,
+	remoteLists: CardList[],
+	remoteCollection: CollectionCard[]
+): void {
+	const localLists = docReadLists(current) as CardList[];
 	const lists = mergeCardListSets(localLists, remoteLists);
-	const collection = mergeCollections(liveCollection(), remoteCollection);
+	const collection = mergeCollections(docReadCollection(current), remoteCollection);
 
 	// One transaction: a union is one act, and the observer should rebuild once.
 	current.transact(() => {
 		for (const list of lists.changed) {
 			const existing = localLists.find((l) => l.name === list.name);
-			const listId = existing?.id ?? docCreateList(current, list.name, list);
+			const listId =
+				existing?.id ??
+				docCreateList(current, list.name, { ...list, id: freeId(current, list, remoteLists) });
 			docUpdateList(current, listId, {
 				name: list.name,
 				cardMatching: list.cardMatching,
@@ -1126,12 +2086,19 @@ function unionIntoDocument(remoteLists: CardList[], remoteCollection: Collection
 	});
 }
 
+/** A deck keeps its identity when it moves in, unless something else already has it. */
+function freeId(current: Y.Doc, list: CardList, from: CardList[]): string | undefined {
+	const id = from.find(({ name }) => name === list.name)?.id;
+	return typeof id === 'string' && !docReadList(current, id) ? id : undefined;
+}
+
 export async function linkExistingFile(): Promise<void> {
 	const _db = await ensureDB();
 
 	const handle = await pickAndLinkExistingFile(_db);
 	linkedHandle = handle;
 	store.linkedFileName = handle.name;
+	if (await refuseNewerFile(handle)) return;
 	store.linkedFileStatus = 'active';
 	store.linkedFileError = null;
 
@@ -1174,7 +2141,7 @@ export async function changeFile(): Promise<void> {
 let permissionRequested = false;
 
 export async function retryWrite(): Promise<void> {
-	if (!linkedHandle) return;
+	if (!linkedHandle || (await refuseNewerFile(linkedHandle))) return;
 	store.linkedFileStatus = 'active';
 	store.linkedFileError = null;
 	triggerAutoSave();
@@ -1191,6 +2158,7 @@ export async function reconnectFile(): Promise<void> {
 	permissionRequested = true;
 	const granted = await requestPermission(linkedHandle);
 	if (granted) {
+		if (await refuseNewerFile(linkedHandle)) return;
 		store.linkedFileStatus = 'active';
 		store.linkedFileError = null;
 		store.linkedFilePermissionDenied = false;
@@ -1260,9 +2228,10 @@ export function previewPayload(data: Uint8Array): MergePreview {
 	const payload = parseImportFile(data);
 
 	if (payload.format === 'document' && payload.guid && payload.guid === documentGuid()) {
-		const clone = createDocument(current.guid);
+		const clone = new Y.Doc({ guid: current.guid });
 		applyRemoteUpdate(clone, updateFor(current), 'file');
 		applyRemoteUpdate(clone, payload.rawUpdate!, 'file');
+		upgradeDocument(clone, Number(payload.version ?? DOC_SCHEMA_VERSION));
 
 		const after = {
 			collection: docReadCollection(clone),
@@ -1372,13 +2341,17 @@ async function adoptPayload(
 	await putMetadata(_db, GUID_KEY, guid);
 	store.currentCardListId = null;
 
-	const adopted = await openDocument({ persist: true });
-
-	if (payload.format === 'document') {
-		applyRemoteUpdate(adopted, payload.rawUpdate!, 'file');
-	} else {
-		seedDocument(adopted, { collection: payload.collection, cardLists: payload.cardLists });
-	}
+	await openDocument({
+		persist: true,
+		replaceWith: (adopted) => {
+			if (payload.format === 'document') {
+				applyRemoteUpdate(adopted, payload.rawUpdate!, 'file');
+				upgradeDocument(adopted, Number(payload.version ?? DOC_SCHEMA_VERSION));
+			} else {
+				seedDocument(adopted, { collection: payload.collection, cardLists: payload.cardLists });
+			}
+		}
+	});
 
 	onProgress?.(payload.cardLists.length, payload.cardLists.length);
 	return { imported: payload.cardLists.length, merged: 0, errors: 0 };
@@ -1415,24 +2388,6 @@ export async function importDatabase(
 
 	const added = Math.max(0, liveLists().length - before);
 	return { imported: added, merged: payload.cardLists.length - added, errors: 0 };
-}
-
-/**
- * Import one sibling's file (T3, #91) and record it as a known copy.
- *
- * "Sibling" means a file another device wrote into the same shared folder —
- * always non-destructive, same two-way classification as every other import
- * path. The copy-registry id is prefixed so it never collides with this
- * device's own linked-file entry (`recordCopySeen('linked-file', 'linked-file', …)`
- * above), and a device's siblings can be told apart by filename.
- */
-export async function importSiblingFile(
-	data: Uint8Array,
-	fileName: string
-): Promise<{ imported: number; merged: number; errors: number }> {
-	const result = await importDatabase(data, true);
-	await recordCopySeen('linked-file', `sibling:${fileName}`, fileName);
-	return result;
 }
 
 // ==================== SCRYFALL BATCH FETCH ====================
@@ -1489,6 +2444,9 @@ async function fetchCardsByName(
 				const result = await response.json();
 				for (const card of result.data ?? []) {
 					found.set(card.name.toLowerCase(), card);
+					// A double-faced card is usually listed by its front face alone.
+					const front = card.name.split(' // ')[0].toLowerCase();
+					if (!found.has(front)) found.set(front, card);
 				}
 				for (const entry of result.not_found ?? []) {
 					notFound.push(entry.name);
@@ -1568,6 +2526,57 @@ async function fetchCardsByIds(
 	return { found, notFound };
 }
 
+/**
+ * Batch-fetch exact printings by set code and collector number, keyed by
+ * `byPrinting()`. One Scryfall does not know is simply absent: the caller falls
+ * back to the name, so it is not a failure yet.
+ */
+async function fetchCardsByPrinting(
+	entries: ParsedCard[],
+	onProgress?: (fetched: number, total: number) => void
+): Promise<Map<string, any>> {
+	const wanted = [
+		...new Map(
+			entries.map((e) => [
+				byPrinting(e.setCode!, e.collectorNumber!),
+				{ set: e.setCode!.toLowerCase(), collector_number: e.collectorNumber! }
+			])
+		).values()
+	];
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const found = new Map<string, any>();
+	const totalBatches = Math.ceil(wanted.length / SCRYFALL_BATCH_SIZE);
+
+	for (let i = 0; i < wanted.length; i += SCRYFALL_BATCH_SIZE) {
+		if (i > 0) {
+			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
+		}
+
+		const identifiers = wanted.slice(i, i + SCRYFALL_BATCH_SIZE);
+		try {
+			const response = await fetch(SCRYFALL_COLLECTION_URL, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ identifiers })
+			});
+			const result = response.ok ? await response.json() : { data: [] };
+			for (const card of result.data ?? []) {
+				if (card.set && card.collector_number) {
+					found.set(byPrinting(card.set, card.collector_number), card);
+				}
+			}
+		} catch (error) {
+			logAppError('scryfall-api', error, {
+				operation: 'fetchCardsByPrinting',
+				batchSize: identifiers.length
+			});
+		}
+		onProgress?.(i / SCRYFALL_BATCH_SIZE + 1, totalBatches);
+	}
+
+	return found;
+}
+
 // ==================== SEARCH HISTORY (#81) ====================
 //
 // None of these calls `ensureDB()`: searching works with no database at all, and
@@ -1642,7 +2651,7 @@ export async function addToCollection(card: any, quantity: number = 1) {
 	await cacheCardFacts([card]);
 	await cachePrices([card]);
 
-	const existing = docReadCollectionCard(current, card.id);
+	const existing = docReadCollectionCard(current, collectionKey(card));
 	const owned = (existing?.quantity_owned ?? 0) + quantity;
 	docUpsertCollectionCard(current, card, owned);
 
@@ -1654,7 +2663,7 @@ export async function removeFromCollection(card: any, quantity: number = 1) {
 	assertWritable();
 	const current = requireDoc();
 
-	const existing = docReadCollectionCard(current, card.id);
+	const existing = docReadCollectionCard(current, collectionKey(card));
 	if (!existing) {
 		throw new Error('Card not in collection');
 	}
@@ -1665,11 +2674,11 @@ export async function removeFromCollection(card: any, quantity: number = 1) {
 		// A real deletion, and a propagating one: the document carries a tombstone,
 		// so this removal reaches every replica instead of being resurrected by the
 		// next merge (#46).
-		docRemoveCollectionCard(current, card.id);
+		docRemoveCollectionCard(current, collectionKey(card));
 		return null;
 	}
 
-	docSetCollectionQuantity(current, card.id, owned);
+	docSetCollectionQuantity(current, collectionKey(card), owned);
 	return toStoredCollectionCard(existing, owned);
 }
 
@@ -1688,198 +2697,175 @@ export async function updateCollectionQuantity(card: any, quantity: number) {
 }
 
 /**
- * Get quantity owned of a specific card
+ * Turn an owned entry into its foil, or back (#121). All its copies move, on top
+ * of any already recorded under the other finish.
  */
-export function getOwnedQuantity(cardId: string) {
-	const card = store.collection.find((c) => c.id === cardId);
-	return card?.quantity_owned || 0;
+export async function setCollectionFinish(card: any, is_foil: boolean) {
+	assertWritable();
+	const current = requireDoc();
+
+	const existing = docReadCollectionCard(current, collectionKey(card));
+	if (!existing || Boolean(existing.is_foil) === is_foil) return;
+
+	const moved = { ...existing, is_foil };
+	const already = docReadCollectionCard(current, collectionKey(moved))?.quantity_owned ?? 0;
+	current.transact(() => {
+		docUpsertCollectionCard(current, moved, already + existing.quantity_owned);
+		docRemoveCollectionCard(current, collectionKey(existing));
+	});
 }
 
 /**
- * Import collection from text.
- * Uses Scryfall's /cards/collection endpoint to batch-fetch cards (up to 75 per request).
+ * Get quantity owned of a printing, whatever the finish
  */
+export function getOwnedQuantity(cardId: string) {
+	return store.isCardOwned(cardId);
+}
+
+/** Import pasted text into the collection. */
 export async function importCollectionFromText(
 	text: string,
 	onProgress?: (current: number, total: number) => void
 ) {
-	assertWritable();
-	const lines = text.split('\n').filter((line) => line.trim());
-	const results = { success: 0, failed: 0 };
+	const { success, failed } = await importCardsToCollection(parsePlainText(text).cards, onProgress);
+	return { success, failed };
+}
 
-	// 1. Parse all lines
-	const parsed: ParsedCard[] = [];
-	for (const line of lines) {
-		if (line.startsWith('#')) continue;
-		const card = parseDeckLine(line);
-		if (card) parsed.push(card);
-	}
+/** A set code, as opposed to the full set name some CSV exports put in that column. */
+const SET_CODE = /^[a-z0-9]{2,6}$/i;
 
-	// 2. Batch-fetch all unique card names
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const uniqueNames = [...new Set(parsed.map((p) => p.name.toLowerCase()))].map(
-		(lower) => parsed.find((p) => p.name.toLowerCase() === lower)!.name
-	);
-	const { found } = await fetchCardsByName(uniqueNames, onProgress);
+const byPrinting = (set: string, number: string) => `${set}/${number}`.toLowerCase();
 
-	// Cache the batch's facts once, ahead of the loop: the per-card writes below
-	// keep only the whitelist, and re-extracting per card would be wasted work.
-	await cacheCardFacts([...found.values()]);
-	await cachePrices([...found.values()]);
-
-	// 3. Process results
-	for (const entry of parsed) {
-		const card = found.get(entry.name.toLowerCase());
-		if (card) {
-			try {
-				await updateCollectionQuantity(card, entry.quantity);
-				results.success++;
-			} catch (error) {
-				logAppError('import', error, {
-					operation: 'importCollectionFromText',
-					cardName: entry.name,
-					quantity: entry.quantity
-				});
-				results.failed++;
-			}
-		} else {
-			results.failed++;
-		}
-	}
-
-	triggerAutoSave();
-	return results;
+/** Whether an entry names its exact printing by set and collector number. */
+function namesPrinting(entry: ParsedCard): boolean {
+	return Boolean(!entry.scryfallId && entry.collectorNumber && SET_CODE.test(entry.setCode ?? ''));
 }
 
 /**
- * Resolve a ParsedCard to Scryfall card data.
- * Uses the Scryfall ID when available (exact printing), falls back to name lookup.
- * Returns the card keyed by scryfallId or lowercase name for consistent lookup.
+ * Find the Scryfall card for every parsed entry: by id when it has one, then by
+ * set and collector number, then by name. A printing Scryfall does not know falls
+ * back to the name, since the right card in another edition beats no card.
+ *
+ * Each result carries the entry's own finish, so it is ready to be stored (#121).
  */
-async function fetchParsedCards(
-	cards: { quantity: number; name: string; scryfallId?: string }[],
+async function resolveParsedCards(
+	entries: ParsedCard[],
 	onProgress?: (current: number, total: number) => void
-): Promise<{ byId: Map<string, any>; byName: Map<string, any>; notFound: string[] }> {
-	const uniqueIds = [...new Set(cards.filter((c) => c.scryfallId).map((c) => c.scryfallId!))];
-	const namesWithoutId = cards.filter((c) => !c.scryfallId);
-	const uniqueNames = [...new Set(namesWithoutId.map((c) => c.name.toLowerCase()))].map(
-		(lower) => namesWithoutId.find((c) => c.name.toLowerCase() === lower)!.name
-	);
+): Promise<{ cards: (any | undefined)[]; notFound: string[] }> {
+	const ids = entries.flatMap((e) => (e.scryfallId ? [e.scryfallId] : []));
+	const printings = entries.filter(namesPrinting);
 
-	const idBatches = uniqueIds.length > 0 ? Math.ceil(uniqueIds.length / SCRYFALL_BATCH_SIZE) : 0;
-	const nameBatches =
-		uniqueNames.length > 0 ? Math.ceil(uniqueNames.length / SCRYFALL_BATCH_SIZE) : 0;
-	const totalBatches = idBatches + nameBatches;
-	let completedBatches = 0;
+	const byIdResult =
+		ids.length > 0
+			? await fetchCardsByIds(ids, onProgress)
+			: { found: new Map<string, any>(), notFound: [] };
+	const printed =
+		printings.length > 0
+			? await fetchCardsByPrinting(printings, onProgress)
+			: new Map<string, any>();
 
-	const reportProgress = () => {
-		completedBatches++;
-		onProgress?.(completedBatches, totalBatches);
+	const lookUp = (entry: ParsedCard) =>
+		entry.scryfallId
+			? byIdResult.found.get(entry.scryfallId)
+			: namesPrinting(entry)
+				? printed.get(byPrinting(entry.setCode!, entry.collectorNumber!))
+				: undefined;
+
+	const names = entries.filter((e) => !e.scryfallId && !lookUp(e)).map((e) => e.name);
+	const byName =
+		names.length > 0
+			? await fetchCardsByName(names, onProgress)
+			: { found: new Map<string, any>(), notFound: [] };
+
+	const fetched = [...byIdResult.found.values(), ...printed.values(), ...byName.found.values()];
+	await cacheCardFacts(fetched);
+	await cachePrices(fetched);
+
+	return {
+		cards: entries.map((entry) => {
+			const card = lookUp(entry) ?? byName.found.get(entry.name.toLowerCase());
+			return card && { ...card, is_foil: entry.foil ? true : undefined, section: entry.section };
+		}),
+		notFound: [...byIdResult.notFound, ...byName.notFound]
 	};
-
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const byId = new Map<string, any>();
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const byName = new Map<string, any>();
-	const notFound: string[] = [];
-
-	if (uniqueIds.length > 0) {
-		const result = await fetchCardsByIds(uniqueIds, reportProgress);
-		for (const [id, card] of result.found) byId.set(id, card);
-		notFound.push(...result.notFound);
-	}
-
-	if (uniqueNames.length > 0) {
-		const result = await fetchCardsByName(uniqueNames, reportProgress);
-		for (const [name, card] of result.found) byName.set(name, card);
-		notFound.push(...result.notFound);
-	}
-
-	return { byId, byName, notFound };
-}
-
-/** Look up a card from the fetch results. */
-function resolveCard(
-	entry: { name: string; scryfallId?: string },
-	byId: Map<string, any>,
-	byName: Map<string, any>
-): any | undefined {
-	if (entry.scryfallId) return byId.get(entry.scryfallId);
-	return byName.get(entry.name.toLowerCase());
 }
 
 /**
- * Import pre-parsed cards into the collection.
- * Uses Scryfall IDs when available (e.g. TopDecked CSV), falls back to name lookup.
+ * Import pre-parsed cards into the collection. An import states what is owned, so
+ * it replaces the count of every entry it names — but two lines for one entry, in
+ * the main deck and the sideboard, are both true and add up.
  */
 export async function importCardsToCollection(
-	cards: { quantity: number; name: string; scryfallId?: string }[],
+	cards: ParsedCard[],
 	onProgress?: (current: number, total: number) => void
 ): Promise<{ success: number; failed: number; notFound: string[] }> {
 	assertWritable();
 
-	const { byId, byName, notFound } = await fetchParsedCards(cards, onProgress);
-	await cacheCardFacts([...byId.values(), ...byName.values()]);
-	await cachePrices([...byId.values(), ...byName.values()]);
+	const resolved = await resolveParsedCards(cards, onProgress);
+
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const totals = new Map<string, { card: any; quantity: number; lines: number }>();
+	let failed = 0;
+	cards.forEach((entry, i) => {
+		const card = resolved.cards[i];
+		if (!card) {
+			failed++;
+			return;
+		}
+		const key = collectionKey(card);
+		const seen = totals.get(key);
+		totals.set(key, {
+			card,
+			quantity: (seen?.quantity ?? 0) + entry.quantity,
+			lines: (seen?.lines ?? 0) + 1
+		});
+	});
 
 	let success = 0;
-	let failed = 0;
-	for (const entry of cards) {
-		const card = resolveCard(entry, byId, byName);
-		if (card) {
-			try {
-				await updateCollectionQuantity(card, entry.quantity);
-				success++;
-			} catch (error) {
-				logAppError('import', error, {
-					operation: 'importCardsToCollection',
-					cardName: entry.name,
-					quantity: entry.quantity
-				});
-				failed++;
-			}
-		} else {
-			failed++;
+	for (const { card, quantity, lines } of totals.values()) {
+		try {
+			await updateCollectionQuantity(card, quantity);
+			success += lines;
+		} catch (error) {
+			logAppError('import', error, {
+				operation: 'importCardsToCollection',
+				cardName: card.name,
+				quantity
+			});
+			failed += lines;
 		}
 	}
 
 	triggerAutoSave();
-	return { success, failed, notFound };
+	return { success, failed, notFound: resolved.notFound };
 }
 
 /**
  * Import pre-parsed cards as a new card list.
  * Creates a new list rather than overwriting the current one.
- * Uses Scryfall IDs when available, falls back to name lookup.
  */
 export async function importCardsToNewList(
-	cards: { quantity: number; name: string; scryfallId?: string }[],
+	cards: ParsedCard[],
 	listName: string,
 	onProgress?: (current: number, total: number) => void
 ): Promise<{ success: number; failed: number; notFound: string[] }> {
 	assertWritable();
 
-	const { byId, byName, notFound } = await fetchParsedCards(cards, onProgress);
-	await cacheCardFacts([...byId.values(), ...byName.values()]);
-	await cachePrices([...byId.values(), ...byName.values()]);
-
-	const newCards: Card[] = [];
-	let failed = 0;
-	for (const entry of cards) {
-		const card = resolveCard(entry, byId, byName);
-		if (card) {
-			newCards.push(toStoredListCard(card, entry.quantity));
-		} else {
-			failed++;
-		}
-	}
+	const resolved = await resolveParsedCards(cards, onProgress);
+	const newCards = cards.flatMap((entry, i) =>
+		resolved.cards[i] ? [toStoredListCard(resolved.cards[i], entry.quantity)] : []
+	);
 
 	// Create a new list, switch to it, then fill it with the imported cards
 	const created = await createNewCardList();
 	docUpdateList(requireDoc(), created.id!, { name: listName });
 	await replaceListCards(created.id!, newCards);
 
-	return { success: newCards.length, failed, notFound };
+	return {
+		success: newCards.length,
+		failed: cards.length - newCards.length,
+		notFound: resolved.notFound
+	};
 }
 
 /**
@@ -1970,16 +2956,16 @@ export async function replaceListCards(listId: string, cards: Card[]): Promise<v
 }
 
 function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
-	// A list holds each printing once — it is a map keyed by card id. An import
-	// that names the same printing on two lines means four copies plus three,
+	// A list holds each entry once — one printing, finish and section. An import
+	// that names the same one on two lines means four copies plus three,
 	// not "three, and forget the four", so duplicates accumulate here rather
 	// than the last one silently winning.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
 	const incoming = new Map<string, Card>();
 	for (const card of cards) {
-		const seen = incoming.get(card.id);
+		const seen = incoming.get(listKey(card));
 		incoming.set(
-			card.id,
+			listKey(card),
 			seen ? { ...seen, LM_quantity: seen.LM_quantity + card.LM_quantity } : card
 		);
 	}
@@ -1987,7 +2973,7 @@ function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
 
 	current.transact(() => {
 		for (const card of existing) {
-			if (!incoming.has(card.id)) docRemoveListCard(current, listId, card.id);
+			if (!incoming.has(listKey(card))) docRemoveListCard(current, listId, listKey(card));
 		}
 		for (const card of incoming.values()) {
 			docUpsertListCard(current, listId, card, card.LM_quantity);
@@ -2071,25 +3057,63 @@ export async function addCardToList(card: any) {
 	await cacheCardFacts([card]);
 	await cachePrices([card]);
 
-	const existing = liveList(listId)?.cards.find((item) => item.id === card.id);
+	const existing = liveList(listId)?.cards.find((item) => listKey(item) === listKey(card));
 	docUpsertListCard(requireDoc(), listId, card, (existing?.LM_quantity ?? 0) + 1);
 }
 
-/** Remove one copy; the card itself goes when the last copy does. */
-export async function removeCardFromList(card: any) {
+/** Take an entry out of the current list, however many copies it has. */
+export async function removeCardFromList(card: Card): Promise<void> {
+	assertWritable();
+	const listId = store.currentCardListId;
+	if (listId) docRemoveListCard(requireDoc(), listId, listKey(card));
+	await Promise.resolve();
+}
+
+/** Take away one copy of a card in the current list, and the card with the last one. */
+export async function decrementListCard(card: any) {
 	assertWritable();
 
 	const listId = store.currentCardListId;
 	if (!listId) return;
 
-	const existing = liveList(listId)?.cards.find((item) => item.id === card.id);
+	const existing = liveList(listId)?.cards.find((item) => listKey(item) === listKey(card));
 	if (!existing) return;
 
 	if (existing.LM_quantity > 1) {
-		docSetListCardQuantity(requireDoc(), listId, card.id, existing.LM_quantity - 1);
+		docSetListCardQuantity(requireDoc(), listId, listKey(card), existing.LM_quantity - 1);
 	} else {
-		docRemoveListCard(requireDoc(), listId, card.id);
+		docRemoveListCard(requireDoc(), listId, listKey(card));
 	}
+}
+
+/**
+ * Move a deck entry to another section, or to its other finish (#121). All its
+ * copies move, on top of any already there.
+ */
+export async function moveListCard(
+	card: Card,
+	to: { section?: Section; is_foil?: boolean }
+): Promise<void> {
+	assertWritable();
+	const current = requireDoc();
+
+	const listId = store.currentCardListId;
+	const cards = liveList(listId)?.cards ?? [];
+	const existing = cards.find((item) => listKey(item) === listKey(card));
+	if (!listId || !existing) return;
+
+	const moved: Card = {
+		...existing,
+		section: to.section ?? sectionOf(existing),
+		is_foil: to.is_foil ?? existing.is_foil
+	};
+	if (listKey(moved) === listKey(existing)) return;
+
+	const already = cards.find((item) => listKey(item) === listKey(moved))?.LM_quantity ?? 0;
+	current.transact(() => {
+		docUpsertListCard(current, listId, moved, already + existing.LM_quantity);
+		docRemoveListCard(current, listId, listKey(existing));
+	});
 }
 
 /**
@@ -2105,49 +3129,21 @@ export async function importListFromText(
 	// No list yet (fresh or list-less database): create one on demand
 	if (!store.currentCardList) await createNewCardList();
 
-	const lines = text.split('\n').filter((line) => line.trim());
-	let newName = store.currentCardList?.name || 'Nuovo mazzo';
+	const { listName, cards: parsed } = parsePlainText(text);
+	const newName = listName ?? store.currentCardList?.name ?? 'Nuovo mazzo';
 
-	// 1. Parse all lines
-	const parsed: ParsedCard[] = [];
-	for (const line of lines) {
-		if (line.startsWith('#')) {
-			newName = line.replace('#', '').trim();
-			continue;
-		}
-		const card = parseDeckLine(line);
-		if (card) parsed.push(card);
-	}
-
-	// 2. Batch-fetch all unique card names
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const uniqueNames = [...new Set(parsed.map((p) => p.name.toLowerCase()))].map(
-		(lower) => parsed.find((p) => p.name.toLowerCase() === lower)!.name
-	);
-	const { found } = await fetchCardsByName(uniqueNames, onProgress);
-	await cacheCardFacts([...found.values()]);
-	await cachePrices([...found.values()]);
-
-	// 3. Build card list from results, merging duplicates by card id
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const cardMap = new Map<string, Card>();
-	for (const entry of parsed) {
-		const card = found.get(entry.name.toLowerCase());
-		if (card) {
-			const existing = cardMap.get(card.id);
-			if (existing) {
-				existing.LM_quantity += entry.quantity;
-			} else {
-				cardMap.set(card.id, toStoredListCard(card, entry.quantity));
-			}
+	const resolved = await resolveParsedCards(parsed, onProgress);
+	const newCards: Card[] = [];
+	parsed.forEach((entry, i) => {
+		if (resolved.cards[i]) {
+			newCards.push(toStoredListCard(resolved.cards[i], entry.quantity));
 		} else {
 			logAppError('scryfall-api', `Card not found: ${entry.name}`, {
 				operation: 'importListFromText',
 				cardName: entry.name
 			});
 		}
-	}
-	const newCards = [...cardMap.values()];
+	});
 
 	const listId = store.currentCardListId!;
 	docUpdateList(requireDoc(), listId, { name: newName });
@@ -2160,13 +3156,5 @@ export async function importListFromText(
  * Export current list to text
  */
 export function exportListToText() {
-	const name = store.currentCardList?.name || 'List';
-	const cards = store.listCards;
-
-	let listText = `# ${name}\n\n`;
-	cards.forEach((card) => {
-		listText += `${card.LM_quantity} ${card.name}\n`;
-	});
-
-	return listText;
+	return formatListAsText(store.currentCardList?.name || 'List', store.listCards);
 }

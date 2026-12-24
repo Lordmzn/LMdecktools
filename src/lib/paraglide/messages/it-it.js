@@ -2737,22 +2737,6 @@ export const db_share_error = () => `Impossibile aprire il foglio di condivision
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_button = () => `Abbina un dispositivo`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_caption = () => `In arrivo — abbinamento con un altro dispositivo su una connessione locale.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_copies_first_run_title = () => `Finora una sola copia.`
 
 
@@ -4301,3 +4285,1475 @@ export const install_sheet_safari_first_body = () => `Il tuo browser potrebbe no
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const install_sheet_preview_note = () => `Fino ad allora sei in anteprima: tutto funziona e non viene scritto nulla in questo browser, così quando installerai non resterà nulla intrappolato qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const import_error_newer_format = () => `Questi dati sono stati salvati da una versione più recente dell'app. Aggiorna prima questa. Non è stato modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_title = () => `L'app va aggiornata`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_body = () => `I mazzi e la collezione sono stati salvati da una versione più recente. Sono intatti. Ricarica per ottenerla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_reload = () => `Ricarica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_main = () => `Mazzo principale`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_sideboard = () => `Sideboard`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_commander = () => `Comandante`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_label = () => `Sezione`
+
+
+/**
+ * @param {{ name: NonNullable<unknown>, count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_heading = (params) => `${params.name} (${params.count})`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_foil = () => `Foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_mark_foil = () => `Segna come foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_mark_nonfoil = () => `Segna come non foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_add_foil_button = () => `Aggiungi foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_title = () => `Copia di prima dell'ultimo cambio di formato`
+
+
+/**
+ * @param {{ date: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_body = (params) => `Creata il ${params.date}, subito prima che l'app convertisse i dati.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_download = () => `Scarica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_folder = () => `Cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_title = () => `I tuoi mazzi sono file in questa cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_body = () => `Ogni mazzo ha il suo file, e anche la collezione. Le modifiche fatte a un file con un altro programma compaiono qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_show = () => `Mostra cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change = () => `Usa un'altra cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change_hint = () => `Una cartella che contiene già dei mazzi viene aperta. Una vuota riceve una copia di questi, e la vecchia cartella resta com'è.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_retry = () => `Riprova`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_title = () => `La cartella con i tuoi mazzi non c'è`
+
+
+/**
+ * @param {{ path: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_body = (params) => `${params.path} non è stata trovata. Forse è stata spostata, o è su un disco non collegato. Non è stato modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_error_title = () => `Le ultime modifiche non sono state salvate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_title = () => `Alcuni file non sono leggibili`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_body = () => `Questi file restano come sono, e l'app tiene la sua copia di ciò che contenevano.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_not_json = () => `non è JSON valido.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_wrong_shape = () => `non è il file di un mazzo o della collezione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_newer = () => `è stato scritto da una versione più recente dell'app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card = () => `ha una carta che non si può leggere.`
+
+
+/**
+ * @param {{ line: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card_line = (params) => `ha una carta che non si può leggere alla riga ${params.line}.`
+
+
+/**
+ * @param {{ card: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_unknown_card = (params) => `nomina una carta che non è stata trovata: ${params.card}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_contents = () => `In questa cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_download_body = () => `Salva una copia completa della collezione e di tutte le liste in un solo file.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_title = () => `Versioni`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_open = () => `Versioni`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_collection = () => `Collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_save = () => `Salva una versione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_not_now = () => `Non ora`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_none_yet = () => `Nessuna versione salvata finora.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_unchanged_since = (params) => `Nessuna modifica da ${params.version}.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_changed_since_one = (params) => `${params.count} carta modificata da ${params.version}.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_changed_since_other = (params) => `${params.count} carte modificate da ${params.version}.`
+
+
+/**
+ * @param {{ time: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_reason_old = (params) => `Ultima modifica: ${params.time}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_reason_synced = () => `Un altro dispositivo ha modificato qualcosa.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_name_placeholder = () => `Nome (facoltativo)`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_saved = () => `Versioni salvate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_unnamed = () => `Senza nome`
+
+
+/**
+ * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_change_aria = (params) => `da ${params.before} a ${params.after}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_elsewhere = () => `Il contenuto di questa versione è nell'app desktop.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_same_as_now = () => `Uguale ad adesso.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_effect = () => `Tornare a questa versione cambierebbe:`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_unsaved = () => `Ci sono modifiche che nessuna versione contiene ancora.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_save_and_restore = () => `Salvale, poi ripristina`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_without_saving = () => `Ripristina senza salvare`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_keep_as_deck = () => `Tieni come mazzo separato`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_failed = () => `Non ha funzionato. Non è cambiato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_before_import = () => `Questa importazione sostituisce il mazzo, che ha modifiche non contenute in nessuna versione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_before_import_collection = () => `Questa importazione modifica la collezione, che ha modifiche non contenute in nessuna versione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_saved_first = () => `Versione salvata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_covers = () => `Una versione contiene la collezione e tutti i mazzi.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_decks_changed_since = (params) => `Mazzi modificati da ${params.version}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_all = () => `Ripristina tutto`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_deck = () => `Ripristina solo questo mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_collection = () => `Ripristina solo la collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_new = () => `Mazzo nuovo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_deleted = () => `Eliminato`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_back = () => `Torna`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_goes = () => `Non esisteva ancora, quindi verrebbe rimosso`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_renamed = (params) => `Si chiamava “${params.name}”`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_devices = () => `Dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_this_device = () => `Questo dispositivo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_starting = () => `Collegamento…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_syncing = () => `Sincronizzazione…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_synced = () => `Collegato. Tutto quello che c'è qui è anche lì.`
+
+
+/**
+ * @param {{ time: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_away = (params) => `Visto l'ultima volta ${params.time}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_never = () => `Non ancora sincronizzato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_behind = () => `Le modifiche fatte qui da allora non sono lì.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_removed = () => `Il collegamento è stato chiuso su quel dispositivo. Un nuovo codice lo ripristina.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_here = () => `Sincronizzazione in pausa: questa app è più vecchia di quella lì.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_there = () => `Sincronizzazione in pausa: l'app lì è più vecchia di questa.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove = () => `Rimuovi`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove_confirm = (params) => `${params.name} conserva la sua copia, ma smette di sincronizzarsi finché non scansiona un nuovo codice.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_none = () => `Nessun altro dispositivo è ancora collegato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_limits = () => `I dispositivi si sincronizzano direttamente tra loro, mentre l'app è aperta su entrambi e sono sulla stessa rete. Niente passa da un server.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_first_sync = () => `La prima volta, i mazzi e le carte dei due dispositivi vengono uniti. Se entrambi hanno la stessa carta, resta il numero più alto.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_phone = () => `Collega un telefono`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_steps = () => `Sul telefono, apri LM Deck Tools, poi Dispositivi, e scansiona questo codice. Su iPhone, usa l'app dall'icona nella schermata Home.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_once = () => `Il codice fa entrare un solo dispositivo, una volta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_label = () => `Codice QR per collegare un telefono`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_copy_code = () => `Copia il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_code_copied = () => `Codice copiato`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connected_new = (params) => `${params.name} è collegato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_listen_failed = () => `Questo computer non è raggiungibile: un altro programma potrebbe usare la sua connessione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer = () => `Collega l'app desktop`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer_steps = () => `Nell'app desktop, apri Dispositivi e scegli Collega un telefono. Mostra il codice da scansionare qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan = () => `Scansiona il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_stop = () => `Ferma la fotocamera`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_photo = () => `Usa una foto`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_label = () => `Oppure incolla il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_connect = () => `Collega`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connecting = () => `Collegamento…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_code = () => `Questo non è un codice dell'app desktop.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_photo = () => `In quella foto non c'è nessun codice.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_camera = () => `La fotocamera non si è avviata. Vanno bene anche una foto del codice o il suo testo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_unreachable = () => `Il computer non ha risposto. Di solito è per una rete diversa, un Wi-Fi per ospiti che isola i dispositivi, o un firewall sul computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_used = () => `Questo codice è già stato usato o sostituito. L'app desktop ne mostra uno nuovo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_refused = () => `Il computer ha risposto, ma il collegamento non è stato completato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_other_tab = () => `Un'altra scheda di questa app sta gestendo i collegamenti.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_title = () => `Questa scheda del browser non conserva nulla`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_body = () => `Su iPhone o iPad solo l'app nella schermata Home può conservare i mazzi, e non vede questa scheda. Lo stesso codice funziona lì, scansionato o incollato.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_one = (params) => `${params.count} modifica aspetta una risposta: due dispositivi hanno cambiato la stessa cosa.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_other = (params) => `${params.count} modifiche aspettano una risposta: due dispositivi hanno cambiato le stesse cose.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_open = () => `Rispondi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_title = () => `Cambiato su due dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_intro = () => `Tutto il resto è già passato. Una risposta qui vale su ogni dispositivo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_in_collection = () => `Collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_foil = () => `foil`
+
+
+/**
+ * @param {{ value: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was = (params) => `Prima era ${params.value}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was_none = () => `Prima non c'era`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck_name = () => `Nome del mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck = () => `Mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_removed = () => `Senza`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_delete_deck = () => `Elimina il mazzo`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_keep_deck = (params) => `Conserva il mazzo (${params.count} carte)`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_both = () => `entrambe le modifiche`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_file = () => `il file`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_other = () => `un altro dispositivo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_badge_title = () => `Cambiato su due dispositivi. Apri per rispondere.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_done = () => `Tutte le modifiche hanno una risposta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_now = () => `com'è adesso`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_count = (params) => `${params.count} dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_hearsay = () => `Le modifiche più recenti potrebbero non esserci.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_title = () => `File salvati`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_none = () => `Nessuno salvato da questo dispositivo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_files_only = () => `Un file contiene quello che c'era quando è stato salvato. Quali dispositivi hanno i tuoi mazzi e la collezione è indicato in Dispositivi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_title = () => `Copia di prima della prima sincronizzazione`
+
+
+/**
+ * @param {{ date: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_first_sync_copy_body = (params) => `Creata il ${params.date}, subito prima di aggiungere i mazzi e le carte dell'altro dispositivo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const footer_desktop = () => `App per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_get_desktop = () => `Scarica l'app per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_check = () => `Controlla aggiornamenti`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_title = () => `Aggiornamenti`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_checking = () => `Chiedo a GitHub qual è l'ultima versione…`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_none = (params) => `La versione ${params.version} è la più recente.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_available = (params) => `È disponibile la versione ${params.version}.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_current = (params) => `Questa è la versione ${params.version}.`
+
+
+/**
+ * @param {{ size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size = (params) => `Il download è di ${params.size}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size_unknown = () => `La dimensione del download non è indicata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_changes = () => `Che cosa cambia, e perché`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_what_happens = () => `Prima dell'aggiornamento una copia dei mazzi e della collezione viene messa da parte nella cartella. Poi l'app si chiude e si riapre.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_install = () => `Scarica e installa`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_again = () => `Riprova`
+
+
+/**
+ * @param {{ received: NonNullable<unknown>, size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading = (params) => `Download in corso: ${params.received} di ${params.size}`
+
+
+/**
+ * @param {{ received: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading_unknown = (params) => `Download in corso: ${params.received}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_progress = () => `Avanzamento del download`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_installing = () => `Installazione in corso. L'app si riapre da sola.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_no_release = () => `Non è stata trovata nessuna versione pubblicata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_offline = () => `Non è stato possibile raggiungere GitHub.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_signature = () => `Il download non ha la firma giusta, quindi non è stato installato. Non è cambiato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_other = () => `L'aggiornamento non è riuscito. Questa versione continua a funzionare e i dettagli sono nella pagina di diagnostica.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_title = () => `App per computer · LM Deck Tools`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_description = () => `LM Deck Tools per Mac e Windows: i tuoi mazzi e la collezione di Magic come normali file in una cartella, sincronizzati con il telefono sulla tua rete.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_title = () => `L'app per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_intro = () => `La stessa app in una finestra tutta sua, con i mazzi in una normale cartella invece che nella memoria del browser.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_files = () => `Ogni mazzo è un file leggibile, incluso nei backup del computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_sync = () => `Si sincronizza con il telefono sulla tua rete dopo una sola scansione, senza server e senza account.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_versions = () => `Conserva ogni versione di un mazzo che salvi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_not_released = () => `La prima versione non è ancora uscita. I download saranno qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_mac = () => `Scarica per Mac`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_windows = () => `Scarica per Windows`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_mac = () => `Per Mac con chip Apple o Intel.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_windows = () => `Per Windows 10 e 11 a 64 bit.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_first_opening = () => `La prima volta`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_1 = () => `All'apertura il Mac dice che Apple non ha potuto verificare l'app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_2 = () => `In Impostazioni di Sistema, alla voce Privacy e sicurezza, compare allora il pulsante "Apri comunque" accanto al suo nome.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_3 = () => `Da quel momento si apre come qualsiasi altra app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_1 = () => `Windows mostra "PC protetto da Windows". "Ulteriori informazioni" fa comparire il pulsante "Esegui comunque".`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_2 = () => `Se il Controllo intelligente delle app è attivo, Windows 11 rifiuta l'app e non offre quel pulsante.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_mac = () => `La prima volta che un telefono si collega, macOS chiede se l'app può trovare dispositivi sulla tua rete. Può chiederlo di nuovo dopo un aggiornamento.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_windows = () => `La prima volta che un telefono si collega, il firewall di Windows può chiedere se l'app può ricevere connessioni.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_why_warnings = () => `Entrambi i sistemi avvisano quando chi ha fatto un'app non ha pagato per un certificato. In questo caso è così. Tutto il codice sorgente è pubblico.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_updates = () => `L'app non cerca mai aggiornamenti da sola. Lo fa "Controlla aggiornamenti" in fondo alla finestra, che mostra la dimensione prima di scaricare qualsiasi cosa.`

@@ -431,6 +431,17 @@ describe('what a list is short of (#48)', () => {
 		});
 	});
 
+	it('asks for a foil when the list wants one and only plain copies are owned', () => {
+		const foil = { ...listCard('lea', 'Lightning Bolt', 2), is_foil: true };
+		const specific = checkOwnership([foil], owned, {
+			cardMatching: 'specific',
+			languageMatching: 'any'
+		});
+		const text = formatMissingCards(specific.cards, 'specific');
+		expect(text).toMatch(/^2 Lightning Bolt.* \*F\*$/);
+		expect(parseDeckLine(text)).toMatchObject({ name: 'Lightning Bolt', foil: true });
+	});
+
 	it('is empty when nothing is missing', () => {
 		const { cards } = checkOwnership([listCard('lea', 'Lightning Bolt', 1)], owned, {
 			cardMatching: 'generic',

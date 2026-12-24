@@ -8,6 +8,8 @@
 		deleteCardList,
 		addCardToList,
 		removeCardFromList,
+		decrementListCard,
+		moveListCard,
 		importListFromText,
 		exportListToText,
 		updateListParams,
@@ -20,7 +22,11 @@
 	import { formatMissingCards } from '$lib/collection';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
+	import VersionLine from '$lib/components/VersionLine.svelte';
+	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
+	import { sectionName } from '$lib/section-name';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
 	import * as m from '$lib/paraglide/messages';
 
@@ -88,8 +94,20 @@
 
 	async function handleDecrementQuantity(card: any) {
 		try {
-			await removeCardFromList(card);
+			await decrementListCard(card);
 		} catch {
+			notify(
+				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
+				'error'
+			);
+		}
+	}
+
+	async function handleMoveCard(card: any, to: { section?: Section; is_foil?: boolean }) {
+		try {
+			await moveListCard(card, to);
+		} catch (error) {
+			reportFailure('indexeddb', error, { operation: 'moveListCard', cardName: card.name });
 			notify(
 				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
 				'error'
@@ -231,33 +249,8 @@
 		showExportModal = true;
 	}
 
-	let dedupedCards = $derived.by(() => {
-		// Local scratch map, discarded when the derivation returns — no reactivity needed
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const seen = new Map<string, { card: any; owned: boolean; missing: number }>();
-		for (const entry of ownershipCheck.cards) {
-			const existing = seen.get(entry.card.id);
-			if (existing) {
-				// Merge duplicate: sum quantities, owned only if both owned
-				existing.card = {
-					...existing.card,
-					LM_quantity: existing.card.LM_quantity + entry.card.LM_quantity
-				};
-				existing.owned = existing.owned && entry.owned;
-				existing.missing += entry.missing;
-			} else {
-				seen.set(entry.card.id, {
-					card: { ...entry.card },
-					owned: entry.owned,
-					missing: entry.missing
-				});
-			}
-		}
-		return [...seen.values()];
-	});
-
 	let filteredListCards = $derived(
-		dedupedCards
+		ownershipCheck.cards
 			.filter(
 				({ card, owned }) =>
 					!(showingMissing && owned) &&
@@ -266,12 +259,25 @@
 						cardSetLabel(card).toLowerCase().includes(filterText.toLowerCase()))
 			)
 			.sort((a: { card: any; owned: boolean }, b: { card: any; owned: boolean }) => {
+				// Sections stay together whatever the sort, so each gets one heading (#121).
+				const section = SECTIONS.indexOf(sectionOf(a.card)) - SECTIONS.indexOf(sectionOf(b.card));
+				if (section !== 0) return section;
 				if (sortBy === 'name') return a.card.name.localeCompare(b.card.name);
 				if (sortBy === 'quantity') return b.card.LM_quantity - a.card.LM_quantity;
 				if (sortBy === 'set') return cardSetLabel(a.card).localeCompare(cardSetLabel(b.card));
 				return 0;
 			})
 	);
+
+	/** A plain deck needs no headings; one with a sideboard or a commander does. */
+	let showSections = $derived(store.listCards.some((card) => sectionOf(card) !== 'main'));
+
+	function copiesIn(section: Section): number {
+		return store.listCards.reduce(
+			(total, card) => (sectionOf(card) === section ? total + card.LM_quantity : total),
+			0
+		);
+	}
 
 	let visibleListCards = $derived(filteredListCards.slice(0, visibleCount));
 	let hasMore = $derived(visibleCount < filteredListCards.length);
@@ -359,6 +365,7 @@
 		>
 			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.lists_import_modal_title()}</h2>
 			<p class="mb-3 text-sm text-slate-400">{m.lists_import_hint()}</p>
+			<VersionBeforeImport into="deck" held={store.uniqueCards} />
 			<textarea
 				bind:value={importText}
 				disabled={isImporting}
@@ -773,6 +780,7 @@
 			</div>
 		{/if}
 
+		{#if store.dbLoaded}<VersionLine />{/if}
 		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.listCards} /></div>
 
 		<!-- Card Grid -->
@@ -801,7 +809,18 @@
 				</div>
 			{:else}
 				<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-					{#each visibleListCards as { card, owned, missing } (card.id)}
+					{#each visibleListCards as { card, owned, missing }, i (listKey(card))}
+						{#if showSections && (i === 0 || sectionOf(visibleListCards[i - 1].card) !== sectionOf(card))}
+							<h3
+								class="col-span-full mt-2 text-sm font-semibold tracking-wide text-slate-300"
+								data-testid="section-heading"
+							>
+								{m.section_heading({
+									name: sectionName(sectionOf(card)),
+									count: copiesIn(sectionOf(card))
+								})}
+							</h3>
+						{/if}
 						<CardListCard
 							{card}
 							{owned}
@@ -810,6 +829,7 @@
 							onAddToCollection={handleAddSingleToCollection}
 							onIncrement={handleIncrementQuantity}
 							onDecrement={handleDecrementQuantity}
+							onMove={handleMoveCard}
 							disabled={store.dbMode === 'none'}
 						/>
 					{/each}

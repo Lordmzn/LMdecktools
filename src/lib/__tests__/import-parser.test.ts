@@ -181,7 +181,7 @@ describe('parsePlainText', () => {
 		const result = parsePlainText(text);
 		expect(result.cards).toEqual([
 			{ quantity: 4, name: 'Lightning Bolt' },
-			{ quantity: 2, name: 'Mystical Dispute' }
+			{ quantity: 2, name: 'Mystical Dispute', section: 'sideboard' }
 		]);
 	});
 
@@ -212,7 +212,7 @@ describe('parsePlainText line forms (#114)', () => {
 	it('reads the 4x quantity form', () => {
 		expect(only('4x Lightning Bolt')).toEqual([{ quantity: 4, name: 'Lightning Bolt' }]);
 		expect(only('4X Lightning Bolt')).toEqual([{ quantity: 4, name: 'Lightning Bolt' }]);
-		expect(only('SB: 2x Negate')).toEqual([{ quantity: 2, name: 'Negate' }]);
+		expect(only('SB: 2x Negate')).toEqual([{ quantity: 2, name: 'Negate', section: 'sideboard' }]);
 	});
 
 	it('keeps an x that belongs to the name', () => {
@@ -231,9 +231,39 @@ describe('parsePlainText line forms (#114)', () => {
 		]);
 	});
 
-	it("drops Moxfield's foil marker after the printing", () => {
+	it("reads Moxfield's foil marker after the printing (#121)", () => {
 		expect(only('1 Sol Ring (C21) 263 *F*')).toEqual([
-			{ quantity: 1, name: 'Sol Ring', setCode: 'C21', collectorNumber: '263' }
+			{ quantity: 1, name: 'Sol Ring', setCode: 'C21', collectorNumber: '263', foil: true }
+		]);
+		expect(only('1 Sol Ring *F*')).toEqual([{ quantity: 1, name: 'Sol Ring', foil: true }]);
+		expect(only('1 Sol Ring (Foil)')).toEqual([{ quantity: 1, name: 'Sol Ring', foil: true }]);
+		expect(only('1 Atraxa *CMDR* *F*')).toEqual([
+			{ quantity: 1, name: 'Atraxa', foil: true, section: 'commander' }
+		]);
+	});
+
+	it('puts cards in the section whose header they follow (#121)', () => {
+		const result = parsePlainText(
+			'Commander\n1 Krenko\n\nDeck\n4 Bolt\n\nSIDEBOARD:\n2 Smash\n// Main (1)\n1 Shock'
+		);
+		expect(result.warnings).toEqual([]);
+		expect(result.cards.map((c) => [c.name, c.section])).toEqual([
+			['Krenko', 'commander'],
+			['Bolt', undefined],
+			['Smash', 'sideboard'],
+			['Shock', undefined]
+		]);
+	});
+
+	it('reads the foil and section columns of a CSV (#121)', () => {
+		const result = parseCSV(
+			'Count,Name,Foil,Board\n4,Bolt,,mainboard\n1,Bolt,foil,sideboard\n1,Krenko,etched,commander\n1,Shock,false,'
+		);
+		expect(result.cards).toEqual([
+			{ quantity: 4, name: 'Bolt' },
+			{ quantity: 1, name: 'Bolt', foil: true, section: 'sideboard' },
+			{ quantity: 1, name: 'Krenko', foil: true, section: 'commander' },
+			{ quantity: 1, name: 'Shock' }
 		]);
 	});
 

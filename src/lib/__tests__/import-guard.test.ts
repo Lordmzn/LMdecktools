@@ -84,10 +84,10 @@ describe('parseImportFile — foreign files are refused', () => {
 		expect(() => parseImportFile(junk)).toThrow(/Unrecognised file format/);
 	});
 
-	it('rejects an export format version this build does not know', () => {
+	it('says a newer format needs an update of the app, not of the file (#121)', () => {
 		const data = encode({ app: APP_NAME, version: '9.9', cardLists: [{ name: 'Deck' }] });
 
-		expect(() => parseImportFile(data)).toThrow(/version 9\.9/);
+		expect(() => parseImportFile(data)).toThrow(/newer version of the app/);
 	});
 
 	it('rejects a document that names another application', () => {
@@ -109,7 +109,7 @@ describe('parseImportFile — foreign files are refused', () => {
 	it('rejects a document written by a schema this build predates', () => {
 		const data = documentExport({ app: APP_NAME, version: '99', lists: [{ name: 'Deck' }] });
 
-		expect(() => parseImportFile(data)).toThrow(/version 99/);
+		expect(() => parseImportFile(data)).toThrow(/newer version of the app/);
 	});
 
 	it('rejects the retired 1.0 snapshot format', () => {

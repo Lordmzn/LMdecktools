@@ -267,6 +267,20 @@ needs a phone, a Dropbox account and an afternoon — not a simulation.
 
 ### Document topology
 
+> **Format 3 (#121)** changed how entries are keyed. The key is
+> `<scryfall id>[:f]` in the collection and `<scryfall id>[:f][:s|:c]` in a deck:
+> `f` for a foil, `s` for the sideboard, `c` for the commander. A non-foil card in
+> the main deck is still the bare id. The id, the finish and the section are
+> stored in the key only, so an entry cannot disagree with its own key, and a
+> stored card is some 40 bytes smaller for not repeating the id.
+> `src/lib/card-entry.ts` is the one place that builds and reads keys.
+>
+> `meta.schema_version` is the format number. Files, share envelopes and tab
+> messages all state it. A newer one is refused before anything is written; an
+> older one is copied to `safetyCopy:<n>` in the device-local metadata and then
+> converted by `upgradeDocument()`. Samples of every released format are in
+> `src/lib/__tests__/fixtures/`.
+
 One long-lived document, one stable `guid`, mutated in place:
 
 ```

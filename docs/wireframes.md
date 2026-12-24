@@ -35,6 +35,9 @@ Principle 3.
   [ 1 copy   ]      warning state — brass, --color-warning
 ```
 
+In the desktop app, until a device has synced, **Connect a phone** sits here and
+opens the Devices tab.
+
 Three rules it must follow:
 
 - **Never green, and never a checkmark.** There is no "Synced ✓" state anywhere
@@ -311,6 +314,10 @@ Action-button fills are `bg-danger-solid`, the orange primary, and
 `bg-success-solid`, all with `text-slate-950` labels — see
 [Feedback Colours](#feedback-colours).
 
+**Foils** are their own card in the grid, with a "FOIL" pill on the art. The
+quantity editor has a Foil checkbox that moves the copies to the other finish. In
+the search results, a printing made in foil has a second "Foil" button (#121).
+
 **Empty states:**
 
 - No DB: "No database selected. Click 'Choose DB' to get started."
@@ -346,16 +353,68 @@ Action-button fills are `bg-danger-solid`, the orange primary, and
 +------------------------------------------------------------------+
 ```
 
+**Sections and foils (#121):** under each card, a section menu (Commander, Main
+deck, Sideboard) and a Foil toggle. Changing either moves the copies. Once a deck
+uses more than the main section, the grid gets a heading with a count per section.
+
 **Ownership check params:**
 
 - Card Matching `Generic`: any reprint of that card name in the collection counts
-- Card Matching `Specific`: only the exact printing (same Scryfall ID) counts
+- Card Matching `Specific`: only the exact printing (same Scryfall ID) counts. A foil row needs a foil; a non-foil row also accepts a spare foil
+- Every owned copy is counted once, across printings, main deck and sideboard
 - Language `Any`: card language is ignored when checking ownership
 - Language `Strict`: collection card must have the same language as the list card
 
 **Empty states:**
 
 - No cards in list: "No cards in list yet. Search and add cards from the left panel."
+
+---
+
+### Versions (#122)
+
+The same line above the cards of a deck and above the collection, because a
+version holds both:
+
+```
+| 3 cards changed since “Before Friday night”.  [Save a version] [Versions] |
+```
+
+With a suggestion it becomes a brass notice, never a pop-up:
+
+```
+| 34 cards changed since “Before Friday night”.            |
+| Last edit: 9d ago.  [Save a version] [Versions] [Not now] |
+```
+
+The dialog behind both buttons:
+
+```
++----------------------------------------------------------+
+| Versions                                        [Close]  |
+| A version holds the collection and every deck.           |
+|----------------------------------------------------------|
+| [ Name (optional)            ]  [Save a version]         |
+| 3 cards changed since “Before Friday night”.             |
+| Collection                                               |
+|   Opt             DOM 60                         0 → 1   |
+| Burn                                                     |
+|   Lightning Bolt  LEA 161                        4 → 0   |
+|                                                          |
+| Saved versions                                           |
+| +------------------------------------------------------+ |
+| | Before Friday night              24 Dec 2026, 10:44  | |
+| | [Restore everything]                                 | |
+| | Going back to this version would change:             | |
+| | Burn                                                 | |
+| |   Lightning Bolt  LEA 161                    0 → 4   | |
+| |   [Restore only this deck] [Keep as a separate deck] | |
+| +------------------------------------------------------+ |
++----------------------------------------------------------+
+```
+
+Restoring over unsaved changes asks first: save them then restore, restore
+without saving, or cancel.
 
 ---
 
@@ -400,7 +459,7 @@ Five-tab toolbar: **[In-browser DB]** **[File DB]** **[Cache]** **[Import]** **[
 
 The **File DB** tab is not rendered at all where the File System Access API is missing (Firefox, and every browser on iOS/macOS Safari); the In-browser DB tab says why, next to the download/restore controls that replace it there.
 
-Planned tabs, from `docs/durability-convergence-transport.md`: **Copies** (the panel behind the header counter) and **Pair** (QR pairing). Both are described at the end of this section.
+Planned tabs, from `docs/durability-convergence-transport.md`: **Copies** (the panel behind the header counter), described at the end of this section.
 
 Auto-load: If the user has previously connected to the local DB, the app auto-loads it on startup (no modal needed). The preference is stored in IndexedDB metadata.
 
@@ -496,6 +555,93 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 +----------------------------------------------------------+
 ```
 
+### Desktop app: the Folder tab (#92)
+
+Replaces "In-browser DB". The File DB, Copies and browser storage parts are not
+shown, because the data is already in ordinary files.
+
+```
+| [Folder] [Cache] [Import] [Export]                       |
+|                                                          |
+| Your decks are files in this folder                      |
+| /Users/ada/Documents/LM Deck Tools                       |
+| [ Show folder ]  [ Use another folder ]                  |
+|                                                          |
+| In this folder: lists, cards, collection                 |
+```
+
+A folder that is missing, a save that failed, or files that cannot be read show
+as a brass notice under the top of every page, with the file, the reason and the
+line, and [ Try again ] [ Show folder ].
+
+### Desktop app: updates (#125)
+
+The footer of the window has "Check for updates" where the website links to the
+download page. It opens:
+
+```
+| Updates                                                   |
+| Version 0.2.0 is available.                               |
+| This is version 0.1.0. The download is 14.2 MB.           |
+| What changed, and why                                     |
+| Before the update a copy of your decks and collection is  |
+| put aside in the folder. Then the app closes and opens    |
+| again.                                                    |
+|                      [ Close ]  [ Download and install ]  |
+```
+
+Then a progress bar, and "Installing". A failure says which: no release, GitHub out of
+reach, a wrong signature, or something else, which goes to the journal.
+
+### Devices tab (#11, #124)
+
+Left, the desktop app. Right, a phone or any other browser. The camera is asked
+for only when [ Scan the code ] is pressed. In a browser the QR code's own address
+(`/decktools/#p=…`) opens this tab and connects.
+
+```
+| Mac                           |   | iPhone                        |
+| This device                   |   | This device                   |
+| iPhone                        |   | Mac                           |
+| Connected. Everything here    |   | Last seen 3 days ago. Changes |
+| is on it too.      [ Remove ] |   | made here since then are not  |
+|                               |   | on it.             [ Remove ] |
+|                               |   | Laptop                        |
+|                               |   | Last seen 9 days ago. Newer   |
+|                               |   | changes may not be on it.     |
+|                               |   |                    [ Remove ] |
+|                               |   |                               |
+| Connect a phone               |   | Connect to the desktop app    |
+| On the phone, open LM Deck    |   | In the desktop app, open      |
+| Tools, then Devices, and scan |   | Devices and choose Connect a  |
+| this code.                    |   | phone.                        |
+|        [ QR code ]            |   | [ Scan the code ] [ Use a photo ]
+| The code lets one device in,  |   | Or paste the code             |
+| once.                         |   | [ ................ ] [Connect]|
+| [ Copy the code ] [ Close ]   |   |                               |
+```
+
+Once a device has synced, the header counts devices ("2 devices") and opens this
+tab, and the Copies tab lists only the files saved from this device.
+
+### Changed on two devices (#123)
+
+A brass notice at the top of every page counts the open questions, and the card
+itself shows both numbers ("3 / 4?"). [ Answer ] opens:
+
+```
+| Changed on two devices                          [ Close ] |
+| Everything else has synced. An answer here counts on      |
+| every device.                                             |
+|                                                           |
+| Lightning Bolt                                            |
+| Burn · LEA 161. Was 2                                     |
+| [ 3 Mac ]  [ 4 this device ]  [ 5 both changes ]          |
+```
+
+A deck renamed twice offers both names. A deck deleted on one side and edited on
+the other offers to keep it or delete it.
+
 ### Planned tabs
 
 All from `docs/durability-convergence-transport.md`. Nothing here is built.
@@ -522,20 +668,6 @@ All from `docs/durability-convergence-transport.md`. Nothing here is built.
 |   Persistent: granted / not granted                      |
 |   Using 84.2 MB of ~2.1 GB available                     |
 |                                                          |
-| === PAIR TAB ===                                         |
-|                                                          |
-| +------------------------------------------------------+ |
-| |            [ QR code, 55-100 bytes ]                 | |
-| |                                                      | |
-| |  Or read this to the other device:                   | |
-| |  [ hK3m...  80-140 chars ]         [Copy]            | |
-| +------------------------------------------------------+ |
-| [ Scan the other device ]                                |
-|                                                          |
-| Both devices need a camera, or one of you types the code. |
-| Works on a shared local network only — nothing is sent    |
-| through any server, so there is nothing to fall back to.  |
-| One scan per session.                                     |
 ```
 
 **Import preview must state the operation, not just the file.** Same bytes, two

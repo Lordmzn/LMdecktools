@@ -18,6 +18,9 @@ pnpm run format       # Prettier --write
 pnpm test             # Run unit/component tests (Vitest)
 pnpm test:watch       # Vitest in watch mode
 pnpm test:ui          # Vitest browser UI
+pnpm run desktop      # Desktop app in development (needs Rust; Linux also needs WebKitGTK)
+pnpm run desktop:build # Desktop installers for the system it runs on
+pnpm run desktop:test # Rust tests of src-tauri/
 pnpm test:e2e         # Playwright E2E tests (starts a dev server and, for pwa.spec.ts, a built preview)
 ```
 
@@ -68,7 +71,7 @@ The v5 → v6 upgrade drops the `card_lists` and `collection` stores. It reads t
 
 ### Install Context & Preview Mode
 
-`src/lib/install-context.ts` decides, once per session, **which app this is** (#87): `installed` (Home Screen icon or desktop PWA — `display-mode: standalone` or `navigator.standalone`), `ios-browser` (neither, and iOS), or `browser` (everything else). iOS detection is `maxTouchPoints > 1` plus a platform check, because iPadOS reports itself as a Mac. Every function takes an injected environment so the rules are testable without a browser.
+`src/lib/install-context.ts` decides, once per session, **which app this is** (#87): `desktop` (the desktop app's window, #92), `installed` (Home Screen icon or desktop PWA — `display-mode: standalone` or `navigator.standalone`), `ios-browser` (neither, and iOS), or `browser` (everything else). iOS detection is `maxTouchPoints > 1` plus a platform check, because iPadOS reports itself as a Mac. Every function takes an injected environment so the rules are testable without a browser.
 
 An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in-memory database that dies with the tab. This is not a nicety. Storage on iOS is isolated per browser _and per Home Screen icon_ with nothing crossing between, so a collection typed into the Safari tab is invisible from the installed app — indistinguishable from data loss, and caused by following the install instructions in the wrong order. Prompt timing cannot fix it; the only fix is that the tab never writes.
 
@@ -90,7 +93,7 @@ Deck **import** additionally contacts one third-party deck site on explicit user
 
 ### Card Fields & Facts Cache
 
-A stored card is a **whitelist**, defined once in `src/lib/card-fields.ts` (#84): `id`, `name`, `set`, `collector_number`, `lang`, `mana_cost`, `type_line`, `is_foil`, plus the one quantity the user authored (`quantity_owned` / `LM_quantity`). Everything else Scryfall returns — `image_uris`, `card_faces`, `legalities`, `prices`, `all_parts`, oracle text — is an immutable third-party fact, refetchable from `/cards/collection`, and goes to `card_facts` instead: local, never exported, outside `clearDatabase()`, the same rationale as the image cache.
+A stored card is a **whitelist**, defined once in `src/lib/card-fields.ts` (#84): `id`, `name`, `set`, `collector_number`, `lang`, `mana_cost`, `type_line`, `is_foil`, plus a deck row's `section` and the one quantity the user authored (`quantity_owned` / `LM_quantity`). Everything else Scryfall returns — `image_uris`, `card_faces`, `legalities`, `prices`, `all_parts`, oracle text — is an immutable third-party fact, refetchable from `/cards/collection`, and goes to `card_facts` instead: local, never exported, outside `clearDatabase()`, the same rationale as the image cache.
 
 This is not a style preference. Records used to carry the whole Scryfall object, once per collection entry _and_ once per list, which made a 1,000-card database a **7.1 MB** `.yjs` file that the linked-file autosave rewrote whole on every single add — 22× larger than it needed to be, and the same 22× would land on every P2P first sync under #11.
 
@@ -138,7 +141,7 @@ Two things to know before touching any of it: **never reach for a raw Tailwind h
 
 ### Routing
 
-SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/diagnostics` (linked from the footer, not the main nav).
+SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/desktop` (the desktop app's download page) and `/diagnostics`, both linked from the footer rather than the main nav.
 
 `src/routes/+layout.ts` sets `prerender = true` (every route is prerendered to real HTML — this is not an SPA-fallback setup) and `trailingSlash = 'always'`. The trailing slash makes the static adapter emit `collection/index.html` instead of `collection.html`, so any plain static host serves every route without rewrite rules. Don't remove it without adding host-side rewrites — `/collection` 404s on a dumb file server otherwise.
 
@@ -214,10 +217,17 @@ Three files: `src/routes/manifest.webmanifest/+server.ts`, `src/service-worker.t
 ```
 ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
-├── collection    Y.Map<scryfall_id, Y.Map>   quantity_owned + whitelist
-└── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
-                       cards: Y.Map<scryfall_id, Y.Map>  LM_quantity + whitelist
+├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
+├── versions      Y.Map<version id, Y.Map>    name, saved_at, contents? (#122)
+├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
+                       cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
+├── clashes       Y.Map    questions for the user, by what they are about (#123)
+└── devices       Y.Map<device id, { name, kind, seen }>   (#11, #124)
 ```
+
+**An entry is a printing, a finish and (in a deck) a section** (#121). `src/lib/card-entry.ts` owns the key: `<scryfall id>[:f]` in the collection, `<scryfall id>[:f][:s|:c]` in a deck. Compare, look up and `{#each}` by `collectionKey()` / `listKey()`, **never by `card.id`**: two entries can share an id. The id, `is_foil` and `section` are stored in the key only. Card facts are still per printing, keyed by the bare id.
+
+**The format number** is `DOC_SCHEMA_VERSION`, stated by every file, share envelope and tab message. A newer format is refused before anything is written (`NewerFormatError`, `store.newerFormat`), an older one is copied aside and converted (`settleFormat()` → `upgradeDocument()`). To change the format: bump it, teach `upgradeDocument()` the step, add `fixtures/format-<n>.*`, never regenerate the old fixtures, and never reuse a field name for a new meaning.
 
 `docs/persistent-ydoc.md` settles the model and `docs/durability-convergence-transport.md` settles what sits on top — durability, transports, and the decision to keep Yjs at all. **Read both before changing anything here**; several attractive-looking shortcuts are refuted in them with measurements. What a change to this area has to respect:
 
@@ -244,6 +254,64 @@ ydoc (guid: stable per database lineage)
 | Different guid — a friend's file, a compacted lineage | **union** — `merge.ts`, `max()` quantities | no, never                 |
 
 Same bytes, different results, so **the UI has to say which** — `MergePreview.operation` drives that line in `MergePreviewModal.svelte`. Removals are reported explicitly rather than netted off: they are the one class of change the app could never produce before, so the one users will not expect.
+
+### The Desktop App (#92)
+
+`src-tauri/` puts the same static build in a window. The design is `docs/desktop-app.md`. On the desktop the document lives in an ordinary folder, by default `Documents/LM Deck Tools`, and `lmdecktools-doc` is never opened:
+
+```
+Decks/<name>.json      one per deck, one card per line
+Collection.json
+.data/document.ydelta  the whole Y.Doc: the source of truth
+.data/files.json       the text last seen in each file ("the index")
+```
+
+- **Rust is thin, TypeScript decides.** `src-tauri/src/folder.rs` only replaces files safely. What a file means is `src/lib/desktop/deck-files.ts` and `folder-sync.ts`, which know neither Tauri nor Svelte and are tested against `MemoryBackend`. `src/lib/desktop/backend.ts` is the only module that calls Tauri.
+- **A hand edit is found by comparing with the index**, and applied with `compareThreeWay()` (`three-way.ts`) so it does not undo an edit made in the app meanwhile.
+- **Every write names the text it replaces.** If the disk holds anything else, nothing is written and the file is read first.
+- **The index only means something together with the document it was saved with.** Used with an empty document it makes every deck look deleted, and the files would be removed. `openDocument()` drops it when the document is missing or unreadable, and the decks are rebuilt from the files.
+- **A file that cannot be read is never written or removed**, and the app keeps its own copy of the deck. `FolderNotice.svelte` says what is wrong.
+- **A folder that has vanished is not recreated.** It may be on a disk that is not connected.
+- The build keeps the `/decktools` base and goes to `build-desktop/decktools/`, chosen by the `TAURI_ENV_PLATFORM` variable that Tauri sets.
+- Branch on `store.folder` in the UI, and on `isDesktop()` below the store.
+- A window does not open links, download, or remember a language by itself: see `on_new_window` in `src-tauri/src/lib.rs`, `triggerDownload()` and `src/lib/desktop/window.ts`. Quitting closes the window first, so the last edit is saved.
+- A new outside host has to be added to the `csp` in `src-tauri/tauri.conf.json` as well as to `docs/project-vision.md` §5.5.
+
+### Desktop Releases (#125)
+
+`docs/deployment.md` § Desktop releases has the procedure. `src-tauri/src/update.rs` asks GitHub only when "Check for updates" is pressed, and downloads only after the size was shown.
+
+- **The version is the one in `src-tauri/Cargo.toml`**, and `src-tauri/CHANGELOG.md` needs a section for it that says why each thing changed.
+- `scripts/desktop-release.ts` writes `latest.json` with the size of each download, which Tauri's own tools leave out.
+- Never commit the private update key, and never turn `requireSignedVersion` off.
+- The window's page asks Rust for all of it, so the `csp` has no entry for GitHub.
+
+### Saved Versions (#122)
+
+`src/lib/versions.ts` is the pure half (encoding, changes part by part and card by card, when to suggest a version); the store functions are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
+
+- **A version holds everything**: the collection and every deck. Going back can be all of it, or one deck or the collection (`restoreVersion(version, target)`).
+- **The document lists every version, but carries the contents of only some**: the latest, which "changed since" compares with, and any that no desktop has taken over yet. A browser without a desktop therefore keeps them all, and a phone hands its own over by syncing.
+- **On the desktop, `collectVersions()` moves them into git** in `.history/` (`src-tauri/src/history.rs`, libgit2 built in) and then drops the contents of all but the latest. One commit holds `Collection.json` and `Decks/<id>.json`. Git only stores: changes are always computed on cards.
+- **The word git, and its vocabulary, never reach the UI.**
+- When to suggest is device-local (`versionNotes` in the metadata store). A transport that applies another device's change sets `versionNotes.changedElsewhere`.
+- Entries with a `target`, and commits with an `Of:` line, are versions of a single deck from test builds. They are skipped.
+
+### Pairing, Sync and Clashes (#11, #123)
+
+A phone (or any browser) syncs with the desktop app over the local network, after one QR scan. The design is in `docs/desktop-app.md`.
+
+- **The desktop listens, the web page calls.** `src-tauri/src/pairing.rs` holds the connection and `identity.rs` says who is let in; neither knows what is sent. `src/lib/sync/dial.ts` writes the desktop's half of the WebRTC exchange itself, which is why nothing has to travel back and no server is needed. Never configure a STUN or TURN server.
+- **From there both sides run the same code**: `links.ts` (who is paired, connecting again), `session.ts` (one connection), `wire.ts` (messages in pieces), `clashes.ts` and `devices.ts` (what goes in the document). All of it is tested without a network.
+- **`links.follow()` comes before anything slow.** The desktop starts talking as soon as the phone is let in, and whatever arrives before a session listens is lost.
+- **Only the leader tab connects**, and only a document that is kept: never preview mode.
+- **A clash is two edits whose authors had not seen each other**, read from the Yjs history rather than from clocks or from comparing copies. Everything else is settled without asking. Do not add a rule that lets one side win quietly.
+- **Open questions are records in the document** (`clashes`), and answered ones stay as `{ answer }`, because that is how two different answers given while apart are noticed.
+- **The first sync of two unrelated databases** keeps the older one's lineage: the other device takes it over (`adoptDocument()`), after a safety copy, and adds what it had.
+- **A device writes only its own line** in the `devices` map, at most every five minutes, because each write travels to every device. `store.otherDevices` joins that map with the pairings of this device, which is what the Devices tab lists (#124). Deleting a line ends the pairing on the computer that holds it (`onDeviceRemoved()`).
+- **`store.copyCount` counts devices once one has synced**, and files before that. A file that was imported is never counted. No text may say that data is safe on a device: "last seen" is all the app knows.
+- **The desktop says goodbye** (`bye`) before it closes a connection. A phone's connection checks are answered by whoever has the port, so a connection that just stops looks alive to the phone, and a name that ended is never answered again.
+- Pairings, the device key and the last shared counts live in the metadata store of `LMdecktools` and never sync.
 
 ### Restore Validation
 

@@ -210,17 +210,17 @@ test.describe('Card Lists', () => {
 			page.locator('[data-testid="list-cards"]').getByAltText('Lightning Bolt')
 		).toBeVisible();
 
-		// The decrement button (−) doubles as "Remove from list" at qty=1, which is
-		// now also its accessible name — the glyph alone was a tooltip-only label,
-		// and a tooltip is not a label a phone or a screen reader ever sees (#76).
-		// Still via evaluate: on a hover-capable pointer this stepper is the small
-		// pill floating on the card art.
-		await page
-			.locator('[data-testid="list-cards"] div.group')
-			.first()
-			.getByRole('button', { name: 'Remove from list' })
-			.evaluate((btn) => (btn as HTMLElement).click());
+		// Real clicks, on the pill that floats on the card art: the layer with the
+		// card's other buttons lies over it, and once swallowed every one of them.
+		const card = page.locator('[data-testid="list-cards"] div.group').first();
+		await card.getByRole('button', { name: 'Increase quantity' }).click();
+		await card.getByRole('button', { name: 'Increase quantity' }).click();
+		await expect(card.getByText('3×')).toBeVisible();
+		await card.getByRole('button', { name: 'Decrease quantity' }).click();
+		await expect(card.getByText('2×')).toBeVisible();
 
+		// The X takes the card out, however many copies there are.
+		await card.getByRole('button', { name: 'Remove card' }).click();
 		await expect(page.getByText('No cards in list yet')).toBeVisible();
 	});
 
@@ -348,6 +348,41 @@ test.describe('Card Lists', () => {
 		await expect(
 			page.locator('[data-testid="list-cards"]').getByAltText('Lightning Bolt')
 		).toBeVisible();
+	});
+
+	test('foils and sections are entries of their own (#121)', async ({ page }) => {
+		await page.route('**/api.scryfall.com/cards/search**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ data: [{ ...MOCK_NAMED_BOLT, finishes: ['nonfoil', 'foil'] }] })
+			})
+		);
+		await setupWithDB(page);
+		await spaGoto(page, '/card-lists');
+
+		await page.getByRole('button', { name: 'Add Cards' }).click();
+		await addCardViaSearch(page);
+		await page
+			.getByTestId('card-add-foil-btn')
+			.first()
+			.evaluate((b: HTMLElement) => b.click());
+		await page.locator('button[title="Close"]').click();
+
+		const list = page.getByTestId('list-cards');
+		await expect(list.getByAltText('Lightning Bolt')).toHaveCount(2);
+		await expect(list.getByTestId('foil-badge')).toHaveCount(1);
+		await expect(list.getByTestId('section-heading')).toHaveCount(0);
+
+		await list.getByLabel('Section').first().selectOption('sideboard');
+		await expect(list.getByTestId('section-heading')).toHaveText([
+			'Main deck (1)',
+			'Sideboard (1)'
+		]);
+
+		await page.getByRole('button', { name: 'Export' }).click();
+		await expect(page.getByTestId('export-text')).toContainText('Sideboard');
+		await expect(page.getByTestId('export-text')).toContainText('*F*');
 	});
 
 	test('exporting a list as text', async ({ page }) => {

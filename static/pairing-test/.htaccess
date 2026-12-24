@@ -1,6 +1,0 @@
-# The app's own .htaccess turns the camera off for every page. The scanner on
-# this test page needs it, so this folder alone turns it back on.
-<IfModule mod_headers.c>
-	Header set Permissions-Policy "geolocation=(), microphone=(), camera=(self), interest-cohort=()"
-	Header set X-Robots-Tag "noindex"
-</IfModule>

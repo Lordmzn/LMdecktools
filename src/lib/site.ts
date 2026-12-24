@@ -22,6 +22,12 @@ export const SITE_URL = 'https://www.lordmzn.it';
  */
 export const BASE_PATH = '/decktools';
 
+/** Where the desktop app's releases are (#125). Each has the same file names. */
+export const DESKTOP_RELEASES = 'https://github.com/Lordmzn/LMdecktools/releases';
+
+/** Whether there is anything to download. The page says so while there is not. */
+export const DESKTOP_RELEASED = false;
+
 /** Absolute URL for an app path (locale prefix included, base excluded). */
 export function absoluteUrl(pathname: string): string {
 	return `${SITE_URL}${BASE_PATH}${pathname}`;

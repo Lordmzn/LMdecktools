@@ -3,6 +3,7 @@
  * Encapsulates all logic for linking, reading, writing, and polling a user-chosen file.
  */
 
+import { isDesktop } from './desktop/backend';
 import { getMetadata, putMetadata } from './db';
 
 // ==================== TYPES ====================
@@ -12,7 +13,9 @@ export type LinkedFileStatus = 'none' | 'active' | 'reconnect' | 'not-found' | '
 // ==================== FEATURE DETECTION ====================
 
 export function isFileSystemAccessSupported(): boolean {
-	return typeof window !== 'undefined' && 'showSaveFilePicker' in window;
+	// The desktop app keeps the data in files already (#92), and on Windows its
+	// window has this API too.
+	return typeof window !== 'undefined' && 'showSaveFilePicker' in window && !isDesktop();
 }
 
 // ==================== FILE PICKER & HANDLE STORAGE ====================

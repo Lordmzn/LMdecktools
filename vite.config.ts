@@ -12,6 +12,8 @@ export default defineConfig({
 			outdir: './src/lib/paraglide'
 		})
 	],
+	// Cargo writes thousands of files there, and none of them is part of a page.
+	server: { watch: { ignored: ['**/src-tauri/**', '**/build-desktop/**'] } },
 	// Component tests mount real components, which needs Svelte's client build —
 	// without the browser condition Vitest resolves the server build and `mount()`
 	// throws `lifecycle_function_unavailable`. Scoped to test runs so the dev

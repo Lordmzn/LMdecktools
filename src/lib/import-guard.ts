@@ -10,7 +10,7 @@
 
 import type { CardList, CollectionCard } from './db';
 import * as m from './paraglide/messages';
-import { DOC_SCHEMA_VERSION, readPayload } from './ydoc';
+import { DOC_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, readPayload } from './ydoc';
 import { isShareEnvelope, decodeUpdate } from './share-envelope';
 
 export const APP_NAME = 'LM Deck Tools';
@@ -19,12 +19,15 @@ export const APP_NAME = 'LM Deck Tools';
  * Payload versions this build can read.
  *
  * `1.0` was the snapshot format — a fresh `Y.Doc` per save, no history and no
- * lineage. `2` is the document (#47). The alpha owes no backward compatibility,
- * so 1.0 is gone rather than supported: a snapshot has no guid to adopt, and
- * pretending otherwise would produce a database that no other device could
- * ever sync with.
+ * lineage. A snapshot has no guid to adopt, and pretending otherwise would
+ * produce a database that no other device could ever sync with, so it is gone
+ * rather than supported. `2` is the document (#47), converted on the way in, and
+ * `3` is the current one (#121).
  */
-export const SUPPORTED_VERSIONS = [String(DOC_SCHEMA_VERSION)];
+export const SUPPORTED_VERSIONS = Array.from(
+	{ length: DOC_SCHEMA_VERSION - OLDEST_SCHEMA_VERSION + 1 },
+	(_, i) => String(OLDEST_SCHEMA_VERSION + i)
+);
 
 export interface ImportPayload {
 	format: 'json' | 'document';
@@ -87,6 +90,12 @@ function checkIdentity(app: string | null, version: string | null, hasKnownShape
 
 	if (app === null && !hasKnownShape) {
 		throw new ImportValidationError(m.import_error_not_an_export({ appName: APP_NAME }));
+	}
+
+	// Newer is not wrong, only ahead: the file is fine and the app is what has to
+	// change, so it gets its own words (#121).
+	if (version !== null && Number(version) > DOC_SCHEMA_VERSION) {
+		throw new ImportValidationError(m.import_error_newer_format());
 	}
 
 	if (version !== null && !SUPPORTED_VERSIONS.includes(version)) {

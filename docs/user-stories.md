@@ -27,6 +27,7 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 - **[done]** As a user, I want to sort my collection by name, quantity, or set, so that I can organize my view.
 - **[done]** As a user, I want to see an ownership badge ("Own: N") on search results, so that I know which cards I already have.
 - **[done]** As a user, I want to receive a toast notification when I add, remove, or update a card, so that I get feedback on my actions.
+- **[done]** As a user, I want foil and non-foil copies of a card counted separately, so that my collection says what I really own. _(#121)_
 
 ---
 
@@ -83,9 +84,20 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 - **[done]** As a user, I want to delete a card list with a confirmation step, so that I can remove lists I no longer need without accidentally losing data.
 - **[done]** As a user, I want to rename a card list by clicking its title and typing in place, so that I can correct or update the name without opening a separate dialog.
 - **[done]** As a user, I want an "Add all to collection" button on the card list view, so that I can bulk-add every card in the list to my collection in one action, incrementing existing quantities.
+- **[done]** As a user, I want each card in a deck to sit in the main deck, the sideboard or the commander slot, so that one card can be in two of them with separate counts. _(#121)_
+- **[done]** As a user, I want imports and exports to keep the sideboard, commander, foil and exact printing of each card, so that a deck survives the round trip. _(#121)_
 - **[done]** As a user, I want to compare two card lists to see what they have in common and what differs, so that I can identify overlap.
 
 ---
+
+## Saved Versions
+
+- As a user, I want to save a version of all my decks and my collection at any time, with or without a name, so that I can change it freely and still go back.
+- As a user, I want to see card by card what changed since the last version, so that I know what I would be saving or losing.
+- As a user, I want to open an old version, see how it differs from today, and restore everything, one deck or the collection, or keep a deck as a separate one, so that an experiment never costs me the deck I had.
+- As a user, I want to be offered to save unsaved changes before I restore a version or an import replaces a deck, so that going back is never a loss itself.
+- As a user, I want a quiet suggestion when my cards have changed a lot, or was left with unsaved changes, and a way to say "not now", so that I am reminded without being interrupted.
+- As a user, I want restoring a deck to leave my collection alone, and the other way round, so that the two histories never mix.
 
 ## Importing Lists from Elsewhere
 
@@ -159,20 +171,28 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 
 ## Cross-Device Sync
 
-- **[planned]** As a user, I want to scan a QR code shown by another of my devices, so that the two sync my collection and lists directly over the local network with no server involved at any point — not even for signaling. _(The QR carries the peer's location and its cryptographic identity; it replaces the signaling server rather than hiding it.)_
-- **[planned]** As a user, I want the app to ship with no STUN or TURN server configured, so that "no data passes through anyone else's infrastructure" is a property of the build and not a promise about configuration. _(Consequence: this works on a shared local network. Anywhere else it fails and says so, rather than quietly relaying through a third party.)_
-- **[planned]** As a user pairing two devices, I want to be told that both need a camera, so that I am not left halfway through an exchange that cannot complete. _(A one-way scan is not enough for a two-way handshake.)_
-- **[planned]** As a user whose device has no usable camera, I want to type, paste or read out a short code instead, so that pairing still works. _(80–140 characters — a first-class path, not a degraded mode.)_
-- **[planned]** As a user, I want concurrent edits from both devices reconciled without data loss and without a server arbitrating, so that I can edit offline on either device and let them settle it. _(Deletions propagate; quantities resolve to one device's number rather than being summed — see `docs/persistent-ydoc.md` Decision 1 for why summing is the wrong answer for a physical collection.)_
-- **[planned]** As a user, I want to be told what arrived from the other device — lists changed, cards added, cards removed, quantities changed — so that sync is legible instead of my collection silently changing. _(Removals especially: it is the one change the app has never been able to produce, so it is the one users will not expect.)_
-- **[planned]** As a user, I want each paired device to appear in my copy list with the time it was last heard from, so that pairing contributes to the durability picture rather than being a separate feature.
+- As a user, I want to scan one code shown by the desktop app, so that my phone and my computer sync my collection and decks directly over my network, now and every later time both are open.
+- As a user, I want no STUN or TURN server configured, so that "no data passes through anyone else's infrastructure" is a property of the build and not a promise. _(Consequence: this works on a shared local network. Anywhere else it fails and says so.)_
+- As a user whose device has no usable camera, I want to paste the code or use a photo of it, so that connecting still works.
+- As a user connecting two devices that both hold decks, I want both sets kept, with a safety copy made first, so that connecting never costs me a deck.
+- As a user, I want edits from both devices combined by themselves when they do not clash, so that I can edit offline on either one.
+- As a user who changed the same card, deck name or deck on two devices, I want to be asked which one counts, with the old value and both new ones, so that nothing I typed disappears without notice. _(The rest of the sync goes on meanwhile, and one answer counts everywhere.)_
+- As a user, I want to be told when a device needs an update before it can sync, so that I know why it stopped.
+- As a user, I want every app to list the devices that hold my decks and collection, with when each was last seen and whether newer changes are missing there, so that I know where my data really is. _(A phone also learns from the computer about a device it never met.)_
+- As a user, I want to remove a device from that list on any of my devices, so that one I lost or sold can no longer connect.
 
 ## Desktop App
 
-- **[planned]** As a user, I want a desktop version that keeps my data in an ordinary file in my own filesystem, so that the backup system I already run — Time Machine, File History, Backblaze, a NAS — covers my collection without my doing anything. _(IndexedDB is covered by none of them in restorable form. This is the strongest durability argument the project has and it requires no server.)_
-- **[planned]** As a desktop user, I want my data written continuously and silently to that file, so that I am not managing saves.
-- **[planned]** As a user, I want the desktop app to be an always-on peer on my home network, so that my phone has something to sync with that is actually there.
-- **[planned]** As a user, I want to download the desktop app directly from the project's own site, so that no app store sits between me and it. _(There is no iOS app and will not be one — see `project-vision.md` §5.4.)_
+- As a user, I want a desktop version that keeps my data in ordinary files in my own filesystem, so that the backup system I already run — Time Machine, File History, Backblaze, a NAS — covers my collection without my doing anything. _(IndexedDB is covered by none of them in restorable form. This is the strongest durability argument the project has and it requires no server.)_
+- As a desktop user, I want my data written continuously and silently to those files, so that I am not managing saves.
+- As a desktop user, I want each deck in its own readable file with one card per line, so that I can open, copy or edit it with any program and see the change in the app.
+- As a desktop user, I want to be told when a file cannot be read, and why, with my deck kept, so that a typing mistake never costs me a deck.
+- As a desktop user, I want to choose the folder my decks are kept in, so that it can sit where my backups or my other files are.
+- As a user, I want the desktop app to be the peer my phone syncs with whenever it is open, so that there is something to sync with that is actually there.
+- As a user, I want to download the desktop app directly from the project's own site, so that no app store sits between me and it. _(There is no iOS app and will not be one — see `project-vision.md` §5.4.)_
+- As a desktop user, I want to be told what my system will show the first time I open the app, so that a warning does not look like something went wrong.
+- As a desktop user, I want to check for updates with a button, and see the version, the size and the reasons for the changes before anything is downloaded, so that nothing happens on my connection without my say.
+- As a desktop user, I want a copy of my data put aside before an update, and an update without the right signature refused, so that updating cannot cost me my decks.
 
 ---
 

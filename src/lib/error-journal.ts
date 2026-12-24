@@ -16,6 +16,8 @@ export const ERROR_CATEGORIES = [
 	'scryfall-api',
 	'indexeddb',
 	'linked-file',
+	'sync',
+	'update',
 	'import',
 	'unhandled',
 	'unknown'

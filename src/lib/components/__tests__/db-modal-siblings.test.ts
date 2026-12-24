@@ -86,8 +86,5 @@ describe('sibling import', () => {
 		expect(store.savedCardLists.map((l) => l.name)).toEqual(
 			expect.arrayContaining(['From MacBook', "Friend's Deck"])
 		);
-		expect(store.copyRegistryEntries.map((e) => e.id)).toEqual(
-			expect.arrayContaining(['sibling:MacBook.ydelta', 'sibling:friend.ydelta'])
-		);
 	});
 });
