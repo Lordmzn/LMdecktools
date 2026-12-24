@@ -602,6 +602,12 @@ async function resolveFileCards(lines: FileCard[]) {
 }
 
 /** Save what is not in the files yet. The window waits for this before it closes. */
+/** Write what is still waiting, and keep a copy apart from it, before the app is replaced (#125). */
+export async function prepareForUpdate(current: string): Promise<void> {
+	await saveFolder();
+	if (doc) await keepInFolder(`before-update-from-${current}.ydelta`, documentUpdate());
+}
+
 export async function saveFolder(): Promise<void> {
 	await folderSync?.flush();
 }

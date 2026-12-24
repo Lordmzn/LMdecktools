@@ -253,8 +253,8 @@ also requires its own signature on every update, separate from the Apple and
 Windows ones.
 
 This fits the rule against background requests in `project-vision.md` §5.5. Its
-table of contacted hosts gains one entry when the button ships. That host sees an
-internet address, but no deck data.
+table of contacted hosts has an entry for it. That host sees an internet address, but
+no deck data. How a release is made is in `deployment.md`.
 
 ## Data format: what to break now (#121)
 

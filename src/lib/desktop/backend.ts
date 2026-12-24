@@ -88,6 +88,34 @@ export async function onFolderChanged(changed: () => void): Promise<() => void> 
 	return listen('folder-changed', changed);
 }
 
+/** The answer to "Check for updates" (#125). */
+export interface UpdateCheck {
+	current: string;
+	/** Null when this is the newest version. */
+	update: { version: string; size: number | null } | null;
+}
+
+/** How it goes wrong: `src-tauri/src/update.rs` says which, and the page puts it in words. */
+export interface UpdateError {
+	kind: 'no-release' | 'offline' | 'signature' | 'failed';
+	message: string;
+}
+
+export const updateBackend = {
+	check: (): Promise<UpdateCheck> => call('update_check'),
+	download: async (onProgress: (received: number) => void): Promise<void> => {
+		const { listen } = await import('@tauri-apps/api/event');
+		const stop = await listen<number>('update-progress', ({ payload }) => onProgress(payload));
+		try {
+			await call('update_download');
+		} finally {
+			stop();
+		}
+	},
+	/** The new version starts in place of this one, so this only returns by failing. */
+	install: (): Promise<void> => call('update_install')
+};
+
 /** What a phone's connection tells the page (#11). */
 export type PairingNotice =
 	| { type: 'open'; id: number; key: string; label: string; first: boolean }

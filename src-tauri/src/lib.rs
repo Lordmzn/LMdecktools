@@ -8,10 +8,12 @@ mod folder;
 mod history;
 mod identity;
 mod pairing;
+mod update;
 
 use commands::AppState;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
+use update::UpdateState;
 
 /// The app is built to be served from here, on the website and in this window.
 const BASE_PATH: &str = "decktools/";
@@ -29,7 +31,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .manage(UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             commands::folder_open,
             commands::folder_choose,
@@ -49,6 +53,9 @@ pub fn run() {
             commands::pairing_forget,
             commands::computer_name,
             commands::save_as,
+            update::update_check,
+            update::update_download,
+            update::update_install,
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]

@@ -178,8 +178,11 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 - As a desktop user, I want each deck in its own readable file with one card per line, so that I can open, copy or edit it with any program and see the change in the app.
 - As a desktop user, I want to be told when a file cannot be read, and why, with my deck kept, so that a typing mistake never costs me a deck.
 - As a desktop user, I want to choose the folder my decks are kept in, so that it can sit where my backups or my other files are.
-- **[planned]** As a user, I want the desktop app to be an always-on peer on my home network, so that my phone has something to sync with that is actually there.
-- **[planned]** As a user, I want to download the desktop app directly from the project's own site, so that no app store sits between me and it. _(There is no iOS app and will not be one — see `project-vision.md` §5.4.)_
+- As a user, I want the desktop app to be the peer my phone syncs with whenever it is open, so that there is something to sync with that is actually there.
+- As a user, I want to download the desktop app directly from the project's own site, so that no app store sits between me and it. _(There is no iOS app and will not be one — see `project-vision.md` §5.4.)_
+- As a desktop user, I want to be told what my system will show the first time I open the app, so that a warning does not look like something went wrong.
+- As a desktop user, I want to check for updates with a button, and see the version, the size and the reasons for the changes before anything is downloaded, so that nothing happens on my connection without my say.
+- As a desktop user, I want a copy of my data put aside before an update, and an update without the right signature refused, so that updating cannot cost me my decks.
 
 ---
 

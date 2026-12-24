@@ -565,6 +565,25 @@ A folder that is missing, a save that failed, or files that cannot be read show
 as a brass notice under the top of every page, with the file, the reason and the
 line, and [ Try again ] [ Show folder ].
 
+### Desktop app: updates (#125)
+
+The footer of the window has "Check for updates" where the website links to the
+download page. It opens:
+
+```
+| Updates                                                   |
+| Version 0.2.0 is available.                               |
+| This is version 0.1.0. The download is 14.2 MB.           |
+| What changed, and why                                     |
+| Before the update a copy of your decks and collection is  |
+| put aside in the folder. Then the app closes and opens    |
+| again.                                                    |
+|                      [ Close ]  [ Download and install ]  |
+```
+
+Then a progress bar, and "Installing". A failure says which: no release, GitHub out of
+reach, a wrong signature, or something else, which goes to the journal.
+
 ### Devices tab (#11, #124)
 
 Left, the desktop app. Right, a phone or any other browser. The camera is asked

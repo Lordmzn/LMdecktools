@@ -1,0 +1,137 @@
+# Builds the desktop app for Mac and Windows (#125).
+#
+# A tag `desktop-v<version>` makes a draft release. Publishing the draft by hand is
+# what makes it the download on the site and the answer to "Check for updates", so
+# it can be tried on real computers first.
+#
+# Started by hand, it only builds the installers and attaches them to the run.
+# See "Desktop releases" in docs/deployment.md.
+name: Desktop app
+
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: mac
+            runner: macos-latest
+            target: universal-apple-darwin
+            bundles: app,dmg
+          - system: windows
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+    runs-on: ${{ matrix.runner }}
+    env:
+      # The library brings these files along, so no assembler has to be installed.
+      AWS_LC_SYS_PREBUILT_NASM: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - run: pnpm install
+
+      # An app built without the key could be installed, but never updated.
+      - name: Check the version and the update key
+        if: github.ref_type == 'tag'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -1)
+          if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but src-tauri/Cargo.toml says $version"
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing"
+            exit 1
+          fi
+          if ! node -e "process.exit(require('./src-tauri/tauri.conf.json').plugins.updater.pubkey ? 0 : 1)"; then
+            echo "::error::plugins.updater.pubkey in src-tauri/tauri.conf.json is empty"
+            exit 1
+          fi
+
+      - name: Add the other Mac chip
+        if: matrix.system == 'mac'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - run: pnpm run desktop:test
+
+      - name: Build the installer
+        if: github.ref_type != 'tag'
+        run: pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Build the installer and the signed update
+        if: github.ref_type == 'tag'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: >-
+          pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          --config '{"bundle":{"createUpdaterArtifacts":true}}'
+
+      # The names stay the same in every release, so the links on the site do too.
+      - name: Collect the files
+        run: |
+          mkdir out
+          cd src-tauri/target/${{ matrix.target }}/release/bundle
+          out=$GITHUB_WORKSPACE/out
+          if [ "${{ matrix.system }}" = mac ]; then
+            cp dmg/*.dmg "$out/LM-Deck-Tools-mac.dmg"
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              cp macos/*.app.tar.gz "$out/LM-Deck-Tools-mac.app.tar.gz"
+              cp macos/*.app.tar.gz.sig "$out/LM-Deck-Tools-mac.app.tar.gz.sig"
+            fi
+          else
+            cp nsis/*-setup.exe "$out/LM-Deck-Tools-windows.exe"
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              cp nsis/*-setup.exe.sig "$out/LM-Deck-Tools-windows.exe.sig"
+            fi
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: out/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - run: node scripts/desktop-release.ts out
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
+          --title "Desktop app ${GITHUB_REF_NAME#desktop-v}" --notes-file out/changes.md
+          out/latest.json out/LM-Deck-Tools-mac.dmg
+          out/LM-Deck-Tools-mac.app.tar.gz out/LM-Deck-Tools-windows.exe

@@ -38,6 +38,7 @@
 		indexeddb: 'border-cat-violet/30 bg-cat-violet/10 text-cat-violet',
 		'linked-file': 'border-cat-parchment/30 bg-cat-parchment/10 text-cat-parchment',
 		sync: 'border-cat-parchment/30 bg-cat-parchment/10 text-cat-parchment',
+		update: 'border-cat-steel/30 bg-cat-steel/10 text-cat-steel',
 		import: 'border-cat-sea/30 bg-cat-sea/10 text-cat-sea',
 		unhandled: 'border-cat-rose/30 bg-cat-rose/10 text-cat-rose',
 		unknown: 'border-cat-stone/30 bg-cat-stone/10 text-cat-stone'

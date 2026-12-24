@@ -6,6 +6,7 @@
 	 * own half of that.
 	 */
 	import { onDestroy, onMount } from 'svelte';
+	import { base } from '$app/paths';
 	import {
 		invitePhone,
 		logAppError,
@@ -300,7 +301,14 @@
 				{/if}
 			{:else}
 				<h3 class="text-lg font-semibold text-slate-100">{m.devices_connect_computer()}</h3>
-				<p class="text-slate-300">{m.devices_connect_computer_steps()}</p>
+				<p class="text-slate-300">
+					{m.devices_connect_computer_steps()}
+					<a
+						href="{base}/desktop/"
+						class="text-orange-400 underline underline-offset-2 hover:text-orange-300"
+						>{m.devices_get_desktop()}</a
+					>
+				</p>
 				{#if scanning}
 					<video
 						bind:this={video}

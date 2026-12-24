@@ -587,7 +587,7 @@ working.
 - [x] Tauri shell around the existing SvelteKit build (S1, #92)
 - [x] Readable files, silent writes, file watching (#92)
 - [x] Pairing on the desktop side (#11)
-- [ ] Direct download + signing/notarisation for macOS and Windows
+- [ ] Direct download for macOS and Windows, without paid signing (#125): built, waiting for the first release
 - **Exit:** the anchor holds a real file that the user's own backup covers
 
 **M0 through M3 are done.** M4 (peer transport) is built too. The downloads of M5 remain (#125).

@@ -17,6 +17,7 @@ export const ERROR_CATEGORIES = [
 	'indexeddb',
 	'linked-file',
 	'sync',
+	'update',
 	'import',
 	'unhandled',
 	'unknown'

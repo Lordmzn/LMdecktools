@@ -166,6 +166,7 @@ Absolute Privacy is a claim about *where data goes*, so the set of hosts this ap
 | `cards.scryfall.io` | Card images (first load only; cached thereafter) | The image URL |
 | `archidekt.com/api` | Only when the user pastes an Archidekt deck URL and confirms the import | The deck ID in that URL |
 | `github.com` | Only when the user selects entries on /diagnostics and confirms "Open GitHub issue" | The selected error entries, shown verbatim in a preview first — a new tab opens on GitHub's issue form, which the user can still edit or abandon |
+| `github.com` and the hosts it sends downloads from (`*.githubusercontent.com`) | Desktop app only, when the user presses "Check for updates", and again when they accept the download (#125) | Nothing beyond the request itself |
 
 Collection contents, card lists, and the linked file are never transmitted to any of them — a card name leaves the device only because resolving it is the whole point of the request. No analytics, no automatic error reporting, no fonts or scripts from a CDN: the build is fully self-hosted and static. The error journal behind /diagnostics (#30) is written to local IndexedDB and stays there; reporting one is a navigation the user initiates, having read exactly what it carries, not a background upload.
 

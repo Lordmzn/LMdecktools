@@ -4797,3 +4797,355 @@ export const db_first_sync_copy_title = () => `Copy from before the first sync`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const db_first_sync_copy_body = (params) => `Made on ${params.date}, just before the decks and cards of the other device were added.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const footer_desktop = () => `Desktop app`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_get_desktop = () => `Get the desktop app`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_check = () => `Check for updates`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_title = () => `Updates`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_checking = () => `Asking GitHub for the newest version…`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_none = (params) => `Version ${params.version} is the newest.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_available = (params) => `Version ${params.version} is available.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_current = (params) => `This is version ${params.version}.`
+
+
+/**
+ * @param {{ size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size = (params) => `The download is ${params.size}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size_unknown = () => `The size of the download is not stated.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_changes = () => `What changed, and why`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_what_happens = () => `Before the update a copy of your decks and collection is put aside in the folder. Then the app closes and opens again.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_install = () => `Download and install`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_again = () => `Try again`
+
+
+/**
+ * @param {{ received: NonNullable<unknown>, size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading = (params) => `Downloading: ${params.received} of ${params.size}`
+
+
+/**
+ * @param {{ received: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading_unknown = (params) => `Downloading: ${params.received}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_progress = () => `Download progress`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_installing = () => `Installing. The app opens again by itself.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_no_release = () => `No released version was found.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_offline = () => `GitHub could not be reached.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_signature = () => `The download does not carry the right signature, so it was not installed. Nothing has changed.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_other = () => `The update did not work. This version keeps running, and the details are on the diagnostics page.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_title = () => `Desktop App · LM Deck Tools`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_description = () => `LM Deck Tools for Mac and Windows: your Magic decks and collection as ordinary files in a folder, synced with your phone over your own network.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_title = () => `The desktop app`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_intro = () => `The same app in a window of its own, with your decks in an ordinary folder instead of the browser's storage.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_files = () => `Each deck is a readable file, covered by the backups of your computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_sync = () => `It syncs with your phone over your own network after one scan, with no server and no account.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_versions = () => `It keeps every version you save of a deck.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_not_released = () => `The first version is not out yet. The downloads will be here.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_mac = () => `Download for Mac`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_windows = () => `Download for Windows`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_mac = () => `For Macs with Apple or Intel chips.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_windows = () => `For 64-bit Windows 10 and 11.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_first_opening = () => `The first time`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_1 = () => `Opening the app shows that Apple could not check it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_2 = () => `System Settings, under Privacy & Security, then has a button "Open Anyway" next to its name.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_3 = () => `After that it opens like any other app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_1 = () => `Windows shows "Windows protected your PC". "More info" reveals the button "Run anyway".`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_2 = () => `With Smart App Control turned on, Windows 11 refuses the app and offers no such button.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_mac = () => `The first time a phone connects, macOS asks whether the app may find devices on your network. It may ask again after an update.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_windows = () => `The first time a phone connects, the Windows firewall may ask whether to let the app receive connections.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_why_warnings = () => `Both systems warn about apps whose maker has not paid for a certificate. This one has not. Its whole source code is public.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_updates = () => `The app never looks for updates by itself. "Check for updates" at the bottom of its window does, and shows the size before it downloads anything.`

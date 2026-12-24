@@ -45,11 +45,14 @@ Features that conflict with these principles (cloud sync, social feeds, price tr
 - Export/import card lists and collections as text, CSV, or JSON
 - Merge imports with existing data or replace entirely
 
-Planned, and designed in `docs/durability-convergence-transport.md`: installable
-as an app (which is what keeps data alive on iOS, where Safari deletes site
-storage after 7 idle days), sharing your collection through the OS share sheet,
-and a desktop build that keeps your data in a real file your existing
-backups already cover.
+### Desktop App
+
+- A window for Mac and Windows that keeps each deck as a readable file in an ordinary folder
+- Syncs with your phone over your own network after one scan of a code, with no server
+- Asks which edit counts when two devices changed the same card
+- Lists the devices that hold your decks, and when each was last seen
+
+Not released yet. It is designed in `docs/desktop-app.md`.
 
 ## Tech Stack
 

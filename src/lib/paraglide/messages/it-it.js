@@ -4797,3 +4797,355 @@ export const db_first_sync_copy_title = () => `Copia di prima della prima sincro
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const db_first_sync_copy_body = (params) => `Creata il ${params.date}, subito prima di aggiungere i mazzi e le carte dell'altro dispositivo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const footer_desktop = () => `App per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_get_desktop = () => `Scarica l'app per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_check = () => `Controlla aggiornamenti`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_title = () => `Aggiornamenti`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_checking = () => `Chiedo a GitHub qual è l'ultima versione…`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_none = (params) => `La versione ${params.version} è la più recente.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_available = (params) => `È disponibile la versione ${params.version}.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_current = (params) => `Questa è la versione ${params.version}.`
+
+
+/**
+ * @param {{ size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size = (params) => `Il download è di ${params.size}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_size_unknown = () => `La dimensione del download non è indicata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_changes = () => `Che cosa cambia, e perché`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_what_happens = () => `Prima dell'aggiornamento una copia dei mazzi e della collezione viene messa da parte nella cartella. Poi l'app si chiude e si riapre.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_install = () => `Scarica e installa`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_again = () => `Riprova`
+
+
+/**
+ * @param {{ received: NonNullable<unknown>, size: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading = (params) => `Download in corso: ${params.received} di ${params.size}`
+
+
+/**
+ * @param {{ received: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_downloading_unknown = (params) => `Download in corso: ${params.received}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_progress = () => `Avanzamento del download`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_installing = () => `Installazione in corso. L'app si riapre da sola.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_no_release = () => `Non è stata trovata nessuna versione pubblicata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_offline = () => `Non è stato possibile raggiungere GitHub.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_signature = () => `Il download non ha la firma giusta, quindi non è stato installato. Non è cambiato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const update_error_other = () => `L'aggiornamento non è riuscito. Questa versione continua a funzionare e i dettagli sono nella pagina di diagnostica.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_title = () => `App per computer · LM Deck Tools`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_meta_description = () => `LM Deck Tools per Mac e Windows: i tuoi mazzi e la collezione di Magic come normali file in una cartella, sincronizzati con il telefono sulla tua rete.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_title = () => `L'app per computer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_intro = () => `La stessa app in una finestra tutta sua, con i mazzi in una normale cartella invece che nella memoria del browser.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_files = () => `Ogni mazzo è un file leggibile, incluso nei backup del computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_sync = () => `Si sincronizza con il telefono sulla tua rete dopo una sola scansione, senza server e senza account.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_point_versions = () => `Conserva ogni versione di un mazzo che salvi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_not_released = () => `La prima versione non è ancora uscita. I download saranno qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_mac = () => `Scarica per Mac`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_download_windows = () => `Scarica per Windows`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_mac = () => `Per Mac con chip Apple o Intel.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_needs_windows = () => `Per Windows 10 e 11 a 64 bit.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_first_opening = () => `La prima volta`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_1 = () => `All'apertura il Mac dice che Apple non ha potuto verificare l'app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_2 = () => `In Impostazioni di Sistema, alla voce Privacy e sicurezza, compare allora il pulsante "Apri comunque" accanto al suo nome.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_mac_step_3 = () => `Da quel momento si apre come qualsiasi altra app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_1 = () => `Windows mostra "PC protetto da Windows". "Ulteriori informazioni" fa comparire il pulsante "Esegui comunque".`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_windows_step_2 = () => `Se il Controllo intelligente delle app è attivo, Windows 11 rifiuta l'app e non offre quel pulsante.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_mac = () => `La prima volta che un telefono si collega, macOS chiede se l'app può trovare dispositivi sulla tua rete. Può chiederlo di nuovo dopo un aggiornamento.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_sync_windows = () => `La prima volta che un telefono si collega, il firewall di Windows può chiedere se l'app può ricevere connessioni.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_why_warnings = () => `Entrambi i sistemi avvisano quando chi ha fatto un'app non ha pagato per un certificato. In questo caso è così. Tutto il codice sorgente è pubblico.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const desktop_updates = () => `L'app non cerca mai aggiornamenti da sola. Lo fa "Controlla aggiornamenti" in fondo alla finestra, che mostra la dimensione prima di scaricare qualsiasi cosa.`

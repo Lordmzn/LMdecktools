@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
+	import UpdateModal from '$lib/components/UpdateModal.svelte';
+	import { store } from '$lib/store.svelte';
 	import * as m from '$lib/paraglide/messages';
+
+	let checking = $state(false);
 </script>
 
 <footer class="mt-12 border-t border-orange-500/[0.06] px-4 py-8">
@@ -44,6 +48,21 @@
 
 			<div class="flex flex-col items-center gap-y-2 md:items-end">
 				<ul class="flex flex-wrap items-center gap-x-6 gap-y-2">
+					<li>
+						{#if store.installContext === 'desktop'}
+							<button
+								onclick={() => (checking = true)}
+								class="tap-target text-sm text-slate-400 transition-colors hover:text-orange-300"
+								>{m.update_check()}</button
+							>
+						{:else}
+							<a
+								href="{base}/desktop/"
+								class="tap-target text-sm text-slate-400 transition-colors hover:text-orange-300"
+								>{m.footer_desktop()}</a
+							>
+						{/if}
+					</li>
 					<li>
 						<a
 							href="{base}/diagnostics/"
@@ -140,3 +159,7 @@
 		</div>
 	</div>
 </footer>
+
+{#if checking}
+	<UpdateModal onclose={() => (checking = false)} />
+{/if}

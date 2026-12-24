@@ -127,7 +127,7 @@ Two things to know before touching any of it: **never reach for a raw Tailwind h
 
 ### Routing
 
-SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/diagnostics` (linked from the footer, not the main nav).
+SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/desktop` (the desktop app's download page) and `/diagnostics`, both linked from the footer rather than the main nav.
 
 `src/routes/+layout.ts` sets `prerender = true` (every route is prerendered to real HTML — this is not an SPA-fallback setup) and `trailingSlash = 'always'`. The trailing slash makes the static adapter emit `collection/index.html` instead of `collection.html`, so any plain static host serves every route without rewrite rules. Don't remove it without adding host-side rewrites — `/collection` 404s on a dumb file server otherwise.
 
@@ -262,6 +262,15 @@ Collection.json
 - Branch on `store.folder` in the UI, and on `isDesktop()` below the store.
 - A window does not open links, download, or remember a language by itself: see `on_new_window` in `src-tauri/src/lib.rs`, `triggerDownload()` and `src/lib/desktop/window.ts`. Quitting closes the window first, so the last edit is saved.
 - A new outside host has to be added to the `csp` in `src-tauri/tauri.conf.json` as well as to `docs/project-vision.md` §5.5.
+
+### Desktop Releases (#125)
+
+`docs/deployment.md` § Desktop releases has the procedure. `src-tauri/src/update.rs` asks GitHub only when "Check for updates" is pressed, and downloads only after the size was shown.
+
+- **The version is the one in `src-tauri/Cargo.toml`**, and `src-tauri/CHANGELOG.md` needs a section for it that says why each thing changed.
+- `scripts/desktop-release.ts` writes `latest.json` with the size of each download, which Tauri's own tools leave out.
+- Never commit the private update key, and never turn `requireSignedVersion` off.
+- The window's page asks Rust for all of it, so the `csp` has no entry for GitHub.
 
 ### Saved Versions (#122)
 
