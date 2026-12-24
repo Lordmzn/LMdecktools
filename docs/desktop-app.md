@@ -81,6 +81,11 @@ tell them apart, it compares both devices with the state they last shared.
 A clash shows the last shared count and both new ones, for example "was 2,
 desktop 3, phone 4". The answer can be 3, 4, or 5 if both changes were real.
 
+Nobody has to compare whole copies for this. Every change in the document knows
+which changes its author had already seen, so two edits clash exactly when neither
+device had seen the other's. That holds with three devices too, and an edit made
+after seeing the other one is settled without a question.
+
 An open clash does not hold up the rest of the sync. Both counts stay visible on
 both devices until it is answered on either one. The card cases were tested on
 the current sync engine, 100 runs each:
@@ -89,7 +94,14 @@ the current sync engine, 100 runs each:
 - A later answer on the phone reached the desktop and closed the clash.
 - Two different answers given while apart became a new question.
 
-Deck renames and deletions are designed but not tested.
+Deck renames and deletions follow the same rules, and a deck that comes back is
+rebuilt with the cards it had. The automatic tests repeat all of this with random
+edits on two devices. A hand edit of a file that clashes with one made in the app
+asks the same question, with "the file" as one of the answers.
+
+The open questions are records in the document (`clashes`), so they travel with
+each sync. An answered one stays as a small record, because that is what lets two
+different answers given while apart be noticed.
 
 ## Pairing with one scan (#11)
 
@@ -100,8 +112,7 @@ can listen for connections, which a web page cannot. The technique is
 [known from libp2p](https://blog.libp2p.io/libp2p-webrtc-browser-to-server).
 
 Tested on 24 December 2026 with a real iPhone and Mac over home Wi-Fi, with no
-server in between. How it works, and the full results, are in
-[`spikes/pairing-test/README.md`](../spikes/pairing-test/README.md).
+server in between, before the app was built on it:
 
 | Check | Result |
 | --- | --- |
@@ -111,6 +122,25 @@ server in between. How it works, and the full results, are in
 | 428 KB sent each way, the size of a 2,000-card collection | Undamaged, in 0.4 seconds |
 | A phone that was never paired | Refused |
 | Found the Mac by a fixed local name, without its address | Passed from the Home Screen icon. Not tried from the tabs. |
+
+How it works:
+
+- **The desktop keeps** a UDP port, a certificate, a connection password and a local
+  name for good. The code carries them with the current addresses, so nothing has
+  to travel back to the desktop before the two can connect.
+- **The phone checks the desktop** by the certificate's fingerprint, which is in
+  the code. **The desktop checks the phone** by a signature. The phone's key cannot
+  be copied out of its browser.
+- **The code admits one device, once.** It stops working when the app closes.
+- **The local name is a random identifier.** The Mac's ordinary name failed, because
+  Safari looks up a `.local` name for a direct connection only if it is one.
+- **The code opens the web app.** Scanned with the camera app it opens the Devices
+  tab and connects. On an iPhone that opens the browser, not the Home
+  Screen icon, so the app has its own scanner and accepts a photo or pasted text.
+- **At the first sync** the older of the two databases is kept as the shared one and
+  the other's decks and collection are added to it, after a safety copy. Two decks
+  with the same name become one with the higher count of each card, and nothing is
+  removed.
 
 What remains:
 

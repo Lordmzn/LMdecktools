@@ -205,8 +205,10 @@ ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
 ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
 ├── versions      Y.Map<version id, Y.Map>    target, name, saved_at, cards? (#122)
-└── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
+├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
                        cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
+├── clashes       Y.Map    questions for the user, by what they are about (#123)
+└── devices       Y.Map<device id, { name, kind, seen }>   (#11, #124)
 ```
 
 **An entry is a printing, a finish and (in a deck) a section** (#121). `src/lib/card-entry.ts` owns the key: `<scryfall id>[:f]` in the collection, `<scryfall id>[:f][:s|:c]` in a deck. Compare, look up and `{#each}` by `collectionKey()` / `listKey()`, **never by `card.id`**: two entries can share an id. The id, `is_foil` and `section` are stored in the key only. Card facts are still per printing, keyed by the bare id.
@@ -270,6 +272,20 @@ Collection.json
 - **The word git, and its vocabulary, never reach the UI.**
 - Restoring keeps the deck's name and touches nothing else. Decks and collection are independent.
 - When to suggest is device-local (`versionNotes` in the metadata store). A transport that applies another device's change sets `versionNotes.synced[target]`.
+
+### Pairing, Sync and Clashes (#11, #123)
+
+A phone (or any browser) syncs with the desktop app over the local network, after one QR scan. The design is in `docs/desktop-app.md`.
+
+- **The desktop listens, the web page calls.** `src-tauri/src/pairing.rs` holds the connection and `identity.rs` says who is let in; neither knows what is sent. `src/lib/sync/dial.ts` writes the desktop's half of the WebRTC exchange itself, which is why nothing has to travel back and no server is needed. Never configure a STUN or TURN server.
+- **From there both sides run the same code**: `links.ts` (who is paired, connecting again), `session.ts` (one connection), `wire.ts` (messages in pieces), `clashes.ts` and `devices.ts` (what goes in the document). All of it is tested without a network.
+- **`links.follow()` comes before anything slow.** The desktop starts talking as soon as the phone is let in, and whatever arrives before a session listens is lost.
+- **Only the leader tab connects**, and only a document that is kept: never preview mode.
+- **A clash is two edits whose authors had not seen each other**, read from the Yjs history rather than from clocks or from comparing copies. Everything else is settled without asking. Do not add a rule that lets one side win quietly.
+- **Open questions are records in the document** (`clashes`), and answered ones stay as `{ answer }`, because that is how two different answers given while apart are noticed.
+- **The first sync of two unrelated databases** keeps the older one's lineage: the other device takes it over (`adoptDocument()`), after a safety copy, and adds what it had.
+- **A device writes only its own line** in the `devices` map, at most every five minutes, because each write travels to every device.
+- Pairings, the device key and the last shared counts live in the metadata store of `LMdecktools` and never sync.
 
 ### Restore Validation
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
-	import { cardFactsOf } from '$lib/store.svelte';
+	import { cardFactsOf, store } from '$lib/store.svelte';
+	import ClashBadge from '$lib/components/ClashBadge.svelte';
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
-	import { SECTIONS, sectionOf, type Section } from '$lib/card-entry';
+	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
 	import * as m from '$lib/paraglide/messages';
 
@@ -78,6 +79,7 @@
 		</div>
 
 		{#if card.is_foil}<FoilBadge />{/if}
+		<ClashBadge list={store.currentCardListId} entry={listKey(card)} />
 
 		<!-- Flip Button for DFCs -->
 		{#if isDFC}

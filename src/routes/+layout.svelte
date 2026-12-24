@@ -7,6 +7,7 @@
 	import PreviewBanner from '$lib/components/PreviewBanner.svelte';
 	import NewerFormatBanner from '$lib/components/NewerFormatBanner.svelte';
 	import FolderNotice from '$lib/components/FolderNotice.svelte';
+	import ClashesNotice from '$lib/components/ClashesNotice.svelte';
 	import FirstRunCopyNudge from '$lib/components/FirstRunCopyNudge.svelte';
 	import { i18n } from '$lib/i18n';
 	import { ParaglideJS } from '@inlang/paraglide-sveltekit';
@@ -209,6 +210,8 @@
 		{#if store.folder}
 			<FolderNotice folder={store.folder} />
 		{/if}
+
+		<ClashesNotice />
 
 		<Header />
 

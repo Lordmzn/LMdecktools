@@ -161,13 +161,14 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 
 ## Cross-Device Sync
 
-- **[planned]** As a user, I want to scan a QR code shown by another of my devices, so that the two sync my collection and lists directly over the local network with no server involved at any point — not even for signaling. _(The QR carries the peer's location and its cryptographic identity; it replaces the signaling server rather than hiding it.)_
-- **[planned]** As a user, I want the app to ship with no STUN or TURN server configured, so that "no data passes through anyone else's infrastructure" is a property of the build and not a promise about configuration. _(Consequence: this works on a shared local network. Anywhere else it fails and says so, rather than quietly relaying through a third party.)_
-- **[planned]** As a user pairing two devices, I want to be told that both need a camera, so that I am not left halfway through an exchange that cannot complete. _(A one-way scan is not enough for a two-way handshake.)_
-- **[planned]** As a user whose device has no usable camera, I want to type, paste or read out a short code instead, so that pairing still works. _(80–140 characters — a first-class path, not a degraded mode.)_
-- **[planned]** As a user, I want concurrent edits from both devices reconciled without data loss and without a server arbitrating, so that I can edit offline on either device and let them settle it. _(Deletions propagate; quantities resolve to one device's number rather than being summed — see `docs/persistent-ydoc.md` Decision 1 for why summing is the wrong answer for a physical collection.)_
-- **[planned]** As a user, I want to be told what arrived from the other device — lists changed, cards added, cards removed, quantities changed — so that sync is legible instead of my collection silently changing. _(Removals especially: it is the one change the app has never been able to produce, so it is the one users will not expect.)_
-- **[planned]** As a user, I want each paired device to appear in my copy list with the time it was last heard from, so that pairing contributes to the durability picture rather than being a separate feature.
+- As a user, I want to scan one code shown by the desktop app, so that my phone and my computer sync my collection and decks directly over my network, now and every later time both are open.
+- As a user, I want no STUN or TURN server configured, so that "no data passes through anyone else's infrastructure" is a property of the build and not a promise. _(Consequence: this works on a shared local network. Anywhere else it fails and says so.)_
+- As a user whose device has no usable camera, I want to paste the code or use a photo of it, so that connecting still works.
+- As a user connecting two devices that both hold decks, I want both sets kept, with a safety copy made first, so that connecting never costs me a deck.
+- As a user, I want edits from both devices combined by themselves when they do not clash, so that I can edit offline on either one.
+- As a user who changed the same card, deck name or deck on two devices, I want to be asked which one counts, with the old value and both new ones, so that nothing I typed disappears without notice. _(The rest of the sync goes on meanwhile, and one answer counts everywhere.)_
+- As a user, I want to be told when a device needs an update before it can sync, so that I know why it stopped.
+- As a user, I want to remove a device, so that one I lost or sold can no longer connect.
 
 ## Desktop App
 

@@ -2193,22 +2193,6 @@ export const db_share_error = () => `Could not open the share sheet.`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_button = () => `Pair a device`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_caption = () => `Coming soon — pairing another device over a local connection.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_copies_first_run_title = () => `One copy so far.`
 
 
@@ -4269,3 +4253,491 @@ export const versions_before_import_collection = () => `This import changes the 
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_saved_first = () => `Version saved.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_devices = () => `Devices`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_this_device = () => `This device`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_starting = () => `Connecting…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_syncing = () => `Syncing…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_synced = () => `Connected. Everything here is on it too.`
+
+
+/**
+ * @param {{ time: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_away = (params) => `Last synced ${params.time}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_never = () => `Not synced yet.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_behind = () => `Changes made here since then are not on it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_removed = () => `This connection was ended on that device. A new code brings it back.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_here = () => `Sync is paused: this app is older than the one there.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_there = () => `Sync is paused: the app there is older than this one.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove = () => `Remove`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove_confirm = (params) => `${params.name} keeps its own copy, but stops syncing until it scans a new code.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_none = () => `No other device is connected yet.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_limits = () => `Devices sync directly with each other, while the app is open on both and they are on the same network. Nothing goes through a server.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_first_sync = () => `The first time, the decks and cards of both devices are put together. Where both have the same card, the higher count is kept.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_phone = () => `Connect a phone`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_steps = () => `On the phone, open LM Deck Tools, then Devices, and scan this code. On an iPhone, use the app from the Home Screen icon.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_once = () => `The code lets one device in, once.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_label = () => `QR code to connect a phone`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_copy_code = () => `Copy the code`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_code_copied = () => `Code copied`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connected_new = (params) => `${params.name} is connected.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_listen_failed = () => `This computer cannot be reached: another program may be using its connection.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer = () => `Connect to the desktop app`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer_steps = () => `In the desktop app, open Devices and choose Connect a phone. It shows the code to scan here.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan = () => `Scan the code`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_stop = () => `Stop the camera`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_photo = () => `Use a photo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_label = () => `Or paste the code`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_connect = () => `Connect`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connecting = () => `Connecting…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_code = () => `That is not a code from the desktop app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_photo = () => `No code was found in that photo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_camera = () => `The camera did not start. A photo of the code or its text works too.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_unreachable = () => `The computer did not answer. The usual reasons are a different network, a guest Wi-Fi that keeps devices apart, or a firewall on the computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_used = () => `This code has already been used or replaced. The desktop app shows a new one.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_refused = () => `The computer answered, but the connection could not be completed.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_other_tab = () => `Another tab of this app is handling the connections.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_title = () => `This browser tab keeps nothing`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_body = () => `On an iPhone or iPad only the app on the Home Screen can keep decks, and it cannot see this tab. The same code works there, scanned or pasted.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_one = (params) => `${params.count} change needs an answer: two devices changed the same thing.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_other = (params) => `${params.count} changes need an answer: two devices changed the same things.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_open = () => `Answer`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_title = () => `Changed on two devices`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_intro = () => `Everything else has synced. An answer here counts on every device.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_in_collection = () => `Collection`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_foil = () => `foil`
+
+
+/**
+ * @param {{ value: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was = (params) => `Was ${params.value}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was_none = () => `Was not there`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck_name = () => `Name of the deck`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck = () => `Deck`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_removed = () => `Leave it out`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_delete_deck = () => `Delete the deck`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_keep_deck = (params) => `Keep the deck (${params.count} cards)`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_both = () => `both changes`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_file = () => `the file`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_other = () => `another device`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_badge_title = () => `Changed on two devices. Open to answer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_done = () => `Every change has been answered.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_now = () => `as it is now`

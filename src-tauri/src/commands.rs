@@ -17,6 +17,8 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{
     folder::{hide, Folder, Remove, Replace, TextFile},
     history::{History, Version},
+    identity::Identity,
+    pairing::{Pairing, PeerId},
 };
 
 const FOLDER_NAME: &str = "LM Deck Tools";
@@ -28,6 +30,7 @@ const SETTLE: Duration = Duration::from_millis(300);
 #[derive(Default)]
 pub struct AppState {
     open: Mutex<Option<OpenFolder>>,
+    pairing: Mutex<Option<Pairing>>,
 }
 
 struct OpenFolder {
@@ -39,6 +42,17 @@ struct OpenFolder {
 }
 
 impl AppState {
+    fn pairing(&self) -> MutexGuard<'_, Option<Pairing>> {
+        self.pairing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn with_pairing<T>(&self, task: impl FnOnce(&Pairing) -> T) -> Result<T, String> {
+        let pairing = self.pairing();
+        Ok(task(pairing.as_ref().ok_or("pairing has not started")?))
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<OpenFolder>> {
         self.open
             .lock()
@@ -262,6 +276,83 @@ pub fn history_read(state: State<'_, AppState>, id: String) -> Result<Option<Str
     state.with_history(|history| history.read(&id))
 }
 
+fn pairing_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    Ok(dir.join("pairing.json"))
+}
+
+/// Whether any phone is paired. Asked before starting, because listening makes
+/// the system ask the person about the local network.
+#[tauri::command(async)]
+pub fn pairing_wanted(app: AppHandle) -> Result<bool, String> {
+    let path = pairing_path(&app)?;
+    if !path.exists() {
+        return Ok(false);
+    }
+    let identity = Identity::load(&path).map_err(|e| e.to_string())?;
+    Ok(!identity.phones().is_empty())
+}
+
+/// Listen for phones. Starting again ends the connections there were: the page
+/// that knew about them is gone.
+#[tauri::command(async)]
+pub fn pairing_start(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut pairing = state.pairing();
+    *pairing = None;
+    let window = app.clone();
+    let started = Pairing::start(&pairing_path(&app)?, computer_name(), move |notice| {
+        let _ = window.emit("pairing", notice);
+    });
+    *pairing = Some(started.map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// What the QR code says, after the address of the web app.
+#[tauri::command(async)]
+pub fn pairing_invite(state: State<'_, AppState>) -> Result<String, String> {
+    state.with_pairing(Pairing::invite)
+}
+
+#[tauri::command(async)]
+pub fn pairing_send(state: State<'_, AppState>, id: PeerId, bytes: String) -> Result<(), String> {
+    let bytes = decode(&bytes)?;
+    state.with_pairing(|pairing| pairing.send(id, bytes))
+}
+
+#[tauri::command(async)]
+pub fn pairing_close(state: State<'_, AppState>, id: PeerId) -> Result<(), String> {
+    state.with_pairing(|pairing| pairing.close(id))
+}
+
+#[tauri::command(async)]
+pub fn pairing_forget(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<(), String> {
+    let forgotten = match state.pairing().as_ref() {
+        Some(pairing) => pairing.forget(key),
+        None => Identity::load(&pairing_path(&app)?).and_then(|mut id| id.forget(&key)),
+    };
+    forgotten.map_err(|e| e.to_string())
+}
+
+/// What its owner calls this computer.
+#[tauri::command(async)]
+pub fn computer_name() -> String {
+    #[cfg(target_os = "macos")]
+    let name = std::process::Command::new("scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok());
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").ok();
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let name = fs::read_to_string("/etc/hostname").ok();
+    name.map(|name| name.trim().to_owned()).unwrap_or_default()
+}
+
 /// A download, as a desktop app does it. False when the person changes their mind.
 #[tauri::command(async)]
 pub fn save_as(app: AppHandle, name: String, content: String) -> Result<bool, String> {
@@ -276,4 +367,8 @@ pub fn save_as(app: AppHandle, name: String, content: String) -> Result<bool, St
 
 fn decode(text: &str) -> Result<Vec<u8>, String> {
     BASE64_STANDARD.decode(text).map_err(|e| e.to_string())
+}
+
+pub fn as_base64<S: serde::Serializer>(bytes: &[u8], to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_str(&BASE64_STANDARD.encode(bytes))
 }

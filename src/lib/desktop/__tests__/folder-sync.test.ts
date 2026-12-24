@@ -159,9 +159,10 @@ describe('reading hand edits', () => {
 		setListCardQuantity(doc, burn, BOLT.id, 2);
 		edit('Decks/Burn.json', '"count": 4', '"count": 3');
 		await sync.folderChanged();
-		expect(clashes).toEqual([
+		expect(clashes).toMatchObject([
 			{ listId: burn, counts: [{ key: BOLT.id, base: 4, mine: 2, theirs: 3 }] }
 		]);
+		expect(clashes[0].cards.get(BOLT.id)).toMatchObject({ name: BOLT.name });
 	});
 
 	it('renames the deck with its file', async () => {

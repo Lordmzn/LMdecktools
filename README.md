@@ -48,8 +48,7 @@ Features that conflict with these principles (cloud sync, social feeds, price tr
 Planned, and designed in `docs/durability-convergence-transport.md`: installable
 as an app (which is what keeps data alive on iOS, where Safari deletes site
 storage after 7 idle days), sharing your collection through the OS share sheet,
-device-to-device sync over a QR code and the local network with no server
-involved, and a desktop build that keeps your data in a real file your existing
+and a desktop build that keeps your data in a real file your existing
 backups already cover.
 
 ## Tech Stack

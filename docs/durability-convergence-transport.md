@@ -289,7 +289,7 @@ handshake-then-diff viable over a QR code.
 
 ### T1 — QWBP (QR-WebRTC Bootstrap Protocol)
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so there is no scan per session (#11).
+> **Changed by [`desktop-app.md`](desktop-app.md):** one scan pairs a phone with the desktop app for good, so there is no scan per session, and only the phone needs a camera (#11). It is built in `src/lib/sync/` and `src-tauri/src/pairing.rs`, without the QWBP library: the desktop listens, so the exchange this section compresses is not needed. The rest is the record of the older design.
 
 | | Chrome desk | Safari desk | Firefox desk | iPhone | Android |
 | --- | --- | --- | --- | --- | --- |
@@ -576,20 +576,21 @@ working.
   worker's intercept/stash/redirect against a production build
 
 ### M4 — Peer transport
-- [ ] QWBP, LAN-only, no STUN configured (T1)
-- [ ] QR decode with jsQR fallback; paste/type fallback for webcam-less devices
-- [ ] Pairing UI; last-merge time per peer feeds the M2 copy registry
+- [x] Phone to desktop app over the local network, no STUN configured (#11)
+- [x] QR decode with jsQR fallback; photo and paste for webcam-less devices
+- [x] Pairing UI
+- Two browsers with no desktop app between them are not covered
 - **Exit:** phone and desktop converge over one scan with no external host
   contacted. **Closes #11**
 
 ### M5 — Anchor
 - [x] Tauri shell around the existing SvelteKit build (S1, #92)
 - [x] Readable files, silent writes, file watching (#92)
-- [ ] QWBP peer on the desktop side
+- [x] Pairing on the desktop side (#11)
 - [ ] Direct download + signing/notarisation for macOS and Windows
 - **Exit:** the anchor holds a real file that the user's own backup covers
 
-**M0 through M3 are done.** M4 (peer transport) and M5 (anchor) remain.
+**M0 through M3 are done.** M4 (peer transport) is built too. The downloads of M5 remain (#125).
 
 **Constraints:** M0 is independent and ships immediately. M1 blocks M2–M5. M3 and
 M4 are parallel. M5 depends on M1 only. **M2 was the gate on inviting users** —
@@ -624,9 +625,6 @@ optional for anyone who wants file-based sync at all.
 
 - **The share sheet is not a backup.** A file AirDropped and left in Downloads has
   no lineage tracking and drifts. M2's age counter is what keeps this honest.
-- **M4 has more moving parts than anything shipped so far**: camera permission, QR
-  fallback, WebRTC state machine, signaling rollback, mDNS packing. Use the
-  published library.
 - **File writes stay O(document) per change** on the T3 path, and C0 guarantees
   no per-deck path exists. The whitelist is load-bearing for autosave latency,
   share size and first-sync time at once.

@@ -88,6 +88,62 @@ export async function onFolderChanged(changed: () => void): Promise<() => void> 
 	return listen('folder-changed', changed);
 }
 
+/** What a phone's connection tells the page (#11). */
+export type PairingNotice =
+	| { type: 'open'; id: number; key: string; label: string; first: boolean }
+	| { type: 'data'; id: number; bytes: Uint8Array }
+	| { type: 'closed'; id: number };
+
+/** The part of the desktop app that phones connect to. */
+export interface PairingBackend {
+	/** Whether any phone is paired, and so worth waiting for. */
+	wanted(): Promise<boolean>;
+	/** Wait for phones. Returns how to stop hearing about them. */
+	start(notify: (notice: PairingNotice) => void): Promise<() => void>;
+	/** What the QR code says, after the address of the web app. */
+	invite(): Promise<string>;
+	send(id: number, bytes: Uint8Array): Promise<void>;
+	close(id: number): Promise<void>;
+	forget(key: string): Promise<void>;
+}
+
+/** Commands run side by side, and the pieces of a message have an order. */
+let sending: Promise<void> = Promise.resolve();
+
+export const pairingBackend: PairingBackend = {
+	wanted: () => call('pairing_wanted'),
+	start: async (notify) => {
+		const { listen } = await import('@tauri-apps/api/event');
+		type Sent =
+			| Exclude<PairingNotice, { type: 'data' }>
+			| { type: 'data'; id: number; bytes: string };
+		const stop = await listen<Sent>('pairing', ({ payload }) => {
+			notify(
+				payload.type === 'data' ? { ...payload, bytes: decodeUpdate(payload.bytes) } : payload
+			);
+		});
+		try {
+			await call('pairing_start');
+		} catch (error) {
+			stop();
+			throw error;
+		}
+		return stop;
+	},
+	invite: () => call('pairing_invite'),
+	send: (id, bytes) => {
+		const args = { id, bytes: encodeUpdate(bytes) };
+		return (sending = sending.catch(() => {}).then(() => call('pairing_send', args)));
+	},
+	close: (id) => call('pairing_close', { id }),
+	forget: (key) => call('pairing_forget', { key })
+};
+
+/** What its owner calls this computer. */
+export function computerName(): Promise<string> {
+	return call('computer_name');
+}
+
 /** Save a download where the person says. False when they change their mind. */
 export async function saveAs(name: string, content: Blob): Promise<boolean> {
 	const bytes = new Uint8Array(await content.arrayBuffer());

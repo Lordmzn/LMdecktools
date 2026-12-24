@@ -89,6 +89,8 @@ export interface FileClash {
 	/** Null for the collection. */
 	listId: string | null;
 	counts: Clash<number>[];
+	/** The cards the file names, for one the app no longer has. */
+	cards: Map<string, StoredCard>;
 }
 
 export interface FolderSyncOptions {
@@ -269,7 +271,7 @@ export class FolderSync {
 				}
 			}, LOCAL_ORIGIN);
 			this.index.set(file.path, { list: null, text: file.text });
-			if (clashes.length > 0) this.options.onClash?.({ listId: null, counts: clashes });
+			if (clashes.length > 0) this.options.onClash?.({ listId: null, counts: clashes, cards });
 			return;
 		}
 
@@ -290,7 +292,7 @@ export class FolderSync {
 			}
 		}, LOCAL_ORIGIN);
 		this.index.set(file.path, { list: listId, text: file.text });
-		if (clashes.length > 0) this.options.onClash?.({ listId, counts: clashes });
+		if (clashes.length > 0) this.options.onClash?.({ listId, counts: clashes, cards });
 	}
 
 	/** Which deck a file is about, creating it when it is about none we have. */

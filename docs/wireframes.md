@@ -450,7 +450,7 @@ Five-tab toolbar: **[In-browser DB]** **[File DB]** **[Cache]** **[Import]** **[
 
 The **File DB** tab is not rendered at all where the File System Access API is missing (Firefox, and every browser on iOS/macOS Safari); the In-browser DB tab says why, next to the download/restore controls that replace it there.
 
-Planned tabs, from `docs/durability-convergence-transport.md`: **Copies** (the panel behind the header counter) and **Pair** (QR pairing). Both are described at the end of this section.
+Planned tabs, from `docs/durability-convergence-transport.md`: **Copies** (the panel behind the header counter), described at the end of this section.
 
 Auto-load: If the user has previously connected to the local DB, the app auto-loads it on startup (no modal needed). The preference is stored in IndexedDB metadata.
 
@@ -565,6 +565,45 @@ A folder that is missing, a save that failed, or files that cannot be read show
 as a brass notice under the top of every page, with the file, the reason and the
 line, and [ Try again ] [ Show folder ].
 
+### Devices tab (#11)
+
+Left, the desktop app. Right, a phone or any other browser. The camera is asked
+for only when [ Scan the code ] is pressed. In a browser the QR code's own address
+(`/decktools/#p=…`) opens this tab and connects.
+
+```
+| Pixel 7                       |   | Mac                           |
+| Connected. Everything here    |   | Not connected. Last synced 3  |
+| is on it too.      [ Remove ] |   | hours ago.         [ Remove ] |
+|                               |   |                               |
+| Connect a phone               |   | Connect to the desktop app    |
+| On the phone, open LM Deck    |   | In the desktop app, open      |
+| Tools, then Devices, and scan |   | Devices and choose Connect a  |
+| this code.                    |   | phone.                        |
+|        [ QR code ]            |   | [ Scan the code ] [ Use a photo ]
+| The code lets one device in,  |   | Or paste the code             |
+| once.                         |   | [ ................ ] [Connect]|
+| [ Copy the code ] [ Close ]   |   |                               |
+```
+
+### Changed on two devices (#123)
+
+A brass notice at the top of every page counts the open questions, and the card
+itself shows both numbers ("3 / 4?"). [ Answer ] opens:
+
+```
+| Changed on two devices                          [ Close ] |
+| Everything else has synced. An answer here counts on      |
+| every device.                                             |
+|                                                           |
+| Lightning Bolt                                            |
+| Burn · LEA 161. Was 2                                     |
+| [ 3 Mac ]  [ 4 this device ]  [ 5 both changes ]          |
+```
+
+A deck renamed twice offers both names. A deck deleted on one side and edited on
+the other offers to keep it or delete it.
+
 ### Planned tabs
 
 All from `docs/durability-convergence-transport.md`. Nothing here is built.
@@ -591,20 +630,6 @@ All from `docs/durability-convergence-transport.md`. Nothing here is built.
 |   Persistent: granted / not granted                      |
 |   Using 84.2 MB of ~2.1 GB available                     |
 |                                                          |
-| === PAIR TAB ===                                         |
-|                                                          |
-| +------------------------------------------------------+ |
-| |            [ QR code, 55-100 bytes ]                 | |
-| |                                                      | |
-| |  Or read this to the other device:                   | |
-| |  [ hK3m...  80-140 chars ]         [Copy]            | |
-| +------------------------------------------------------+ |
-| [ Scan the other device ]                                |
-|                                                          |
-| Both devices need a camera, or one of you types the code. |
-| Works on a shared local network only — nothing is sent    |
-| through any server, so there is nothing to fall back to.  |
-| One scan per session.                                     |
 ```
 
 **Import preview must state the operation, not just the file.** Same bytes, two

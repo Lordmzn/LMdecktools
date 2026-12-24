@@ -41,6 +41,8 @@ vi.mock('../desktop/backend', () => {
 	const current = () => disk.folders[disk.open];
 	return {
 		isDesktop: () => true,
+		computerName: async () => 'Mac',
+		pairingBackend: { wanted: async () => false },
 		openFolder: async (path?: string) => {
 			disk.open = path ?? disk.open;
 			const folder = disk.folders[disk.open];

@@ -6,6 +6,8 @@
 mod commands;
 mod folder;
 mod history;
+mod identity;
+mod pairing;
 
 use commands::AppState;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -39,6 +41,13 @@ pub fn run() {
             commands::history_list,
             commands::history_add,
             commands::history_read,
+            commands::pairing_wanted,
+            commands::pairing_start,
+            commands::pairing_invite,
+            commands::pairing_send,
+            commands::pairing_close,
+            commands::pairing_forget,
+            commands::computer_name,
             commands::save_as,
         ])
         .setup(|app| {

@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	type Section = 'localdb' | 'link' | 'cache' | 'import' | 'export' | 'copies';
-	let { show = $bindable(false), initialSection }: { show: boolean; initialSection?: Section } =
-		$props();
+	type Section = 'localdb' | 'link' | 'cache' | 'import' | 'export' | 'copies' | 'devices';
+	let {
+		show = $bindable(false),
+		initialSection,
+		pairingCode = ''
+	}: { show: boolean; initialSection?: Section; pairingCode?: string } = $props();
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import { localDatabaseExists } from '$lib/store.svelte';
 	import { getImageCacheStats, clearImageCache, formatBytes } from '$lib/image-cache';
@@ -46,6 +49,7 @@
 	import type { ParseResult } from '$lib/import-parser';
 	import { fetchDeckFromUrl, URL_IMPORT_HOST } from '$lib/import-url';
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
+	import DevicesPanel from '$lib/components/DevicesPanel.svelte';
 	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
 	import { COLLECTION_TARGET } from '$lib/versions';
 	import { timeAgo } from '$lib/when';
@@ -288,11 +292,11 @@
 					} else {
 						localDBexists = false;
 					}
-					activeSection = computeDefaultSection();
+					activeSection = (show && initialSection) || computeDefaultSection();
 				},
 				() => {
 					localDBexists = false;
-					activeSection = computeDefaultSection();
+					activeSection = (show && initialSection) || computeDefaultSection();
 				}
 			);
 		} else {
@@ -659,6 +663,24 @@
 						></path>
 					</svg>
 					{store.folder ? m.db_tab_folder() : m.db_tab_local()}
+				</button>
+				<button
+					onclick={() => toggleSection('devices')}
+					aria-expanded={activeSection === 'devices'}
+					class="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
+						{activeSection === 'devices'
+						? 'bg-orange-500/10 text-orange-400'
+						: 'text-slate-400 hover:text-orange-300'}"
+				>
+					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M9 18H4a1 1 0 01-1-1V6a1 1 0 011-1h15a1 1 0 011 1v2M7 21h3m4-9a1 1 0 011-1h5a1 1 0 011 1v8a1 1 0 01-1 1h-5a1 1 0 01-1-1v-8zm3 6.5h1"
+						></path>
+					</svg>
+					{m.db_tab_devices()}
 				</button>
 				<!-- The desktop app counts devices rather than copies, once it syncs (#124) -->
 				{#if !store.folder}
@@ -1211,6 +1233,10 @@
 				{/if}
 
 				<!-- Copies Section (#90): durability as a copy count, not a storage setting -->
+				{#if activeSection === 'devices'}
+					<DevicesPanel code={pairingCode} />
+				{/if}
+
 				{#if activeSection === 'copies'}
 					<div class="space-y-4">
 						{#if store.copyCount <= 1}
@@ -1293,13 +1319,6 @@
 									{m.db_copies_share_button()}
 								</button>
 							{/if}
-							<button
-								disabled
-								title={m.db_copies_pair_caption()}
-								class="btn btn-quiet flex-1 cursor-not-allowed opacity-40"
-							>
-								{m.db_copies_pair_button()}
-							</button>
 						</div>
 					</div>
 				{/if}

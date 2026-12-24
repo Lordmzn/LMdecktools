@@ -78,7 +78,7 @@ ErrorDocument 404 /decktools/404.html
 	# app has no login, no cookies and no server-side state to protect.
 	Header set X-Content-Type-Options "nosniff"
 	Header set Referrer-Policy "strict-origin-when-cross-origin"
-	Header set Permissions-Policy "geolocation=(), microphone=(), camera=(), interest-cohort=()"
+	Header set Permissions-Policy "geolocation=(), microphone=(), camera=(self), interest-cohort=()"
 </IfModule>
 
 # ---------------------------------------------------------------------------

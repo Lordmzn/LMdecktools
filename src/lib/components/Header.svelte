@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import HeaderNav from '$lib/components/HeaderNav.svelte';
 	import DBSelectionModal from '$lib/components/DBSelectionModal.svelte';
 	import CopyCounter from '$lib/components/CopyCounter.svelte';
@@ -8,7 +9,19 @@
 
 	let showStartupModal = $state(false);
 	/** Set right before opening, so the copy counter jumps straight to its tab. */
-	let requestedSection = $state<'copies' | undefined>(undefined);
+	let requestedSection = $state<'copies' | 'devices' | undefined>(undefined);
+
+	/** The desktop's code, when a phone's own camera app opened this page with it (#11). */
+	let pairingCode = $state('');
+
+	onMount(() => {
+		if (!location.hash.startsWith('#p=')) return;
+		pairingCode = location.href;
+		// It is good for one use, so it should not come back with the page.
+		history.replaceState(history.state, '', location.pathname + location.search);
+		requestedSection = 'devices';
+		showStartupModal = true;
+	});
 
 	function openCopiesTab() {
 		requestedSection = 'copies';
@@ -21,7 +34,7 @@
 	}
 </script>
 
-<DBSelectionModal bind:show={showStartupModal} initialSection={requestedSection} />
+<DBSelectionModal bind:show={showStartupModal} initialSection={requestedSection} {pairingCode} />
 <header
 	class="sticky top-0 z-40 border-b border-orange-500/[0.08] bg-slate-950/80 backdrop-blur-xl backdrop-saturate-150"
 >

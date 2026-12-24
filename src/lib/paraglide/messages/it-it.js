@@ -2193,22 +2193,6 @@ export const db_share_error = () => `Impossibile aprire il foglio di condivision
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_button = () => `Abbina un dispositivo`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const db_copies_pair_caption = () => `In arrivo — abbinamento con un altro dispositivo su una connessione locale.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_copies_first_run_title = () => `Finora una sola copia.`
 
 
@@ -4269,3 +4253,491 @@ export const versions_before_import_collection = () => `Questa importazione modi
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const versions_saved_first = () => `Versione salvata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_devices = () => `Dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_this_device = () => `Questo dispositivo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_starting = () => `Collegamento…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_syncing = () => `Sincronizzazione…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_synced = () => `Collegato. Tutto quello che c'è qui è anche lì.`
+
+
+/**
+ * @param {{ time: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_away = (params) => `Ultima sincronizzazione ${params.time}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_never = () => `Non ancora sincronizzato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_behind = () => `Le modifiche fatte qui da allora non sono lì.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_removed = () => `Il collegamento è stato chiuso su quel dispositivo. Un nuovo codice lo ripristina.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_here = () => `Sincronizzazione in pausa: questa app è più vecchia di quella lì.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_state_update_there = () => `Sincronizzazione in pausa: l'app lì è più vecchia di questa.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove = () => `Rimuovi`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_remove_confirm = (params) => `${params.name} conserva la sua copia, ma smette di sincronizzarsi finché non scansiona un nuovo codice.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_none = () => `Nessun altro dispositivo è ancora collegato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_limits = () => `I dispositivi si sincronizzano direttamente tra loro, mentre l'app è aperta su entrambi e sono sulla stessa rete. Niente passa da un server.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_first_sync = () => `La prima volta, i mazzi e le carte dei due dispositivi vengono uniti. Se entrambi hanno la stessa carta, resta il numero più alto.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_phone = () => `Collega un telefono`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_steps = () => `Sul telefono, apri LM Deck Tools, poi Dispositivi, e scansiona questo codice. Su iPhone, usa l'app dall'icona nella schermata Home.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_once = () => `Il codice fa entrare un solo dispositivo, una volta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_qr_label = () => `Codice QR per collegare un telefono`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_copy_code = () => `Copia il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_code_copied = () => `Codice copiato`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connected_new = (params) => `${params.name} è collegato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_listen_failed = () => `Questo computer non è raggiungibile: un altro programma potrebbe usare la sua connessione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer = () => `Collega l'app desktop`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connect_computer_steps = () => `Nell'app desktop, apri Dispositivi e scegli Collega un telefono. Mostra il codice da scansionare qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan = () => `Scansiona il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_stop = () => `Ferma la fotocamera`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_scan_photo = () => `Usa una foto`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_label = () => `Oppure incolla il codice`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_paste_connect = () => `Collega`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_connecting = () => `Collegamento…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_code = () => `Questo non è un codice dell'app desktop.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_photo = () => `In quella foto non c'è nessun codice.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_camera = () => `La fotocamera non si è avviata. Vanno bene anche una foto del codice o il suo testo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_unreachable = () => `Il computer non ha risposto. Di solito è per una rete diversa, un Wi-Fi per ospiti che isola i dispositivi, o un firewall sul computer.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_used = () => `Questo codice è già stato usato o sostituito. L'app desktop ne mostra uno nuovo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_refused = () => `Il computer ha risposto, ma il collegamento non è stato completato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_error_other_tab = () => `Un'altra scheda di questa app sta gestendo i collegamenti.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_title = () => `Questa scheda del browser non conserva nulla`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const devices_preview_body = () => `Su iPhone o iPad solo l'app nella schermata Home può conservare i mazzi, e non vede questa scheda. Lo stesso codice funziona lì, scansionato o incollato.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_one = (params) => `${params.count} modifica aspetta una risposta: due dispositivi hanno cambiato la stessa cosa.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_banner_other = (params) => `${params.count} modifiche aspettano una risposta: due dispositivi hanno cambiato le stesse cose.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_open = () => `Rispondi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_title = () => `Cambiato su due dispositivi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_intro = () => `Tutto il resto è sincronizzato. Una risposta qui vale su tutti i dispositivi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_in_collection = () => `Collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_foil = () => `foil`
+
+
+/**
+ * @param {{ value: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was = (params) => `Prima era ${params.value}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_was_none = () => `Prima non c'era`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck_name = () => `Nome del mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_deck = () => `Mazzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_removed = () => `Senza`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_delete_deck = () => `Elimina il mazzo`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_keep_deck = (params) => `Conserva il mazzo (${params.count} carte)`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_both = () => `entrambe le modifiche`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_file = () => `il file`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_by_other = () => `un altro dispositivo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_badge_title = () => `Cambiato su due dispositivi. Apri per rispondere.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_done = () => `Tutte le modifiche hanno una risposta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const clashes_now = () => `com'è adesso`

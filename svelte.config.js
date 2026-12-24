@@ -59,9 +59,8 @@ const config = {
 			// it is for scrapers — and `.htaccess`, which the server refuses to
 			// serve at all. A 403 in the precache is not fatal, since the fill
 			// tolerates failures, but it is a request made on every launch for a
-			// file that can never arrive. `pairing-test/` is a throwaway page no
-			// visitor of the app opens (#11).
-			files: (filename) => !/(^|\/)(\.|robots\.txt$|og-image\.jpg$|pairing-test\/)/.test(filename)
+			// file that can never arrive.
+			files: (filename) => !/(^|\/)(\.|robots\.txt$|og-image\.jpg$)/.test(filename)
 		},
 
 		prerender: {

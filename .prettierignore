@@ -16,5 +16,3 @@ build-desktop/
 src-tauri/gen/
 src-tauri/target/
 
-# Vendored library of the pairing test (#11)
-static/pairing-test/*.min.js

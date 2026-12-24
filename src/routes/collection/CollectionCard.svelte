@@ -1,7 +1,9 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import ClashBadge from '$lib/components/ClashBadge.svelte';
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
+	import { collectionKey } from '$lib/card-entry';
 	import * as m from '$lib/paraglide/messages';
 
 	let { card, onAdd, onRemove, onUpdate, onFinish } = $props();
@@ -70,6 +72,7 @@
 		</div>
 
 		{#if card.is_foil}<FoilBadge />{/if}
+		<ClashBadge list={null} entry={collectionKey(card)} />
 
 		<!-- Flip Button for DFCs -->
 		{#if isDFC}

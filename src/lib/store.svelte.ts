@@ -18,6 +18,20 @@ import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
 import * as m from './paraglide/messages';
 import { claimLeadership, type Leadership } from './leader';
+import {
+	answerClash,
+	countPath,
+	readClashes,
+	recordFindings,
+	type ClashValue,
+	type OpenClash
+} from './sync/clashes';
+import type { Clash } from './three-way';
+import { browserDevice, readDevices, type KnownDevice } from './sync/devices';
+import { parseInvite } from './sync/invite';
+import { Links, forgetPeers, type PeerStatus } from './sync/links';
+export type { ClashValue, OpenClash } from './sync/clashes';
+export type { PeerStatus } from './sync/links';
 import { FolderSync, type FileProblem } from './desktop/folder-sync';
 import {
 	formatCollectionFile,
@@ -44,11 +58,13 @@ export type { CardChange, Snapshot, Version } from './versions';
 import {
 	beforeClose,
 	chooseFolder,
+	computerName,
 	folderBackend,
 	historyBackend,
 	keepInFolder,
 	onFolderChanged,
 	openFolder,
+	pairingBackend,
 	revealFolder
 } from './desktop/backend';
 export type { FileProblem } from './desktop/folder-sync';
@@ -106,7 +122,8 @@ import {
 	extractCardFacts,
 	toStoredCollectionCard,
 	toStoredListCard,
-	type CardFacts
+	type CardFacts,
+	type StoredCard
 } from './card-fields';
 import {
 	loadCardFacts as dbLoadCardFacts,
@@ -189,6 +206,8 @@ let tabs: TabSync | null = null;
 let leadership: Leadership | null = null;
 /** On the desktop, what keeps the files in step with the document (#92). */
 let folderSync: FolderSync | null = null;
+/** The connections to other devices, in the one tab that has them (#11). */
+let links: Links | null = null;
 
 /** The guid lives in device-local metadata; the lineage it names lives in the document. */
 const GUID_KEY = 'documentGuid';
@@ -224,6 +243,8 @@ function projectDocument(): void {
 	store.savedCardLists = docReadLists(current) as CardList[];
 	store.collection = docReadCollection(current);
 	store.versions = docReadVersions(current);
+	store.clashes = readClashes(current);
+	store.devices = readDevices(current);
 
 	// A list can vanish under the selection now — a remote replica may have
 	// deleted the one this tab was looking at.
@@ -346,11 +367,15 @@ async function openDocument(options: {
 				// Promoted mid-session — the previous leader may have closed with the
 				// file behind the document.
 				void initLinkedFile().then(() => triggerAutoSave());
+				void startLinks();
+			} else {
+				stopLinks();
 			}
 		});
 	}
 
 	await followVersions(doc, _db);
+	if (options.persist) store.thisDevice = await getOrCreateDeviceId(_db);
 
 	projectDocument();
 	// Last, because a file edited while the app was closed may name a card that has
@@ -434,6 +459,7 @@ async function stopForNewerFormat(): Promise<void> {
  * connection blocks — silently, until something times out.
  */
 async function closeDocument(): Promise<void> {
+	stopLinks();
 	stopWatchingFolder?.();
 	stopWatchingFolder = null;
 	await folderSync?.stop();
@@ -500,6 +526,7 @@ async function followFolder(current: Y.Doc, index: string | null): Promise<void>
 			onProblems: (problems) => {
 				if (store.folder) store.folder.problems = problems;
 			},
+			onClash: ({ listId, counts, cards }) => recordHandEdits(current, listId, counts, cards),
 			onSaved: () => {
 				if (store.folder) store.folder.error = null;
 			},
@@ -513,6 +540,29 @@ async function followFolder(current: Y.Doc, index: string | null): Promise<void>
 	folderSync = sync;
 	await sync.start();
 	stopWatchingFolder = await onFolderChanged(() => void sync.folderChanged());
+}
+
+/** A count changed in a file and in the app at once is asked about like any other (#123). */
+function recordHandEdits(
+	current: Y.Doc,
+	list: string | null,
+	counts: Clash<number>[],
+	cards: Map<string, StoredCard>
+): void {
+	recordFindings(
+		current,
+		counts.map(({ key, base, mine, theirs }) => ({
+			path: countPath(list, key),
+			ask: {
+				base,
+				options: [
+					{ by: store.thisDevice ?? '', value: mine ?? null },
+					{ by: 'file', value: theirs ?? null }
+				],
+				card: cards.get(key)
+			}
+		}))
+	);
 }
 
 /** Cards for lines of a file that name one this device does not hold. */
@@ -592,6 +642,144 @@ async function startInFolder(): Promise<boolean> {
 		}
 		return false;
 	}
+}
+
+// ==================== OTHER DEVICES (#11) ====================
+
+const SAFETY_COPY_FIRST_SYNC = 'before-first-sync';
+
+/** Only one tab connects, and only over data that may be written to. */
+async function startLinks(): Promise<void> {
+	const current = doc;
+	const _db = db;
+	if (!current || !_db || links || !store.isLeaderTab || store.dbMode !== 'active') return;
+	const onDesktop = store.installContext === 'desktop';
+
+	const starting = new Links(
+		{
+			doc: current,
+			me: { id: '', name: '', kind: 'computer' },
+			get: async (key) => (await getMetadata(_db, key))?.value,
+			put: (key, value) => putMetadata(_db, key, value),
+			adopt: adoptDocument,
+			onChanged: (lists) => {
+				for (const list of lists) store.versionNotes.synced[list ?? COLLECTION_TARGET] = true;
+				void saveVersionNotes();
+				void cacheMissingFacts();
+			},
+			onPeers: (peers) => (store.peers = peers),
+			onError: (error) => logAppError('sync', error)
+		},
+		onDesktop ? pairingBackend : null
+	);
+	links = starting;
+	try {
+		const device = onDesktop
+			? { name: await computerName(), kind: 'computer' as const }
+			: browserDevice();
+		if (links !== starting) return;
+		starting.host.me = { ...device, id: store.thisDevice ?? (await getOrCreateDeviceId(_db)) };
+		await starting.start();
+	} catch (error) {
+		// Stopped meanwhile, which closes what it was reading.
+		if (links === starting) logAppError('sync', error, { operation: 'startLinks' });
+	}
+}
+
+function stopLinks(): void {
+	links?.stop();
+	links = null;
+	store.peers = [];
+}
+
+/** Cards another device added are drawn from facts this one has to look up. */
+async function cacheMissingFacts(): Promise<void> {
+	await Promise.resolve();
+	await hydrateCardFacts();
+}
+
+/**
+ * Connect to the computer whose code was scanned or pasted. False when the text is
+ * not a code of ours, or when another tab is the one that connects. Throws a
+ * `DialError` when the computer cannot be reached.
+ */
+export async function pairWith(text: string): Promise<boolean> {
+	const invite = parseInvite(text);
+	if (!invite) return false;
+	// The code may have opened the app, on a phone that never had data before.
+	await sessionStarted;
+	if (store.dbMode !== 'active') await initDB();
+	// The browser says a moment later which tab connects.
+	for (let tries = 0; !links && tries < 20; tries++) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	if (!links) return false;
+	await links.pair(invite);
+	return true;
+}
+
+/** Let phones connect, and return what the QR code has to say. */
+export async function invitePhone(): Promise<string> {
+	if (!links) throw new Error('No document is open.');
+	await links.listen();
+	return pairingBackend.invite();
+}
+
+export async function unpair(key: string): Promise<void> {
+	await links?.forget(key);
+}
+
+/** Try the other devices now rather than in a while. */
+export function reconnectDevices(): void {
+	links?.callAll();
+}
+
+export async function answerClashWith(path: string, value: ClashValue): Promise<void> {
+	assertWritable();
+	answerClash(requireDoc(), path, value);
+	await Promise.resolve();
+}
+
+/**
+ * Two databases met that have nothing to do with each other, and the other one is
+ * older: go on with that one, and add what this device had. Nothing is lost on
+ * either side, and from here on the two are the same database.
+ */
+async function adoptDocument(update: Uint8Array): Promise<void> {
+	const _db = await ensureDB();
+	const lists = liveLists();
+	const collection = liveCollection();
+	const versions = docReadVersions(requireDoc()).filter(({ cards }) => cards !== undefined);
+	const { guid } = peekPayload(update);
+	if (!guid) throw new Error('The other database has no identity.');
+
+	const copy: SafetyCopy = {
+		format: DOC_SCHEMA_VERSION,
+		savedAt: Date.now(),
+		update: documentUpdate()
+	};
+	await putMetadata(_db, SAFETY_COPY_FIRST_SYNC, copy);
+	if (store.folder) await keepInFolder(`${SAFETY_COPY_FIRST_SYNC}.ydelta`, copy.update);
+
+	await closeDocument();
+	if (!store.folder) await destroyPersistence();
+	await putMetadata(_db, GUID_KEY, guid);
+	await openDocument({
+		persist: true,
+		replaceWith: (adopted) => {
+			applyRemoteUpdate(adopted, update, 'file');
+			unionInto(adopted, lists, collection);
+			for (const version of versions) {
+				const name = lists.find(({ id }) => id === version.target)?.name;
+				const target =
+					name === undefined
+						? version.target
+						: docReadLists(adopted).find((list) => list.name === name)?.id;
+				if (target) docAddVersion(adopted, { ...version, target });
+			}
+		}
+	});
+	await hydrateCardFacts();
 }
 
 // ==================== SAVED VERSIONS (#122) ====================
@@ -985,6 +1173,15 @@ class Store implements StoreInterface {
 	versions = $state<Version[]>([]);
 	versionNotes = $state<VersionNotes>({ quiet: {}, synced: {}, collectionEdited: 0 });
 
+	/** The devices this one is paired with, and how each is doing (#11). */
+	peers = $state<PeerStatus[]>([]);
+	/** Every device that holds this data, as far as the document knows (#124). */
+	devices = $state<KnownDevice[]>([]);
+	/** What two devices changed differently, until somebody answers (#123). */
+	clashes = $state<OpenClash[]>([]);
+	/** This device's id in that list. */
+	thisDevice = $state<string | null>(null);
+
 	/**
 	 * The desktop app's folder (#92), null in a browser. `missing` means the one
 	 * used last time is not there, and nothing is open.
@@ -1160,7 +1357,13 @@ async function loadCardData(options: { persist?: boolean } = {}): Promise<boolea
  * an iOS browser tab never gets the chance to write to a container the
  * installed app cannot read. Everywhere else this is just `tryAutoLoadDB()`.
  */
-export async function startSession() {
+export function startSession(): Promise<void> {
+	return (sessionStarted = openSession());
+}
+
+let sessionStarted: Promise<void> = Promise.resolve();
+
+async function openSession(): Promise<void> {
 	store.installContext = detectInstallContext();
 
 	if (store.installContext === 'ios-browser') {
@@ -1260,6 +1463,7 @@ export async function initDB() {
 		store.dbMode = 'active';
 		await putMetadata(db!, 'autoLoadDB', true);
 		await initLinkedFile();
+		await startLinks();
 		return;
 	}
 	db = await openDatabase();
@@ -1284,8 +1488,11 @@ export async function initDB() {
 export async function clearDB() {
 	const _db = await ensureDB();
 
+	// Or the emptied database would fill up again from the first device it meets.
+	for (const { key } of store.peers) await unpair(key);
 	await closeDocument();
 	await destroyPersistence();
+	await forgetPeers((key, value) => putMetadata(_db, key, value));
 
 	const guid = crypto.randomUUID();
 	await putMetadata(_db, GUID_KEY, guid);
@@ -1639,17 +1846,25 @@ async function applyPayloadToDocument(data: Uint8Array): Promise<void> {
  * reason it survives the arrival of a real CRDT.
  */
 function unionIntoDocument(remoteLists: CardList[], remoteCollection: CollectionCard[]): void {
-	const current = requireDoc();
+	unionInto(requireDoc(), remoteLists, remoteCollection);
+}
 
-	const localLists = liveLists();
+function unionInto(
+	current: Y.Doc,
+	remoteLists: CardList[],
+	remoteCollection: CollectionCard[]
+): void {
+	const localLists = docReadLists(current) as CardList[];
 	const lists = mergeCardListSets(localLists, remoteLists);
-	const collection = mergeCollections(liveCollection(), remoteCollection);
+	const collection = mergeCollections(docReadCollection(current), remoteCollection);
 
 	// One transaction: a union is one act, and the observer should rebuild once.
 	current.transact(() => {
 		for (const list of lists.changed) {
 			const existing = localLists.find((l) => l.name === list.name);
-			const listId = existing?.id ?? docCreateList(current, list.name, list);
+			const listId =
+				existing?.id ??
+				docCreateList(current, list.name, { ...list, id: freeId(current, list, remoteLists) });
 			docUpdateList(current, listId, {
 				name: list.name,
 				cardMatching: list.cardMatching,
@@ -1664,6 +1879,12 @@ function unionIntoDocument(remoteLists: CardList[], remoteCollection: Collection
 			docUpsertCollectionCard(current, card, card.quantity_owned);
 		}
 	});
+}
+
+/** A deck keeps its identity when it moves in, unless something else already has it. */
+function freeId(current: Y.Doc, list: CardList, from: CardList[]): string | undefined {
+	const id = from.find(({ name }) => name === list.name)?.id;
+	return typeof id === 'string' && !docReadList(current, id) ? id : undefined;
 }
 
 export async function linkExistingFile(): Promise<void> {
