@@ -239,6 +239,10 @@ Runs are queued one at a time. GitHub keeps only the newest one waiting, so in a
 burst of pushes the commits in between are skipped and the last one, which
 contains them, is tested and deployed.
 
+The upload sometimes cannot reach Tophost and stops with `ETIMEDOUT` on port 21. If it
+stops before sending anything, the old site stays up, and running the failed job again
+is enough.
+
 The workflow can also be run by hand, and the tests gate that run too. It offers a
 `dry-run` checkbox that logs what would be uploaded without touching the server —
 use it after any change to the target path.
@@ -330,6 +334,10 @@ A release, in order:
 3. The draft is tried on a real Mac and a real Windows computer: a fresh install, and
    an update from the previous version with decks, collection and saved versions kept.
 4. The draft is published.
+
+GitHub sometimes has no Mac machine free. The Mac build is then cancelled after 15
+minutes with "The job was not acquired by Runner", and running the failed job again is
+enough.
 
 `DESKTOP_RELEASED` in `src/lib/site.ts` turns the download buttons on. It is off until
 the first release is published, because the links lead nowhere before that.

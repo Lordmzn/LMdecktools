@@ -1,7 +1,8 @@
 # Desktop app, saved versions and phone sync
 
-**Status: decided on 24 December 2026, being built in order.** The data format
-(#121), the desktop app with its files (#92) and saved versions (#122) are done. Tracked in
+**Status: built, not released yet.** Decided and built on 24 December 2026. The web app
+with its half is live. [What real devices showed](#what-real-devices-showed) lists what
+has been tried and what has not. Tracked in
 [#126](https://github.com/Lordmzn/LMdecktools/issues/126), with one issue per
 piece of work. Parts marked _proposed_ are not final.
 
@@ -117,7 +118,8 @@ can listen for connections, which a web page cannot. The technique is
 [known from libp2p](https://blog.libp2p.io/libp2p-webrtc-browser-to-server).
 
 Tested on 24 December 2026 with a real iPhone and Mac over home Wi-Fi, with no
-server in between, before the app was built on it:
+server in between, before the app was built on it. The finished app has since synced
+the same two devices ([results](#what-real-devices-showed)).
 
 | Check | Result |
 | --- | --- |
@@ -242,6 +244,9 @@ certificate.
 | Can it be blocked entirely? | Not found in the sources checked | Yes, on Windows 11 with Smart App Control on. Assumed off for the first release. |
 | Effect on phone sync | macOS [recognises apps by their signature](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), so it may ask for local network access again after an update | The firewall may ask about incoming connections. Not tested. |
 
+The first trial installers were built on 24 December 2026: 15 MB for the Mac, 6 MB for
+Windows. Neither has been opened on a real computer yet.
+
 Every release needs a check on a real Windows computer.
 
 **Updating starts with a button, and nothing large downloads until the user
@@ -316,8 +321,29 @@ could then not be noticed.
 ## Still open
 
 - Does one-scan pairing also work with a Windows computer?
-- Do the suggestion triggers feel right: 7 days, 10 cards for a deck, 50 for the
-  collection?
+- Do the suggestion triggers feel right: 7 days, or 30 changed cards?
+
+## What real devices showed
+
+First tried by the maintainer on 24 December 2026, with the desktop app started from the
+source code on a Mac and the live web app on an iPhone's Home Screen.
+
+| Finding | What came of it |
+| --- | --- |
+| The iPhone and the Mac paired and synced. The iPhone showed the Mac as connected and holding everything. | Pairing works in the finished app, not only in the test program |
+| Right after that first sync the iPhone said "One copy so far" | The cards arrive a moment before the computer is counted. The notice now shows only while it is true, and stays away once a device is paired. |
+| The quantity buttons on a card did nothing with a mouse | An invisible layer for the hover buttons covered them, on the website too. A browser test had hidden it by clicking from a script. |
+| The red X removed one copy, not the card | It removes the card. The minus button removes one copy. |
+| A version could only be saved when the app suggested it, and covered one deck | A version can be saved at any time and covers the collection and every deck |
+| A file that was only imported was listed as a second copy | Imported files are no longer counted, because nothing keeps them up to date |
+| Nothing on screen led to the QR code | The header has "Connect a phone" until a device has synced |
+
+**Not tried on real devices:**
+
+- a Windows computer or an Android phone
+- either installer, and an update from one version to the next
+- reconnecting after days apart, or after the computer's address changed
+- a clash between the iPhone and the Mac
 
 ## What this changes in the older documents
 
@@ -363,7 +389,7 @@ care how the data arrives, so it can be added later without touching it.
 
 ## How this was tested
 
-The tests used made-up cards with git 2.43, Yjs 13.6.33 and Chromium, in short
+This is how the design was tested, before anything was built. The tests used made-up cards with git 2.43, Yjs 13.6.33 and Chromium, in short
 throwaway scripts. Reading every version of one deck took 0.8 seconds with one
 file per deck, in a test with 300 saved versions across 20 decks. Only the pairing
 test used a real phone. Its desktop side was a small test program written in Go,
