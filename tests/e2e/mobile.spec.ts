@@ -159,6 +159,35 @@ test.describe('Phone usability', () => {
 		expect(diagnostics.scrollWidth).toBeLessThanOrEqual(diagnostics.width + 1);
 	});
 
+	for (const locale of ['', 'it-it/']) {
+		test(`header controls do not cover each other (${locale || 'en'})`, async ({ page }) => {
+			// The copy badge once sat on top of the Card Lists tab (#113): both were
+			// inside the viewport, so the overflow check above had nothing to say.
+			await setupWithDB(page);
+			await page.goto(`./${locale}`);
+			await expect(page.getByTestId('copy-counter')).toBeVisible();
+
+			for (const width of [390, 360, 320]) {
+				await page.setViewportSize({ width, height: 844 });
+				const overlaps = await page.evaluate(() => {
+					const boxes = [...document.querySelectorAll('header a, header button')]
+						.map((el) => ({
+							name: (el.textContent ?? '').trim().replace(/\s+/g, ' '),
+							rect: el.getBoundingClientRect()
+						}))
+						.filter(({ rect }) => rect.width > 0)
+						.sort((a, b) => a.rect.left - b.rect.left);
+					return boxes
+						.slice(1)
+						.map((box, i) => ({ box, previous: boxes[i] }))
+						.filter(({ box, previous }) => box.rect.left < previous.rect.right - 0.5)
+						.map(({ box, previous }) => `${previous.name} / ${box.name}`);
+				});
+				expect(overlaps, `overlapping header controls at ${width}px`).toEqual([]);
+			}
+		});
+	}
+
 	test('every non-inline control reaches 44px', async ({ page }) => {
 		// The issue counted 15 / 60 / 76 / 26 / 17 sub-44px targets per page. What
 		// survives is the three links inside the footer's disclaimer sentences,
