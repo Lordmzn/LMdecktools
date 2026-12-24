@@ -61,6 +61,8 @@ export interface ListMergeDetail {
 	delta: CardsDelta;
 	/** True when the snapshot is newer and hands over different matching settings. */
 	settingsChanged: boolean;
+	/** The same cards, but not the same ones owned, or not as a real box (#20). */
+	copiesChanged?: boolean;
 }
 
 export interface CardListMergeResult extends MergeResult<CardList> {
@@ -102,8 +104,10 @@ export function mergeListCards(local: Card[], remote: Card[]): MergeResult<Card>
 
 		const localCard = merged[index];
 		const quantity = Math.max(localCard.LM_quantity, remoteCard.LM_quantity);
-		if (quantity !== localCard.LM_quantity) {
-			const updated = { ...localCard, LM_quantity: quantity };
+		const owned = Math.max(localCard.owned ?? 0, remoteCard.owned ?? 0);
+		if (quantity !== localCard.LM_quantity || owned !== (localCard.owned ?? 0)) {
+			const updated: Card = { ...localCard, LM_quantity: quantity };
+			if (owned) updated.owned = owned;
 			merged[index] = updated;
 			changed.push(updated);
 			delta.added += quantity - localCard.LM_quantity;
@@ -173,16 +177,22 @@ export function mergeCardListSets(local: CardList[], remote: CardList[]): CardLi
 			localList.cardMatching = remoteList.cardMatching;
 			localList.languageMatching = remoteList.languageMatching;
 		}
+		// A real box stays one, whichever side knew about it.
+		const becamePhysical = Boolean(remoteList.physical) && !localList.physical;
+		if (becamePhysical) localList.physical = true;
 		localList.created_at = Math.min(localList.created_at, remoteList.created_at);
 		localList.updated_at = Math.max(localList.updated_at, remoteList.updated_at);
 
-		if (cards.changed.length > 0 || settingsChanged) {
+		if (cards.changed.length > 0 || settingsChanged || becamePhysical) {
 			changed.push(localList);
 			details.push({
 				name: localList.name,
 				status: 'updated',
 				delta: cards.delta,
-				settingsChanged
+				settingsChanged,
+				...(becamePhysical || (cards.changed.length > 0 && cards.delta.added === 0)
+					? { copiesChanged: true }
+					: {})
 			});
 			delta.added += cards.delta.added;
 			delta.fromNewCards += cards.delta.fromNewCards;
@@ -238,6 +248,14 @@ function diffCards(
 	return delta;
 }
 
+/** What is owned in a list, in a form that can be compared. */
+function copiesIn(list: CardList): string {
+	const held = list.cards
+		.filter(({ owned }) => owned)
+		.map((card) => `${listKey(card)} ${card.owned}`);
+	return `${Boolean(list.physical)}\n${held.sort().join('\n')}`;
+}
+
 function isEmptyDelta(delta: CardsDelta): boolean {
 	return delta.added === 0 && delta.removed === 0;
 }
@@ -283,8 +301,15 @@ export function diffProjections(
 			previous.cardMatching !== list.cardMatching ||
 			previous.languageMatching !== list.languageMatching;
 
-		if (!isEmptyDelta(delta) || settingsChanged || previous.name !== list.name) {
-			lists.push({ name: list.name, status: 'updated', delta, settingsChanged });
+		const copiesChanged = copiesIn(previous) !== copiesIn(list);
+		if (!isEmptyDelta(delta) || settingsChanged || copiesChanged || previous.name !== list.name) {
+			lists.push({
+				name: list.name,
+				status: 'updated',
+				delta,
+				settingsChanged,
+				...(copiesChanged ? { copiesChanged } : {})
+			});
 		}
 	}
 

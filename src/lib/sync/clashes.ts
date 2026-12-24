@@ -15,9 +15,11 @@
  */
 
 import * as Y from 'yjs';
-import { parseEntryKey } from '../card-entry';
+import { listKey, parseEntryKey } from '../card-entry';
+import { toStoredListCard } from '../card-fields';
 import type { Card } from '../db';
 import { decodeSnapshot, encodeSnapshot, snapshotOf, toCard } from '../versions';
+import { replaceCards } from '../boxes';
 import {
 	LOCAL_ORIGIN,
 	createList,
@@ -27,6 +29,7 @@ import {
 	removeList,
 	removeListCard,
 	setCollectionQuantity,
+	setListCardOwned,
 	setListCardQuantity,
 	updateList,
 	upsertCollectionCard,
@@ -42,8 +45,12 @@ export interface ClashOption {
 	value: ClashValue;
 }
 
+/** Which number of an entry. The second is only in physical lists (#20). */
+export type CountKind = 'count' | 'owned';
+
 /** What is asked. `list` is null for the collection. */
 export type ClashSubject =
+	| { kind: 'owned'; list: string; key: string }
 	| { kind: 'count'; list: string | null; key: string }
 	| { kind: 'name'; list: string }
 	| { kind: 'deck'; list: string };
@@ -93,19 +100,20 @@ const cardsOf = (list: Y.Map<unknown> | undefined) =>
 
 // Scryfall ids and UUIDs hold no slash, and neither do entry keys.
 function pathOf(subject: ClashSubject): string {
-	if (subject.kind !== 'count') return `${subject.kind}/${subject.list}`;
-	return `count/${subject.list ?? ''}/${subject.key}`;
+	if (!('key' in subject)) return `${subject.kind}/${subject.list}`;
+	return `${subject.kind}/${subject.list ?? ''}/${subject.key}`;
 }
 
 /** Where the question about one card's count goes. */
-export function countPath(list: string | null, key: string): string {
-	return pathOf({ kind: 'count', list, key });
+export function countPath(list: string | null, key: string, kind: CountKind = 'count'): string {
+	return `${kind}/${list ?? ''}/${key}`;
 }
 
 function subjectOf(path: string): ClashSubject {
 	const [kind, list, key] = path.split('/');
-	if (kind !== 'count') return { kind: kind as 'name' | 'deck', list };
-	return { kind, list: list || null, key };
+	if (kind === 'owned') return { kind, list, key };
+	if (kind === 'count') return { kind, list: list || null, key };
+	return { kind: kind as 'name' | 'deck', list };
 }
 
 export function sharedOf(doc: Y.Doc): Shared {
@@ -119,6 +127,8 @@ export function sharedOf(doc: Y.Doc): Shared {
 		shared[pathOf({ kind: 'deck', list })] = name;
 		cardsOf(yList)?.forEach((card, key) => {
 			shared[pathOf({ kind: 'count', list, key })] = card.get('LM_quantity') as number;
+			const owned = card.get('owned') as number | undefined;
+			if (owned) shared[pathOf({ kind: 'owned', list, key })] = owned;
 		});
 	});
 	return shared;
@@ -160,13 +170,15 @@ export function findClashes(mine: Side, theirs: Side, shared: Shared): Finding[]
 		path: string,
 		values: readonly [ClashValue, ClashValue],
 		changed: readonly [boolean, boolean],
-		card?: ClashCard
+		card?: ClashCard,
+		countOf?: string
 	) => {
 		if (reopened.has(path)) return;
 		const settle = (value: ClashValue) => findings.push({ path, settle: value, card });
 		if (values[0] === values[1]) return settle(values[0]);
 		if (!changed[0] || !changed[1]) return settle(values[changed[0] ? 0 : 1]);
-		const base = shared[path];
+		// None of a card that was there is not written down, but it is known.
+		const base = shared[path] ?? (countOf && shared[countOf] !== undefined ? 0 : undefined);
 		const back = base === undefined ? -1 : values.indexOf(base);
 		if (back !== -1) settle(values[1 - back]);
 		else ask(path, values, base, card);
@@ -195,6 +207,18 @@ export function findClashes(mine: Side, theirs: Side, shared: Shared): Finding[]
 				changed[gone] = !isNew[held] || shared[path] !== undefined;
 			}
 			compareValues(path, [values[0], values[1]], [changed[0], changed[1]], card);
+			if (list === null || gone !== -1) continue;
+
+			const owned = cards.map((c) => (c!.get('owned') as number | undefined) ?? 0);
+			if (!owned[0] && !owned[1]) continue;
+			const edited = cards.map((c, i) => isNew[i] || !hasSeen(sides[1 - i].doc, c!, 'owned'));
+			compareValues(
+				pathOf({ kind: 'owned', list, key }),
+				[owned[0], owned[1]],
+				[edited[0], edited[1]],
+				card,
+				path
+			);
 		}
 	};
 
@@ -249,7 +273,7 @@ function cardOf(card: Pick<Map<string, unknown>, 'get'>): ClashCard {
 
 function cardAt(doc: Y.Doc, path: string): ClashCard | undefined {
 	const subject = subjectOf(path);
-	if (subject.kind !== 'count') return undefined;
+	if (!('key' in subject)) return undefined;
 	const cards = subject.list === null ? collectionOf(doc) : cardsOf(listsOf(doc).get(subject.list));
 	const card = cards?.get(subject.key);
 	return card && cardOf(card);
@@ -312,7 +336,7 @@ export function answerClash(doc: Y.Doc, path: string, value: ClashValue): void {
 
 /** Both changes were real: what each added or took away, on top of what there was. */
 export function sumOf(clash: OpenClash): number | null {
-	if (clash.subject.kind !== 'count') return null;
+	if (!('key' in clash.subject)) return null;
 	const base = (clash.base as number | undefined) ?? 0;
 	const counts = clash.options.map(({ value }) => (value as number | null) ?? 0);
 	const sum = counts.reduce((total, count) => total + count - base, base);
@@ -321,9 +345,10 @@ export function sumOf(clash: OpenClash): number | null {
 
 function valueAt(doc: Y.Doc, path: string): ClashValue {
 	const subject = subjectOf(path);
-	if (subject.kind === 'count') {
-		const { list, key } = subject;
+	if ('key' in subject) {
+		const { kind, list, key } = subject;
 		const card = (list === null ? collectionOf(doc) : cardsOf(listsOf(doc).get(list)))?.get(key);
+		if (kind !== 'count') return card ? ((card.get(kind) as number | undefined) ?? 0) : null;
 		return (card?.get(list === null ? 'quantity_owned' : 'LM_quantity') as number) ?? null;
 	}
 	return (listsOf(doc).get(subject.list)?.get('name') as string) ?? null;
@@ -343,6 +368,14 @@ function setValue(doc: Y.Doc, path: string, value: ClashValue, known?: ClashCard
 	if (subject.kind === 'deck') {
 		if (value === null) removeList(doc, subject.list);
 		else if (!readList(doc, subject.list)) restoreDeck(doc, subject.list, value as string);
+		return;
+	}
+
+	if (subject.kind === 'owned') {
+		const { list, key } = subject;
+		const count = (value as number | null) ?? 0;
+		setListCardOwned(doc, list, key, count);
+		cardsOf(listsOf(doc).get(list))?.get(key)?.set('owned', count);
 		return;
 	}
 
@@ -370,5 +403,15 @@ function setValue(doc: Y.Doc, path: string, value: ClashValue, known?: ClashCard
 function restoreDeck(doc: Y.Doc, id: string, encoded: string): void {
 	const snapshot = decodeSnapshot(encoded);
 	createList(doc, snapshot.name, { ...snapshot, id });
-	for (const line of snapshot.cards) upsertListCard(doc, id, toCard(line), line.count);
+	// Its cards may be in another list by now (#20).
+	replaceCards(
+		doc,
+		id,
+		new Map(
+			snapshot.cards.map((line) => {
+				const card = toStoredListCard(toCard(line), line.count);
+				return [listKey(card), { ...card, owned: line.owned ?? 0 } as Card];
+			})
+		)
+	);
 }

@@ -33,6 +33,7 @@ import {
 	readClashes,
 	recordFindings,
 	type ClashValue,
+	type CountKind,
 	type OpenClash
 } from './sync/clashes';
 import type { Clash } from './three-way';
@@ -69,6 +70,27 @@ import {
 	parseDeckFile,
 	type FileCard
 } from './desktop/deck-files';
+import {
+	acquireMissing,
+	claimFromUnsorted,
+	copiesOf,
+	moveEntry,
+	ownAllPlaced,
+	replaceCards,
+	setCopies,
+	setPhysical,
+	takeOut
+} from './boxes';
+import {
+	disputesOf,
+	missingFrom,
+	ownedInLists,
+	placesOf,
+	planClaims,
+	unsortedOf,
+	type Dispute,
+	type Place
+} from './holdings';
 import {
 	COLLECTION_TARGET,
 	contentChanges,
@@ -132,9 +154,9 @@ import {
 	removeCollectionCard as docRemoveCollectionCard,
 	removeList as docRemoveList,
 	removeListCard as docRemoveListCard,
+	setListCardOwned as docSetListCardOwned,
 	seedDocument,
 	setCollectionQuantity as docSetCollectionQuantity,
-	setListCardQuantity as docSetListCardQuantity,
 	updateFor,
 	updateList as docUpdateList,
 	upsertCollectionCard as docUpsertCollectionCard,
@@ -274,6 +296,8 @@ function projectDocument(): void {
 	const current = requireDoc();
 	store.savedCardLists = docReadLists(current) as CardList[];
 	store.collection = docReadCollection(current);
+	store.unsorted = unsortedOf(store.collection, store.savedCardLists);
+	store.disputes = disputesOf(store.collection, store.savedCardLists);
 	store.versions = docReadVersions(current);
 	store.clashes = readClashes(current);
 	store.devices = readDevices(current);
@@ -480,6 +504,8 @@ async function stopForNewerFormat(): Promise<void> {
 	stopPolling();
 	await closeDocument();
 	store.savedCardLists = [];
+	store.unsorted = [];
+	store.disputes = [];
 	store.collection = [];
 	store.currentCardListId = null;
 }
@@ -559,7 +585,8 @@ async function followFolder(current: Y.Doc, index: string | null): Promise<void>
 			onProblems: (problems) => {
 				if (store.folder) store.folder.problems = problems;
 			},
-			onClash: ({ listId, counts, cards }) => recordHandEdits(current, listId, counts, cards),
+			onClash: ({ listId, field, counts, cards }) =>
+				recordHandEdits(current, listId, field, counts, cards),
 			onSaved: () => {
 				if (store.folder) store.folder.error = null;
 			},
@@ -579,18 +606,19 @@ async function followFolder(current: Y.Doc, index: string | null): Promise<void>
 function recordHandEdits(
 	current: Y.Doc,
 	list: string | null,
+	field: CountKind,
 	counts: Clash<number>[],
 	cards: Map<string, StoredCard>
 ): void {
 	recordFindings(
 		current,
 		counts.map(({ key, base, mine, theirs }) => ({
-			path: countPath(list, key),
+			path: countPath(list, key, field),
 			ask: {
 				base,
 				options: [
-					{ by: store.deviceId ?? '', value: mine ?? null },
-					{ by: 'file', value: theirs ?? null }
+					{ by: store.deviceId ?? '', value: mine ?? (field === 'count' ? null : 0) },
+					{ by: 'file', value: theirs ?? (field === 'count' ? null : 0) }
 				],
 				card: cards.get(key)
 			}
@@ -911,6 +939,7 @@ function contentsFromFiles(files: Record<string, string>): Contents {
 			name: file.name ?? '',
 			cardMatching: file.cardMatching ?? 'generic',
 			languageMatching: file.languageMatching ?? 'any',
+			...(file.physical ? { physical: true } : {}),
 			created_at: file.created_at ?? 0,
 			cards: file.cards
 		};
@@ -1055,8 +1084,11 @@ async function versionCards(lines: FileCard[]): Promise<(line: FileCard) => Card
 			if (found[i]?.id === line.id) known.set(line.id!, found[i]);
 		});
 	}
-	return (line) =>
-		toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count);
+	return (line) => ({
+		...toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count),
+		// Said even when there are none, or the deck would keep the copies it has now.
+		owned: line.owned ?? 0
+	});
 }
 
 function definedOnly<T extends object>(value: T): Partial<T> {
@@ -1069,6 +1101,9 @@ function definedOnly<T extends object>(value: T): Partial<T> {
  * Go back to a version: all of it, or with a `target` only one deck or the
  * collection. A deck deleted since comes back, and going back to all of it
  * removes the decks made since.
+ *
+ * Going back to one deck does not change how many cards there are: it takes the
+ * copies it had from Unsorted, and those that are elsewhere now are missing (#20).
  */
 export async function restoreVersion(version: Version, target?: string): Promise<void> {
 	assertWritable();
@@ -1079,10 +1114,11 @@ export async function restoreVersion(version: Version, target?: string): Promise
 	const differs = new Set(contentChanges(now, contents).map((part) => part.target));
 	const wants = (id: string) => differs.has(id) && (target === undefined || target === id);
 	const decks = contents.decks.filter(({ id }) => wants(id));
-	const collection = wants(COLLECTION_TARGET) ? contents.collection : null;
-	const toStored = await versionCards(
-		[...decks, ...(collection ? [collection] : [])].flatMap(({ cards }) => cards)
-	);
+	const collection = wants(COLLECTION_TARGET) ? contents.collection.cards : null;
+	const toStored = await versionCards([
+		...decks.flatMap(({ cards }) => cards),
+		...(collection ?? [])
+	]);
 
 	const current = requireDoc();
 	// In one transaction, so that no device ever sees half of it.
@@ -1090,8 +1126,14 @@ export async function restoreVersion(version: Version, target?: string): Promise
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
 		const present = new Set(docReadLists(current).map(({ id }) => id));
 		for (const deck of decks) {
-			if (present.has(deck.id)) docUpdateList(current, deck.id, deck);
-			else docCreateList(current, deck.name, deck);
+			const { physical = false, ...settings } = deck;
+			if (!present.has(deck.id)) docCreateList(current, deck.name, deck);
+			else {
+				docUpdateList(current, deck.id, settings);
+				if (Boolean(docReadList(current, deck.id)?.physical) !== physical) {
+					setPhysical(current, deck.id, physical);
+				}
+			}
 			writeListCards(current, deck.id, deck.cards.map(toStored));
 		}
 		if (target === undefined) {
@@ -1099,16 +1141,32 @@ export async function restoreVersion(version: Version, target?: string): Promise
 			for (const id of present) docRemoveList(current, id);
 		}
 
+		if (target === undefined) {
+			// Everything goes back together, so each deck has what it had.
+			for (const deck of decks) {
+				for (const card of deck.cards.map(toStored)) {
+					docSetListCardOwned(current, deck.id, listKey(card), card.owned ?? 0);
+				}
+			}
+		}
+
 		if (!collection) return;
-		const cards = collection.cards.map(toStored);
+		const cards = collection.map(toStored);
+		// The cards in a deck stay there, so the count cannot go below them (#20).
+		const placed = ownedInLists(docReadLists(current));
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
 		const wanted = new Set(cards.map((card) => collectionKey(card)));
 		for (const card of docReadCollection(current)) {
-			if (!wanted.has(collectionKey(card))) {
-				docRemoveCollectionCard(current, collectionKey(card));
-			}
+			const key = collectionKey(card);
+			if (wanted.has(key)) continue;
+			const left = Math.min(placed.get(key) ?? 0, card.quantity_owned);
+			if (left > 0) docSetCollectionQuantity(current, key, left);
+			else docRemoveCollectionCard(current, key);
 		}
-		for (const card of cards) docUpsertCollectionCard(current, card, card.LM_quantity);
+		for (const card of cards) {
+			const count = Math.max(card.LM_quantity, placed.get(collectionKey(card)) ?? 0);
+			docUpsertCollectionCard(current, card, count);
+		}
 	});
 	await Promise.resolve();
 }
@@ -1286,8 +1344,21 @@ class Store implements StoreInterface {
 	/** Which price the cards show (#95). A choice of this device, never synced. */
 	priceField = $state<PriceChoice>('none');
 
-	// Collection state
+	/** Every owned card, wherever it is. */
 	collection = $state<CollectionCard[]>([]);
+	/** The part of it that is in no physical list (#20). */
+	unsorted = $state<CollectionCard[]>([]);
+	/** Copies that more than one list says it has (#20). */
+	disputes = $state<Dispute[]>([]);
+	/** Where the copies of each are, by `collectionKey()`. */
+	places = $derived<Map<string, Place[]>>(placesOf(this.unsorted, this.savedCardLists));
+	physicalLists = $derived(this.savedCardLists.filter((list) => list.physical));
+	/** Copies the current list is short of and could take from Unsorted. */
+	claimable = $derived.by(() => {
+		const list = this.currentCardList;
+		if (!list?.physical) return 0;
+		return planClaims(list, this.unsorted).reduce((sum, { count }) => sum + count, 0);
+	});
 	totalOwnedCards = $derived(this.collection.reduce((sum, card) => sum + card.quantity_owned, 0));
 	uniqueOwnedCards = $derived(this.collection.length);
 	/** Copies owned of one printing, foil and non-foil together. */
@@ -1343,6 +1414,15 @@ class Store implements StoreInterface {
 	listOwnershipCheck = $derived.by((): OwnershipCheckResult => {
 		const list = this.currentCardList;
 		if (!list) return { owned: true, cards: [] };
+
+		// A physical list knows what is in it. Any other is held against everything owned.
+		if (list.physical) {
+			const cards = list.cards.map((card) => {
+				const missing = missingFrom(card);
+				return { card, owned: missing === 0, missing };
+			});
+			return { owned: cards.every(({ owned }) => owned), cards };
+		}
 
 		return checkOwnership(this.listCards, this.collectionIndex, list);
 	});
@@ -2073,7 +2153,8 @@ function unionInto(
 			docUpdateList(current, listId, {
 				name: list.name,
 				cardMatching: list.cardMatching,
-				languageMatching: list.languageMatching
+				languageMatching: list.languageMatching,
+				physical: list.physical
 			});
 			for (const card of list.cards) {
 				docUpsertListCard(current, listId, card, card.LM_quantity);
@@ -2658,7 +2739,10 @@ export async function addToCollection(card: any, quantity: number = 1) {
 	return toStoredCollectionCard(card, owned);
 }
 
-/** Remove copies; the card itself goes when the last one does. */
+/**
+ * Remove unsorted copies; the card itself goes when the last one does. Copies in a
+ * physical list are taken out of that list first (#20).
+ */
 export async function removeFromCollection(card: any, quantity: number = 1) {
 	assertWritable();
 	const current = requireDoc();
@@ -2668,7 +2752,11 @@ export async function removeFromCollection(card: any, quantity: number = 1) {
 		throw new Error('Card not in collection');
 	}
 
-	const owned = existing.quantity_owned - quantity;
+	const placed = ownedInLists(liveLists()).get(collectionKey(card)) ?? 0;
+	const owned = Math.max(
+		existing.quantity_owned - quantity,
+		Math.min(placed, existing.quantity_owned)
+	);
 
 	if (owned <= 0) {
 		// A real deletion, and a propagating one: the document carries a tombstone,
@@ -2682,10 +2770,16 @@ export async function removeFromCollection(card: any, quantity: number = 1) {
 	return toStoredCollectionCard(existing, owned);
 }
 
-/** Set the owned count outright — an assertion about the shelf, not an increment. */
-export async function updateCollectionQuantity(card: any, quantity: number) {
+/**
+ * Set the owned count outright — an assertion about the shelf, not an increment.
+ *
+ * It counts the copies in physical lists too, so it cannot go below those (#20).
+ */
+export async function updateCollectionQuantity(card: any, total: number) {
 	assertWritable();
 
+	const placed = ownedInLists(liveLists()).get(collectionKey(card)) ?? 0;
+	const quantity = Math.max(total, placed);
 	if (quantity <= 0) {
 		return removeFromCollection(card, Number.MAX_SAFE_INTEGER);
 	}
@@ -2697,8 +2791,8 @@ export async function updateCollectionQuantity(card: any, quantity: number) {
 }
 
 /**
- * Turn an owned entry into its foil, or back (#121). All its copies move, on top
- * of any already recorded under the other finish.
+ * Turn an owned entry into its foil, or back (#121). All its unsorted copies move,
+ * on top of any already recorded under the other finish.
  */
 export async function setCollectionFinish(card: any, is_foil: boolean) {
 	assertWritable();
@@ -2709,9 +2803,13 @@ export async function setCollectionFinish(card: any, is_foil: boolean) {
 
 	const moved = { ...existing, is_foil };
 	const already = docReadCollectionCard(current, collectionKey(moved))?.quantity_owned ?? 0;
+	const placed = ownedInLists(liveLists()).get(collectionKey(existing)) ?? 0;
+	const free = existing.quantity_owned - placed;
+	if (free <= 0) return;
 	current.transact(() => {
-		docUpsertCollectionCard(current, moved, already + existing.quantity_owned);
-		docRemoveCollectionCard(current, collectionKey(existing));
+		docUpsertCollectionCard(current, moved, already + free);
+		if (placed > 0) docSetCollectionQuantity(current, collectionKey(existing), placed);
+		else docRemoveCollectionCard(current, collectionKey(existing));
 	});
 }
 
@@ -2969,19 +3067,13 @@ function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
 			seen ? { ...seen, LM_quantity: seen.LM_quantity + card.LM_quantity } : card
 		);
 	}
-	const existing = docReadList(current, listId)?.cards ?? [];
-
-	current.transact(() => {
-		for (const card of existing) {
-			if (!incoming.has(listKey(card))) docRemoveListCard(current, listId, listKey(card));
-		}
-		for (const card of incoming.values()) {
-			docUpsertListCard(current, listId, card, card.LM_quantity);
-		}
-	});
+	replaceCards(current, listId, incoming);
 }
 
-/** Delete the selected list. The tombstone is what makes it stay deleted. */
+/**
+ * Delete the selected list. The tombstone is what makes it stay deleted. The cards of
+ * a physical one are still owned, so they are in Unsorted then (#20).
+ */
 export async function deleteCardList() {
 	assertWritable();
 
@@ -3045,6 +3137,61 @@ export async function updateListParams(params: Partial<OwnershipCheckParams>) {
 	docUpdateList(requireDoc(), listId, params);
 }
 
+/** Say whether the current list is a real box or deck, filled from Unsorted (#20). */
+export async function setListPhysical(physical: boolean): Promise<void> {
+	assertWritable();
+	const listId = store.currentCardListId;
+	if (!listId) throw new Error('No card list selected');
+	setPhysical(requireDoc(), listId, physical);
+	await Promise.resolve();
+}
+
+/** Take what the current list is short of from Unsorted. */
+export async function fillFromUnsorted(): Promise<number> {
+	assertWritable();
+	const moved = claimFromUnsorted(requireDoc(), store.currentCardListId ?? '');
+	await Promise.resolve();
+	return moved;
+}
+
+/** The user has every copy that the current list is missing. */
+export async function ownMissing(): Promise<void> {
+	assertWritable();
+	const listId = store.currentCardListId;
+	if (listId) acquireMissing(requireDoc(), listId);
+	await Promise.resolve();
+}
+
+/**
+ * One copy more or less that is owned, out of those the list has. A new one comes from
+ * Unsorted if there is one there, and otherwise the user has just got it.
+ */
+export async function changeOwned(card: Card, by: 1 | -1): Promise<void> {
+	assertWritable();
+	const listId = store.currentCardListId;
+	const list = liveList(listId);
+	const existing = list?.cards.find((item) => listKey(item) === listKey(card));
+	if (!listId || !list?.physical || !existing) return;
+
+	const { quantity, owned } = copiesOf(existing);
+	setCopies(requireDoc(), listId, existing, { quantity, owned: owned + by }, { acquire: by === 1 });
+	await Promise.resolve();
+}
+
+/**
+ * Settle which list has a copy that several say they have: it is not in this one, or
+ * with null, there are as many copies as the lists say (#20).
+ */
+export async function settleDispute(key: string, notIn: string | null): Promise<void> {
+	assertWritable();
+	const current = requireDoc();
+	const dispute = disputesOf(liveCollection(), liveLists()).find((found) => found.key === key);
+	if (!dispute) return;
+	if (notIn === null) ownAllPlaced(current, key);
+	else takeOut(current, notIn, key, dispute.placed - dispute.total);
+	await Promise.resolve();
+}
+
 /** Add one copy of a card to the current list, creating a list if there is none. */
 export async function addCardToList(card: any) {
 	assertWritable();
@@ -3057,9 +3204,20 @@ export async function addCardToList(card: any) {
 	await cacheCardFacts([card]);
 	await cachePrices([card]);
 
-	const existing = liveList(listId)?.cards.find((item) => listKey(item) === listKey(card));
-	docUpsertListCard(requireDoc(), listId, card, (existing?.LM_quantity ?? 0) + 1);
+	const list = liveList(listId);
+	const existing = list?.cards.find((item) => listKey(item) === listKey(card));
+	if (list?.physical) {
+		const { quantity, owned } = copiesOf(existing);
+		// Out of Unsorted, or missing when there is none.
+		const more = { quantity: quantity + 1, owned: owned + 1 };
+		setCopies(requireDoc(), listId, toStoredListCard(card), more);
+	} else {
+		docUpsertListCard(requireDoc(), listId, toStoredListCard(card), quantityOf(existing) + 1);
+	}
+	await Promise.resolve();
 }
+
+const quantityOf = (card: Card | undefined) => card?.LM_quantity ?? 0;
 
 /** Take an entry out of the current list, however many copies it has. */
 export async function removeCardFromList(card: Card): Promise<void> {
@@ -3079,11 +3237,10 @@ export async function decrementListCard(card: any) {
 	const existing = liveList(listId)?.cards.find((item) => listKey(item) === listKey(card));
 	if (!existing) return;
 
-	if (existing.LM_quantity > 1) {
-		docSetListCardQuantity(requireDoc(), listId, listKey(card), existing.LM_quantity - 1);
-	} else {
-		docRemoveListCard(requireDoc(), listId, listKey(card));
-	}
+	// A missing one goes first, and a card that is really there last.
+	const { quantity, owned } = copiesOf(existing);
+	setCopies(requireDoc(), listId, existing, { quantity: quantity - 1, owned });
+	await Promise.resolve();
 }
 
 /**
@@ -3109,11 +3266,7 @@ export async function moveListCard(
 	};
 	if (listKey(moved) === listKey(existing)) return;
 
-	const already = cards.find((item) => listKey(item) === listKey(moved))?.LM_quantity ?? 0;
-	current.transact(() => {
-		docUpsertListCard(current, listId, moved, already + existing.LM_quantity);
-		docRemoveListCard(current, listId, listKey(existing));
-	});
+	moveEntry(current, listId, existing, moved);
 }
 
 /**
