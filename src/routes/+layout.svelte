@@ -61,16 +61,6 @@
 	let mergePreviewLoading = $state(false);
 	let mergePreviewError = $state<string | null>(null);
 
-	/**
-	 * The first-run gate (#90, D1): nudge once, after the first meaningful
-	 * import, if only one copy exists. `firstRunNudgeShown` is plain in-memory
-	 * state — never persisted — so a fresh page load naturally starts
-	 * un-dismissed, which is what "dismissible per session, never permanently
-	 * silenced" means without needing a storage-backed flag.
-	 */
-	let showFirstRunNudge = $state(false);
-	let firstRunNudgeShown = $state(false);
-
 	onMount(() => {
 		// The desktop window may be about to reload in the person's language (#92).
 		if (isDesktop() && prepareWindow(saveFolder)) return;
@@ -108,33 +98,12 @@
 		}
 	});
 
-	// "A decklist, 50 cards" (D1) — a step, not a settings page, so it fires once
-	// and only while there is genuinely one copy on record.
-	$effect(() => {
-		if (
-			!firstRunNudgeShown &&
-			!store.previewMode &&
-			// The folder is ordinary files, which the computer's backups cover (#92).
-			!store.folder &&
-			store.uniqueOwnedCards >= 50 &&
-			store.copyCount <= 1
-		) {
-			firstRunNudgeShown = true;
-			showFirstRunNudge = true;
-		}
-	});
-
 	async function handleSaveCopy() {
-		showFirstRunNudge = false;
 		try {
 			await downloadBackupCopy();
 		} catch (e) {
 			logAppError('indexeddb', e, { operation: 'downloadBackupCopy' });
 		}
-	}
-
-	function handleDismissNudge() {
-		showFirstRunNudge = false;
 	}
 
 	/**
@@ -233,11 +202,7 @@
 		onignore={handleIgnore}
 	/>
 
-	<FirstRunCopyNudge
-		bind:show={showFirstRunNudge}
-		onsave={handleSaveCopy}
-		ondismiss={handleDismissNudge}
-	/>
+	<FirstRunCopyNudge onsave={handleSaveCopy} />
 
 	<MergePreviewModal
 		bind:show={showMergePreview}
