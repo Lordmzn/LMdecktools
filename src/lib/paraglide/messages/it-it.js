@@ -807,22 +807,6 @@ export const search_button = () => `Cerca`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const search_all_prints = () => `tutte le stampe`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_unique = () => `uniche`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const search_show_all_prints = () => `Mostra tutte le versioni stampate`
 
 
@@ -1762,38 +1746,6 @@ export const compare_tab_only_b = (params) => `Solo B (${params.count})`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const compare_no_cards = () => `Nessuna carta`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_create_list = () => `Nuova lista da queste`
-
-
-/**
- * @param {{ kept: NonNullable<unknown>, removed: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_new_list_difference = (params) => `${params.kept} senza ${params.removed}`
-
-
-/**
- * @param {{ a: NonNullable<unknown>, b: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_new_list_both = (params) => `${params.a} e ${params.b}`
-
-
-/**
- * @param {{ name: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_notify_list_created = (params) => `Creata la lista “${params.name}”`
 
 
 /**
@@ -3813,3 +3765,51 @@ export const install_sheet_safari_first_body = () => `Il tuo browser potrebbe no
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const install_sheet_preview_note = () => `Fino ad allora sei in anteprima: tutto funziona e non viene scritto nulla in questo browser, così quando installerai non resterà nulla intrappolato qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_create_list = () => `Nuova lista da queste`
+
+
+/**
+ * @param {{ kept: NonNullable<unknown>, removed: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_difference = (params) => `${params.kept} senza ${params.removed}`
+
+
+/**
+ * @param {{ a: NonNullable<unknown>, b: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_both = (params) => `${params.a} e ${params.b}`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_notify_list_created = (params) => `Creata la lista “${params.name}”`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_all_prints = () => `tutte le stampe`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_unique = () => `uniche`

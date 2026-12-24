@@ -807,22 +807,6 @@ export const search_button = () => `Search`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const search_all_prints = () => `all prints`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const search_unique = () => `unique`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const search_show_all_prints = () => `Show all print versions`
 
 
@@ -1762,38 +1746,6 @@ export const compare_tab_only_b = (params) => `Only B (${params.count})`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const compare_no_cards = () => `No cards`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_create_list = () => `New list from these`
-
-
-/**
- * @param {{ kept: NonNullable<unknown>, removed: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_new_list_difference = (params) => `${params.kept} without ${params.removed}`
-
-
-/**
- * @param {{ a: NonNullable<unknown>, b: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_new_list_both = (params) => `${params.a} and ${params.b}`
-
-
-/**
- * @param {{ name: NonNullable<unknown> }} params
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const compare_notify_list_created = (params) => `Created the list “${params.name}”`
 
 
 /**
@@ -3813,3 +3765,51 @@ export const install_sheet_safari_first_body = () => `Your browser may not offer
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const install_sheet_preview_note = () => `Until then you're in preview: everything works, and nothing is written to this browser — so nothing can be stranded here when you install.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_create_list = () => `New list from these`
+
+
+/**
+ * @param {{ kept: NonNullable<unknown>, removed: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_difference = (params) => `${params.kept} without ${params.removed}`
+
+
+/**
+ * @param {{ a: NonNullable<unknown>, b: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_new_list_both = (params) => `${params.a} and ${params.b}`
+
+
+/**
+ * @param {{ name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const compare_notify_list_created = (params) => `Created the list “${params.name}”`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_all_prints = () => `all prints`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const search_unique = () => `unique`
