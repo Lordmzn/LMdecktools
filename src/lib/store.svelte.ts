@@ -823,9 +823,9 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 			applyRemoteUpdate(adopted, update, 'file');
 			unionInto(adopted, lists, collection);
 			// The decks go by the other database's ids from here on, old versions included.
-			 
+
 			const ids = new Map(docReadLists(adopted).map((list) => [list.name, list.id]));
-			 
+
 			const idOf = new Map(lists.map((list) => [list.id, ids.get(list.name)]));
 			for (const version of versions) {
 				const held = decodeContents(version.contents!);
