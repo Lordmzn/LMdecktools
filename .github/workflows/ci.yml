@@ -1,5 +1,10 @@
+# Lint, type-check, unit and E2E tests. This has no trigger of its own:
+# deploy.yml calls it for every push to master (a merged PR or a direct push)
+# and uploads only if both jobs pass. PRs and other branches run nothing.
 name: CI
-on: [push, pull_request]
+
+on:
+  workflow_call:
 
 jobs:
   check:
