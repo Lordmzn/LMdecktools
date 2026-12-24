@@ -21,6 +21,8 @@
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
+	import VersionLine from '$lib/components/VersionLine.svelte';
+	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
@@ -379,6 +381,9 @@
 		>
 			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.lists_import_modal_title()}</h2>
 			<p class="mb-3 text-sm text-slate-400">{m.lists_import_hint()}</p>
+			{#if store.currentCardListId}
+				<VersionBeforeImport target={store.currentCardListId} held={store.uniqueCards} />
+			{/if}
 			<textarea
 				bind:value={importText}
 				disabled={isImporting}
@@ -781,6 +786,12 @@
 					{/if}
 				{/if}
 			</div>
+		{/if}
+
+		{#if store.currentCardListId}
+			{#key store.currentCardListId}
+				<VersionLine target={store.currentCardListId} />
+			{/key}
 		{/if}
 
 		<!-- Card Grid -->

@@ -36,6 +36,7 @@
  */
 
 import * as Y from 'yjs';
+import type { Version } from './versions';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { toStoredCard, type StoredCard } from './card-fields';
 import { collectionKey, listKey, parseEntryKey } from './card-entry';
@@ -82,6 +83,7 @@ export const DOC_PERSISTENCE_NAME = 'lmdecktools-doc';
 const META = 'meta';
 const COLLECTION = 'collection';
 const CARD_LISTS = 'card_lists';
+const VERSIONS = 'versions';
 
 /**
  * Transaction origins. `local` marks an edit made in this tab, which is what
@@ -187,6 +189,11 @@ function collectionMap(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 
 function listsMap(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 	return doc.getMap(CARD_LISTS);
+}
+
+/** Saved versions (#122): `versions.ts` says which of them carry their cards. */
+function versionsMap(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
+	return doc.getMap(VERSIONS);
 }
 
 function listCards(yList: Y.Map<unknown>): Y.Map<Y.Map<unknown>> {
@@ -362,7 +369,52 @@ export function updateList(
 }
 
 export function removeList(doc: Y.Doc, listId: string): void {
-	doc.transact(() => listsMap(doc).delete(listId), LOCAL_ORIGIN);
+	doc.transact(() => {
+		listsMap(doc).delete(listId);
+		for (const { id, target } of readVersions(doc)) {
+			if (target === listId) versionsMap(doc).delete(id);
+		}
+	}, LOCAL_ORIGIN);
+}
+
+// ==================== VERSIONS (#122) ====================
+
+export function readVersions(doc: Y.Doc): Version[] {
+	const out: Version[] = [];
+	versionsMap(doc).forEach((yVersion, id) => {
+		out.push({
+			id,
+			target: yVersion.get('target') as string,
+			name: yVersion.get('name') as string | undefined,
+			saved_at: yVersion.get('saved_at') as number,
+			cards: yVersion.get('cards') as string | undefined
+		});
+	});
+	return out;
+}
+
+export function addVersion(doc: Y.Doc, { id, ...version }: Version): void {
+	doc.transact(() => {
+		const yVersion = new Y.Map<unknown>();
+		for (const [key, value] of Object.entries(version)) {
+			if (value !== undefined) yVersion.set(key, value);
+		}
+		versionsMap(doc).set(id, yVersion);
+	}, LOCAL_ORIGIN);
+}
+
+/** Give back the cards of a version that only the history had. */
+export function setVersionCards(doc: Y.Doc, id: string, cards: string): void {
+	const yVersion = versionsMap(doc).get(id);
+	if (yVersion) doc.transact(() => setIfChanged(yVersion, 'cards', cards), LOCAL_ORIGIN);
+}
+
+/** Leave only the mention of versions whose cards are kept elsewhere. */
+export function dropVersionCards(doc: Y.Doc, ids: string[]): void {
+	if (ids.length === 0) return;
+	doc.transact(() => {
+		for (const id of ids) versionsMap(doc).get(id)?.delete('cards');
+	}, LOCAL_ORIGIN);
 }
 
 export function upsertListCard(doc: Y.Doc, listId: string, card: unknown, quantity: number): void {

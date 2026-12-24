@@ -1,0 +1,71 @@
+import { test, expect, type Page } from '@playwright/test';
+
+/** Saving a version of a deck and going back to it (#122). */
+
+const card = (id: string, name: string) => ({
+	id,
+	name,
+	set: 'tst',
+	collector_number: '1',
+	mana_cost: '{R}',
+	type_line: 'Instant'
+});
+const CARDS = [card('bolt', 'Lightning Bolt'), card('shock', 'Shock'), card('opt', 'Opt')];
+
+async function importText(page: Page, text: string) {
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: /Import/ });
+	await dialog.getByRole('textbox').fill(text);
+	return dialog;
+}
+
+test.beforeEach(async ({ page }) => {
+	await page.route('**/api.scryfall.com/cards/collection', async (route) => {
+		const { identifiers } = route.request().postDataJSON() as { identifiers: { name?: string }[] };
+		const data = identifiers.flatMap(({ name }) => CARDS.filter((c) => c.name === name));
+		await route.fulfill({ json: { object: 'list', data, not_found: [] } });
+	});
+	await page.route('**/cards.scryfall.io/**', (route) => route.abort());
+	await page.goto('./card-lists');
+	await page.waitForLoadState('networkidle');
+	await page.getByTestId('db-modal-toggle').evaluate((button: HTMLElement) => button.click());
+	await page.getByRole('button', { name: 'Create New Database', exact: true }).click();
+	await page.getByRole('button', { name: 'Delete and Create New' }).click();
+	await expect(page.getByRole('button', { name: 'In-browser DB', exact: true })).toBeHidden();
+});
+
+test('a deck can be saved, changed and restored', async ({ page }) => {
+	const cards = page.getByTestId('list-cards');
+	const line = page.getByTestId('version-line');
+
+	await (await importText(page, '4 Lightning Bolt\n2 Shock'))
+		.getByRole('button', { name: 'Load List' })
+		.click();
+	await expect(cards.getByText('Shock').first()).toBeVisible();
+	await expect(line).toContainText('No version saved yet');
+
+	await line.getByRole('button', { name: 'Versions' }).click();
+	const versions = page.getByRole('dialog', { name: 'Versions' });
+	await versions.getByRole('textbox').fill('Before Friday night');
+	await versions.getByRole('button', { name: 'Save a version' }).click();
+	await expect(versions.getByTestId('version-list')).toContainText('Before Friday night');
+	await versions.getByRole('button', { name: 'Close' }).click();
+	await expect(line).toContainText('No changes since “Before Friday night”');
+
+	// The import that replaces the deck has nothing to warn about yet.
+	const dialog = await importText(page, '1 Opt');
+	await expect(dialog.getByTestId('version-before-import')).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Load List' }).click();
+	await expect(line).toContainText('3 cards changed since “Before Friday night”');
+
+	await line.getByRole('button', { name: 'Versions' }).click();
+	await versions.getByRole('button', { name: /Before Friday night/ }).click();
+	await expect(versions.getByTestId('card-changes').last()).toContainText('Lightning Bolt');
+	await versions.getByRole('button', { name: 'Restore', exact: true }).click();
+	await versions.getByRole('button', { name: 'Save them, then restore' }).click();
+
+	await expect(versions).toHaveCount(0);
+	await expect(cards.getByText('Lightning Bolt').first()).toBeVisible();
+	await expect(cards.getByText('Opt', { exact: true })).toHaveCount(0);
+	await expect(line).toContainText('3 cards changed since');
+});

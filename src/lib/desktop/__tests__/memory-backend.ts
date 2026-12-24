@@ -1,10 +1,12 @@
 /** A folder in memory, with the same promises as the real one. For tests. */
+import type { Version } from '../../versions';
 import type { FolderBackend, FolderChange, FolderFile } from '../folder-sync';
 
 export class MemoryBackend implements FolderBackend {
 	files = new Map<string, string>();
 	document: Uint8Array | null = null;
 	index: string | null = null;
+	history = new Map<string, { version: Version; text: string }>();
 	/** Runs before a save reaches the disk, to act as somebody getting there first. */
 	beforeSave: (() => void) | null = null;
 

@@ -46,6 +46,9 @@
 	import type { ParseResult } from '$lib/import-parser';
 	import { fetchDeckFromUrl, URL_IMPORT_HOST } from '$lib/import-url';
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
+	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
+	import { COLLECTION_TARGET } from '$lib/versions';
+	import { timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
 	const fsAccessSupported = isFileSystemAccessSupported();
@@ -78,22 +81,11 @@
 	let now = $state(Date.now());
 	let clockInterval: ReturnType<typeof setInterval> | undefined;
 
-	function formatRelativeTime(timestamp: number): string {
-		const delta = Math.floor((now - timestamp) / 1000);
-		if (delta < 60) return m.time_just_now();
-		const mins = Math.floor(delta / 60);
-		if (mins < 60) return m.time_minutes_ago({ count: mins });
-		const hours = Math.floor(mins / 60);
-		if (hours < 24) return m.time_hours_ago({ count: hours });
-		const days = Math.floor(hours / 24);
-		return m.time_days_ago({ count: days });
-	}
-
 	let lastSavedText = $derived(
 		store.linkedFileWriting
 			? m.db_saving()
 			: store.linkedFileLastSaved
-				? m.db_last_saved({ time: formatRelativeTime(store.linkedFileLastSaved) })
+				? m.db_last_saved({ time: timeAgo(store.linkedFileLastSaved, now) })
 				: null
 	);
 
@@ -1244,7 +1236,7 @@
 								{#each store.copyRegistryEntries as entry (entry.id)}
 									<li class="flex justify-between gap-4">
 										<span class="text-slate-200">{entry.label}</span>
-										<span class="text-slate-400">{formatRelativeTime(entry.lastSeen)}</span>
+										<span class="text-slate-400">{timeAgo(entry.lastSeen, now)}</span>
 									</li>
 								{/each}
 							</ul>
@@ -1838,6 +1830,9 @@
 
 						<!-- Import button -->
 						{#if !extImportSummary}
+							{#if extImportTarget === 'collection'}
+								<VersionBeforeImport target={COLLECTION_TARGET} held={store.uniqueOwnedCards} />
+							{/if}
 							<button
 								onclick={handleExtImportRun}
 								disabled={extImportRunning ||

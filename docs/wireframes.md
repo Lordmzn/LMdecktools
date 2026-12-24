@@ -368,6 +368,47 @@ uses more than the main section, the grid gets a heading with a count per sectio
 
 ---
 
+### Versions (#122)
+
+A line above the cards of a deck, and above the collection:
+
+```
+| 3 cards changed since “Before Friday night”.  [Versions] |
+```
+
+With a suggestion it becomes a brass notice, never a pop-up:
+
+```
+| 14 cards changed since “Before Friday night”.            |
+| Last edit: 9d ago.       [Save a version]  [Not now]     |
+```
+
+The dialog behind it:
+
+```
++----------------------------------------------------------+
+| Versions                                        [Close]  |
+| Burn                                                     |
+|----------------------------------------------------------|
+| 3 cards changed since “Before Friday night”.             |
+|   Lightning Bolt  LEA 161                        4 → 0   |
+|   Opt             DOM 60                         0 → 1   |
+| [ Name (optional)            ]  [Save a version]         |
+|                                                          |
+| Saved versions                                           |
+| +------------------------------------------------------+ |
+| | Before Friday night              24 Dec 2026, 10:44  | |
+| | Going back to this version would change: ...         | |
+| | [Restore]  [Keep as a separate deck]                 | |
+| +------------------------------------------------------+ |
++----------------------------------------------------------+
+```
+
+Restoring over unsaved changes asks first: save them then restore, restore
+without saving, or cancel.
+
+---
+
 ## Compare Card Lists Page (`/card-lists/compare`)
 
 ```

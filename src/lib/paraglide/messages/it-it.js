@@ -4045,3 +4045,227 @@ export const folder_contents = () => `In questa cartella`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const folder_download_body = () => `Salva una copia completa della collezione e di tutte le liste in un solo file.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_title = () => `Versioni`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_open = () => `Versioni`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_collection = () => `Collezione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_save = () => `Salva una versione`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_not_now = () => `Non ora`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_none_yet = () => `Nessuna versione salvata finora.`
+
+
+/**
+ * @param {{ version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_unchanged_since = (params) => `Nessuna modifica da ${params.version}.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_changed_since_one = (params) => `${params.count} carta modificata da ${params.version}.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, version: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_changed_since_other = (params) => `${params.count} carte modificate da ${params.version}.`
+
+
+/**
+ * @param {{ time: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_reason_old = (params) => `Ultima modifica: ${params.time}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_reason_synced = () => `Un altro dispositivo ha modificato questo mazzo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_reason_synced_collection = () => `Un altro dispositivo ha modificato la collezione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_name_placeholder = () => `Nome (facoltativo)`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_saved = () => `Versioni salvate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_unnamed = () => `Senza nome`
+
+
+/**
+ * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_change_aria = (params) => `da ${params.before} a ${params.after}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_elsewhere = () => `Le carte di questa versione sono nell'app desktop.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_same_as_now = () => `Le stesse carte di adesso.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_effect = () => `Tornare a questa versione cambierebbe:`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore = () => `Ripristina`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_unsaved = () => `Ci sono modifiche che nessuna versione contiene ancora.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_save_and_restore = () => `Salvale, poi ripristina`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_restore_without_saving = () => `Ripristina senza salvare`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_keep_as_deck = () => `Tieni come mazzo separato`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_failed = () => `Non ha funzionato. Non è cambiato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_before_import = () => `Questa importazione sostituisce il mazzo, che ha modifiche non contenute in nessuna versione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_before_import_collection = () => `Questa importazione modifica la collezione, che ha modifiche non contenute in nessuna versione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_saved_first = () => `Versione salvata.`

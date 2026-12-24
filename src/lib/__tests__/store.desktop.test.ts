@@ -15,11 +15,14 @@ import {
 	documentGuid,
 	documentUpdate,
 	importDatabase,
+	openVersion,
 	saveFolder,
+	saveVersion,
 	startSession,
 	store,
 	updateListName
 } from '../store.svelte';
+import { versionsOf, type Version } from '../versions';
 import { resetDatabases } from './reset';
 
 const disk = vi.hoisted(() => ({
@@ -55,6 +58,14 @@ vi.mock('../desktop/backend', () => {
 		},
 		onFolderChanged: async () => () => {},
 		beforeClose: async () => {},
+		historyBackend: {
+			list: async () => [...current().history.values()].map(({ version }) => version),
+			add: async ({ cards: _cards, ...version }: Version, text: string) => {
+				if (!current().history.has(version.id))
+					current().history.set(version.id, { version, text });
+			},
+			read: async (id: string) => current().history.get(id)?.text ?? null
+		},
 		folderBackend: {
 			readFiles: () => current().readFiles(),
 			save: (change: never) => current().save(change),
@@ -190,5 +201,33 @@ describe('the desktop folder', () => {
 		await changeFolder();
 		expect(store.savedCardLists.map((list) => list.name)).toEqual(['Theirs']);
 		expect(files()).toEqual(['Collection.json', 'Decks/Theirs.json']);
+	});
+});
+
+describe('versions in the desktop history', () => {
+	it('moves versions out of the document, but for the latest', async () => {
+		await oneDeck();
+		await saveVersion('collection', 'First');
+		await addToCollection(bolt, 1);
+		await saveVersion('collection');
+
+		const versions = versionsOf(store.versions, 'collection');
+		expect(versions.map((v) => [v.name, v.cards !== undefined])).toEqual([
+			[undefined, true],
+			['First', false]
+		]);
+		const first = await openVersion(versions[1]);
+		expect(first?.cards).toMatchObject([{ count: 2, name: 'Lightning Bolt', id: 'bolt' }]);
+	});
+
+	it('finds them again when everything but the files and the history is lost', async () => {
+		await oneDeck();
+		const deck = store.savedCardLists[0].id!;
+		await saveVersion(deck, 'Friday');
+		await closeDB();
+		disk.folders.home.document = null;
+		await startSession();
+		await vi.waitFor(() => expect(store.versions[0]?.cards).toBeDefined());
+		expect(store.versions).toMatchObject([{ target: deck, name: 'Friday' }]);
 	});
 });

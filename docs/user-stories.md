@@ -87,6 +87,15 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 
 ---
 
+## Saved Versions
+
+- As a user, I want to save a version of a deck or of my collection, with or without a name, so that I can change it freely and still go back.
+- As a user, I want to see card by card what changed since the last version, so that I know what I would be saving or losing.
+- As a user, I want to open an old version, see how it differs from the deck today, and restore it or keep it as a separate deck, so that an experiment never costs me the deck I had.
+- As a user, I want to be offered to save unsaved changes before I restore a version or an import replaces a deck, so that going back is never a loss itself.
+- As a user, I want a quiet suggestion when a deck has changed a lot, or was left with unsaved changes, and a way to say "not now", so that I am reminded without being interrupted.
+- As a user, I want restoring a deck to leave my collection alone, and the other way round, so that the two histories never mix.
+
 ## Importing Lists from Elsewhere
 
 - **[done]** As a user, I want to import a card list by pasting text or uploading a file (plain text, `.dec`, CSV), so that I can bring in lists exported from any other tool.

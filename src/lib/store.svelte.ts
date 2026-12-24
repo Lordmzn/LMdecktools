@@ -19,11 +19,33 @@ import { connectTabs, type TabSync } from './tab-sync';
 import * as m from './paraglide/messages';
 import { claimLeadership, type Leadership } from './leader';
 import { FolderSync, type FileProblem } from './desktop/folder-sync';
-import type { FileCard } from './desktop/deck-files';
+import {
+	formatCollectionFile,
+	formatDeckFile,
+	parseDeckFile,
+	type FileCard
+} from './desktop/deck-files';
+import {
+	COLLECTION_TARGET,
+	changesBetween,
+	decodeSnapshot,
+	encodeSnapshot,
+	snapshotOf,
+	suggestVersion,
+	toCard,
+	versionsOf,
+	type CardChange,
+	type Snapshot,
+	type SuggestionReason,
+	type Version
+} from './versions';
+export { COLLECTION_TARGET } from './versions';
+export type { CardChange, Snapshot, Version } from './versions';
 import {
 	beforeClose,
 	chooseFolder,
 	folderBackend,
+	historyBackend,
 	keepInFolder,
 	onFolderChanged,
 	openFolder,
@@ -45,6 +67,10 @@ import {
 	initialiseMeta,
 	isBlankDocument,
 	upgradeDocument,
+	addVersion as docAddVersion,
+	dropVersionCards as docDropVersionCards,
+	setVersionCards as docSetVersionCards,
+	readVersions as docReadVersions,
 	createList as docCreateList,
 	destroyPersistence,
 	observeDocument,
@@ -197,6 +223,7 @@ function projectDocument(): void {
 	const current = requireDoc();
 	store.savedCardLists = docReadLists(current) as CardList[];
 	store.collection = docReadCollection(current);
+	store.versions = docReadVersions(current);
 
 	// A list can vanish under the selection now — a remote replica may have
 	// deleted the one this tab was looking at.
@@ -323,10 +350,15 @@ async function openDocument(options: {
 		});
 	}
 
+	await followVersions(doc, _db);
+
 	projectDocument();
 	// Last, because a file edited while the app was closed may name a card that has
 	// to be looked up, and the decks can be shown meanwhile.
-	if (inFolder) await followFolder(doc, folderIndex);
+	if (inFolder) {
+		await followFolder(doc, folderIndex);
+		await collectVersions(doc);
+	}
 	return doc;
 }
 
@@ -406,6 +438,7 @@ async function closeDocument(): Promise<void> {
 	stopWatchingFolder = null;
 	await folderSync?.stop();
 	folderSync = null;
+	inHistory = null;
 	tabs?.disconnect();
 	tabs = null;
 	leadership?.release();
@@ -561,6 +594,249 @@ async function startInFolder(): Promise<boolean> {
 	}
 }
 
+// ==================== SAVED VERSIONS (#122) ====================
+
+/** What this device remembers about when to suggest a version. Never synced. */
+export interface VersionNotes {
+	/** The last "Not now" for each deck. */
+	quiet: Record<string, { at: number; changed: number }>;
+	/** Decks another device changed since their last version. */
+	synced: Record<string, true>;
+	/** A deck knows when it was last edited; the collection does not. */
+	collectionEdited: number;
+}
+
+const VERSION_NOTES_KEY = 'versionNotes';
+/** The versions the desktop's history holds, or null in a browser. */
+let inHistory: Set<string> | null = null;
+let collecting: Promise<void> = Promise.resolve();
+
+async function saveVersionNotes(): Promise<void> {
+	if (db) await putMetadata(db, VERSION_NOTES_KEY, $state.snapshot(store.versionNotes));
+}
+
+async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
+	const stored = await getMetadata(_db, VERSION_NOTES_KEY);
+	store.versionNotes = {
+		quiet: {},
+		synced: {},
+		collectionEdited: 0,
+		...((stored?.value as VersionNotes | undefined) ?? {})
+	};
+	current.getMap('collection').observeDeep(() => {
+		store.versionNotes.collectionEdited = Date.now();
+		void saveVersionNotes();
+	});
+	current.getMap('versions').observe(() => {
+		if (inHistory && docReadVersions(current).some(({ id }) => !inHistory!.has(id))) {
+			void collectVersions(current);
+		}
+	});
+}
+
+/** A version as the desktop's history keeps it: the text its file would have. */
+function versionText(snapshot: Snapshot, version: Version): string {
+	const cards = snapshot.cards.map((line) => ({
+		...toCard(line),
+		LM_quantity: line.count,
+		quantity_owned: line.count
+	}));
+	return version.target === COLLECTION_TARGET
+		? formatCollectionFile(cards)
+		: formatDeckFile({ ...snapshot, id: version.target, created_at: version.saved_at, cards });
+}
+
+/**
+ * Move versions saved anywhere into the desktop's history, and list in the
+ * document the ones only the history knows. Their cards then leave the document,
+ * except for the latest of each deck, which every device compares with.
+ */
+function collectVersions(current: Y.Doc): Promise<void> {
+	collecting = collecting
+		.then(async () => {
+			const kept = await historyBackend.list();
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+			const held = new Set(kept.map(({ id }) => id));
+			for (const version of docReadVersions(current)) {
+				if (held.has(version.id) || !version.cards) continue;
+				await historyBackend.add(version, versionText(decodeSnapshot(version.cards), version));
+				held.add(version.id);
+			}
+			if (current !== doc) return;
+			inHistory = held;
+
+			const listed = new Set(docReadVersions(current).map(({ id }) => id));
+			const targets = new Set([COLLECTION_TARGET, ...docReadLists(current).map(({ id }) => id)]);
+			for (const version of kept) {
+				if (listed.has(version.id) || !targets.has(version.target)) continue;
+				docAddVersion(current, version);
+			}
+
+			const versions = docReadVersions(current);
+			const latest = new Set([...targets].map((target) => versionsOf(versions, target)[0]?.id));
+			docDropVersionCards(
+				current,
+				versions
+					.filter(({ id, cards }) => cards !== undefined && held.has(id) && !latest.has(id))
+					.map(({ id }) => id)
+			);
+			// After a rebuild from the files alone, the latest have to come back.
+			for (const version of versions) {
+				if (!latest.has(version.id) || version.cards || !held.has(version.id)) continue;
+				const snapshot = await openVersion(version);
+				if (snapshot && current === doc) {
+					docSetVersionCards(current, version.id, encodeSnapshot(snapshot));
+				}
+			}
+		})
+		.catch((error) => logAppError('linked-file', error, { operation: 'collectVersions' }));
+	return collecting;
+}
+
+/** The deck or collection as it is on screen. Null for a deck that is gone. */
+function shownSnapshot(target: string): Snapshot | null {
+	if (target === COLLECTION_TARGET) return snapshotOf(store.collection);
+	const list = store.savedCardLists.find((list) => list.id === target);
+	return list ? snapshotOf(list.cards, list) : null;
+}
+
+export interface VersionStatus {
+	last: Version | null;
+	/** Card by card, what changed since the last version. */
+	changes: CardChange[];
+	lastEdit: number;
+	suggestion: SuggestionReason | null;
+}
+
+/** Where a deck stands against its last version. Reads runes, so it can be derived. */
+export function versionStatus(target: string, now: number): VersionStatus {
+	const last = versionsOf(store.versions, target)[0] ?? null;
+	const current = shownSnapshot(target);
+	const inDeck = target !== COLLECTION_TARGET;
+	const lastEdit = inDeck
+		? (store.savedCardLists.find((list) => list.id === target)?.updated_at ?? 0)
+		: store.versionNotes.collectionEdited;
+	// A version from another device whose cards are not here yet says nothing
+	// about what changed.
+	if (!current || (last && !last.cards)) return { last, changes: [], lastEdit, suggestion: null };
+
+	const changes = changesBetween(last ? decodeSnapshot(last.cards!) : null, current, inDeck);
+	const suggestion = suggestVersion({
+		target,
+		changed: changes.length,
+		lastEdit,
+		synced: store.versionNotes.synced[target] === true,
+		quiet: store.versionNotes.quiet[target],
+		now
+	});
+	return { last, changes, lastEdit, suggestion };
+}
+
+/** Save the deck or the collection as it is now. */
+export async function saveVersion(target: string, name?: string): Promise<void> {
+	assertWritable();
+	const current = requireDoc();
+	const list = target === COLLECTION_TARGET ? undefined : liveList(target);
+	if (list === null) throw new Error('No such deck.');
+
+	const snapshot = list ? snapshotOf(list.cards, list) : snapshotOf(liveCollection());
+	const last = versionsOf(docReadVersions(current), target)[0];
+	const version: Version = {
+		id: crypto.randomUUID(),
+		target,
+		name: name?.trim() || undefined,
+		// Always the latest, even if another device's clock runs ahead of this one.
+		saved_at: Math.max(Date.now(), (last?.saved_at ?? 0) + 1),
+		cards: encodeSnapshot(snapshot)
+	};
+	docAddVersion(current, version);
+	delete store.versionNotes.quiet[target];
+	delete store.versionNotes.synced[target];
+	await saveVersionNotes();
+	if (inHistory) await collectVersions(current);
+}
+
+/** "Not now": say nothing more until it changes as much again, or a week passes. */
+export async function quietVersion(target: string, changed: number): Promise<void> {
+	store.versionNotes.quiet[target] = { at: Date.now(), changed };
+	await saveVersionNotes();
+}
+
+/** What a version held, or null when only another device has it. */
+export async function openVersion(version: Version): Promise<Snapshot | null> {
+	if (version.cards) return decodeSnapshot(version.cards);
+	if (!inHistory?.has(version.id)) return null;
+	const text = await historyBackend.read(version.id);
+	if (text === null) return null;
+	const file = parseDeckFile(text);
+	return {
+		name: file.name ?? '',
+		cardMatching: file.cardMatching ?? 'generic',
+		languageMatching: file.languageMatching ?? 'any',
+		cards: file.cards
+	};
+}
+
+/** The cards of a version as they can be stored, looked up where not held. */
+async function versionCards(snapshot: Snapshot): Promise<Card[]> {
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const known = new Map<string, object>(
+		[...liveCollection(), ...liveLists().flatMap((list) => list.cards)].map((c) => [c.id, c])
+	);
+	const missing = snapshot.cards.filter((line) => !known.has(line.id!));
+	if (missing.length > 0) {
+		const found = await resolveFileCards(missing);
+		missing.forEach((line, i) => {
+			if (found[i]?.id === line.id) known.set(line.id!, found[i]);
+		});
+	}
+	return snapshot.cards.map((line) =>
+		toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count)
+	);
+}
+
+function definedOnly<T extends object>(value: T): Partial<T> {
+	return Object.fromEntries(
+		Object.entries(value).filter(([key, v]) => v !== undefined || key === 'is_foil')
+	) as Partial<T>;
+}
+
+/** Go back to a version. The deck keeps its name, and nothing else changes. */
+export async function restoreVersion(version: Version): Promise<void> {
+	assertWritable();
+	const snapshot = await openVersion(version);
+	if (!snapshot) throw new Error('That version is on another device.');
+	const cards = await versionCards(snapshot);
+
+	if (version.target !== COLLECTION_TARGET) {
+		await replaceListCards(version.target, cards);
+		return;
+	}
+	const current = requireDoc();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+	const wanted = new Set(cards.map((card) => collectionKey(card)));
+	current.transact(() => {
+		for (const card of docReadCollection(current)) {
+			if (!wanted.has(collectionKey(card))) {
+				docRemoveCollectionCard(current, collectionKey(card));
+			}
+		}
+		for (const card of cards) docUpsertCollectionCard(current, card, card.LM_quantity);
+	});
+	await Promise.resolve();
+}
+
+/** Turn a deck's version into a deck of its own, and select it. */
+export async function versionToNewDeck(version: Version, name: string): Promise<void> {
+	assertWritable();
+	const snapshot = await openVersion(version);
+	if (!snapshot) throw new Error('That version is on another device.');
+	const cards = await versionCards(snapshot);
+	const id = docCreateList(requireDoc(), name, snapshot);
+	await replaceListCards(id, cards);
+	store.currentCardListId = id;
+}
+
 /** The whole document, as the bytes a file or a peer receives (T0). */
 export function documentUpdate(): Uint8Array {
 	return updateFor(requireDoc());
@@ -704,6 +980,10 @@ class Store implements StoreInterface {
 			0
 		);
 	}
+
+	/** Every saved version, with the cards of those at hand (#122). */
+	versions = $state<Version[]>([]);
+	versionNotes = $state<VersionNotes>({ quiet: {}, synced: {}, collectionEdited: 0 });
 
 	/**
 	 * The desktop app's folder (#92), null in a browser. `missing` means the one

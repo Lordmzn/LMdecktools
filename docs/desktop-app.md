@@ -1,7 +1,7 @@
 # Desktop app, saved versions and phone sync
 
 **Status: decided on 24 December 2026, being built in order.** The data format
-(#121) and the desktop app with its files (#92) are done. Tracked in
+(#121), the desktop app with its files (#92) and saved versions (#122) are done. Tracked in
 [#126](https://github.com/Lordmzn/LMdecktools/issues/126), with one issue per
 piece of work. Parts marked _proposed_ are not final.
 
@@ -40,6 +40,11 @@ saved as they are made, so closing the app loses nothing.
   app first offers to save them as a version.
 - **On the phone:** a version can be saved there too. It joins the history at the
   next sync, with the date it was saved.
+- **What the phone shows:** the name and date of every version. It can open and
+  restore the latest of each deck, and any it saved that have not reached the
+  desktop. The cards of the others stay on the desktop.
+- **Without a desktop,** the web app keeps every version itself.
+- **Going back keeps the deck's name.** A version holds cards, not settings.
 - **Decks and collection are independent.** Restoring a deck never changes the
   cards owned, and restoring the collection never changes a deck.
 

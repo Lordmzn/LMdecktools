@@ -13,6 +13,8 @@
 		logAppError
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
+	import VersionLine from '$lib/components/VersionLine.svelte';
+	import { COLLECTION_TARGET } from '$lib/versions';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { collectionKey } from '$lib/card-entry';
 	import * as m from '$lib/paraglide/messages';
@@ -294,6 +296,10 @@
 				</button>
 			</div>
 		</div>
+
+		{#if store.dbLoaded}
+			<VersionLine target={COLLECTION_TARGET} />
+		{/if}
 
 		{#if filteredCollection.length > 0}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

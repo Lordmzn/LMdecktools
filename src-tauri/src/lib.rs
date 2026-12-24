@@ -5,6 +5,7 @@
 
 mod commands;
 mod folder;
+mod history;
 
 use commands::AppState;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -35,6 +36,9 @@ pub fn run() {
             commands::folder_save,
             commands::folder_save_index,
             commands::folder_keep,
+            commands::history_list,
+            commands::history_add,
+            commands::history_read,
             commands::save_as,
         ])
         .setup(|app| {

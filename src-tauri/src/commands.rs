@@ -14,7 +14,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::folder::{Folder, Remove, Replace, TextFile};
+use crate::{
+    folder::{hide, Folder, Remove, Replace, TextFile},
+    history::{History, Version},
+};
 
 const FOLDER_NAME: &str = "LM Deck Tools";
 /// For running a second copy against test data.
@@ -29,6 +32,8 @@ pub struct AppState {
 
 struct OpenFolder {
     folder: Folder,
+    /// Opened when first asked for.
+    history: Option<History>,
     /// Watching stops when this is dropped.
     _watcher: Option<RecommendedWatcher>,
 }
@@ -44,6 +49,24 @@ impl AppState {
         let open = self.lock();
         let open = open.as_ref().ok_or("no folder is open")?;
         task(&open.folder).map_err(|error| error.to_string())
+    }
+
+    fn with_history<T>(
+        &self,
+        task: impl FnOnce(&mut History) -> Result<T, git2::Error>,
+    ) -> Result<T, String> {
+        let mut open = self.lock();
+        let open = open.as_mut().ok_or("no folder is open")?;
+        let history = match open.history.take() {
+            Some(history) => history,
+            None => {
+                let path = open.folder.root().join(".history");
+                let history = History::open(&path).map_err(|e| e.to_string())?;
+                hide(&path);
+                history
+            }
+        };
+        task(open.history.insert(history)).map_err(|e| e.to_string())
     }
 }
 
@@ -139,6 +162,7 @@ pub fn folder_open(
     let watcher = watch(&app, folder.root()).ok();
     *state.lock() = Some(OpenFolder {
         folder,
+        history: None,
         _watcher: watcher,
     });
     Ok(opened)
@@ -217,6 +241,25 @@ pub fn folder_keep(
 ) -> Result<(), String> {
     let bytes = decode(&content)?;
     state.with(|folder| folder.keep(&name, &bytes))
+}
+
+#[tauri::command(async)]
+pub fn history_list(state: State<'_, AppState>) -> Result<Vec<Version>, String> {
+    state.with_history(|history| history.list())
+}
+
+#[tauri::command(async)]
+pub fn history_add(
+    state: State<'_, AppState>,
+    version: Version,
+    text: String,
+) -> Result<(), String> {
+    state.with_history(|history| history.add(&version, &text))
+}
+
+#[tauri::command(async)]
+pub fn history_read(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+    state.with_history(|history| history.read(&id))
 }
 
 /// A download, as a desktop app does it. False when the person changes their mind.

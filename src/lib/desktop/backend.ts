@@ -6,6 +6,7 @@
  */
 
 import { decodeUpdate, encodeUpdate } from '../share-envelope';
+import type { Version } from '../versions';
 import type { FolderBackend, FolderChange, FolderFile } from './folder-sync';
 
 /** Whether this page is running in the desktop app's window. */
@@ -49,6 +50,25 @@ export function revealFolder(): Promise<void> {
 export function keepInFolder(name: string, content: Uint8Array): Promise<void> {
 	return call('folder_keep', { name, content: encodeUpdate(content) });
 }
+
+/** The desktop's lasting history of saved versions (#122). */
+export interface HistoryBackend {
+	list(): Promise<Version[]>;
+	/** `text` is the deck or collection as its file would say it. */
+	add(version: Version, text: string): Promise<void>;
+	read(id: string): Promise<string | null>;
+}
+
+export const historyBackend: HistoryBackend = {
+	list: async () => {
+		const versions =
+			await call<(Omit<Version, 'name'> & { name: string | null })[]>('history_list');
+		return versions.map((version) => ({ ...version, name: version.name ?? undefined }));
+	},
+	add: ({ id, target, name, saved_at }, text) =>
+		call('history_add', { version: { id, target, name: name ?? null, saved_at }, text }),
+	read: (id) => call('history_read', { id })
+};
 
 /** The open folder, as the sync sees it. */
 export const folderBackend: FolderBackend = {

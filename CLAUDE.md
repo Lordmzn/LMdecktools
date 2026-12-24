@@ -204,6 +204,7 @@ Three files: `src/routes/manifest.webmanifest/+server.ts`, `src/service-worker.t
 ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
 ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
+├── versions      Y.Map<version id, Y.Map>    target, name, saved_at, cards? (#122)
 └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
                        cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
 ```
@@ -259,6 +260,16 @@ Collection.json
 - Branch on `store.folder` in the UI, and on `isDesktop()` below the store.
 - A window does not open links, download, or remember a language by itself: see `on_new_window` in `src-tauri/src/lib.rs`, `triggerDownload()` and `src/lib/desktop/window.ts`. Quitting closes the window first, so the last edit is saved.
 - A new outside host has to be added to the `csp` in `src-tauri/tauri.conf.json` as well as to `docs/project-vision.md` §5.5.
+
+### Saved Versions (#122)
+
+`src/lib/versions.ts` is the pure half (encoding, card-by-card changes, when to suggest a version); the store functions are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
+
+- **The document lists every version, but carries the cards of only some**: the latest of each deck, which "changed since" compares with, and any that no desktop has taken over yet. A browser without a desktop therefore keeps them all, and a phone hands its own over by syncing.
+- **On the desktop, `collectVersions()` moves them into git** in `.history/` (`src-tauri/src/history.rs`, libgit2 built in) and then drops the cards of all but the latest. Git only stores: changes are always computed on cards.
+- **The word git, and its vocabulary, never reach the UI.**
+- Restoring keeps the deck's name and touches nothing else. Decks and collection are independent.
+- When to suggest is device-local (`versionNotes` in the metadata store). A transport that applies another device's change sets `versionNotes.synced[target]`.
 
 ### Restore Validation
 
