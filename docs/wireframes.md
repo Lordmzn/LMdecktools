@@ -311,6 +311,10 @@ Action-button fills are `bg-danger-solid`, the orange primary, and
 `bg-success-solid`, all with `text-slate-950` labels — see
 [Feedback Colours](#feedback-colours).
 
+**Foils** are their own card in the grid, with a "FOIL" pill on the art. The
+quantity editor has a Foil checkbox that moves the copies to the other finish. In
+the search results, a printing made in foil has a second "Foil" button (#121).
+
 **Empty states:**
 
 - No DB: "No database selected. Click 'Choose DB' to get started."
@@ -346,10 +350,15 @@ Action-button fills are `bg-danger-solid`, the orange primary, and
 +------------------------------------------------------------------+
 ```
 
+**Sections and foils (#121):** under each card, a section menu (Commander, Main
+deck, Sideboard) and a Foil toggle. Changing either moves the copies. Once a deck
+uses more than the main section, the grid gets a heading with a count per section.
+
 **Ownership check params:**
 
 - Card Matching `Generic`: any reprint of that card name in the collection counts
-- Card Matching `Specific`: only the exact printing (same Scryfall ID) counts
+- Card Matching `Specific`: only the exact printing (same Scryfall ID) counts. A foil row needs a foil; a non-foil row also accepts a spare foil
+- Every owned copy is counted once, across printings, main deck and sideboard
 - Language `Any`: card language is ignored when checking ownership
 - Language `Strict`: collection card must have the same language as the list card
 

@@ -86,7 +86,7 @@ Deck **import** additionally contacts one third-party deck site on explicit user
 
 ### Card Fields & Facts Cache
 
-A stored card is a **whitelist**, defined once in `src/lib/card-fields.ts` (#84): `id`, `name`, `set`, `collector_number`, `lang`, `mana_cost`, `type_line`, `is_foil`, plus the one quantity the user authored (`quantity_owned` / `LM_quantity`). Everything else Scryfall returns — `image_uris`, `card_faces`, `legalities`, `prices`, `all_parts`, oracle text — is an immutable third-party fact, refetchable from `/cards/collection`, and goes to `card_facts` instead: local, never exported, outside `clearDatabase()`, the same rationale as the image cache.
+A stored card is a **whitelist**, defined once in `src/lib/card-fields.ts` (#84): `id`, `name`, `set`, `collector_number`, `lang`, `mana_cost`, `type_line`, `is_foil`, plus a deck row's `section` and the one quantity the user authored (`quantity_owned` / `LM_quantity`). Everything else Scryfall returns — `image_uris`, `card_faces`, `legalities`, `prices`, `all_parts`, oracle text — is an immutable third-party fact, refetchable from `/cards/collection`, and goes to `card_facts` instead: local, never exported, outside `clearDatabase()`, the same rationale as the image cache.
 
 This is not a style preference. Records used to carry the whole Scryfall object, once per collection entry _and_ once per list, which made a 1,000-card database a **7.1 MB** `.yjs` file that the linked-file autosave rewrote whole on every single add — 22× larger than it needed to be, and the same 22× would land on every P2P first sync under #11.
 
@@ -200,10 +200,14 @@ Three files: `src/routes/manifest.webmanifest/+server.ts`, `src/service-worker.t
 ```
 ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
-├── collection    Y.Map<scryfall_id, Y.Map>   quantity_owned + whitelist
+├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
 └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
-                       cards: Y.Map<scryfall_id, Y.Map>  LM_quantity + whitelist
+                       cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
 ```
+
+**An entry is a printing, a finish and (in a deck) a section** (#121). `src/lib/card-entry.ts` owns the key: `<scryfall id>[:f]` in the collection, `<scryfall id>[:f][:s|:c]` in a deck. Compare, look up and `{#each}` by `collectionKey()` / `listKey()`, **never by `card.id`**: two entries can share an id. The id, `is_foil` and `section` are stored in the key only. Card facts are still per printing, keyed by the bare id.
+
+**The format number** is `DOC_SCHEMA_VERSION`, stated by every file, share envelope and tab message. A newer format is refused before anything is written (`NewerFormatError`, `store.newerFormat`), an older one is copied aside and converted (`settleFormat()` → `upgradeDocument()`). To change the format: bump it, teach `upgradeDocument()` the step, add `fixtures/format-<n>.*`, never regenerate the old fixtures, and never reuse a field name for a new meaning.
 
 `docs/persistent-ydoc.md` settles the model and `docs/durability-convergence-transport.md` settles what sits on top — durability, transports, and the decision to keep Yjs at all. **Read both before changing anything here**; several attractive-looking shortcuts are refuted in them with measurements. What a change to this area has to respect:
 

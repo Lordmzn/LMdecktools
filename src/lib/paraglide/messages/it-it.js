@@ -3757,3 +3757,131 @@ export const install_sheet_safari_first_body = () => `Il tuo browser potrebbe no
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const install_sheet_preview_note = () => `Fino ad allora sei in anteprima: tutto funziona e non viene scritto nulla in questo browser, così quando installerai non resterà nulla intrappolato qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const import_error_newer_format = () => `Questi dati sono stati salvati da una versione più recente dell'app. Aggiorna prima questa. Non è stato modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_title = () => `L'app va aggiornata`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_body = () => `I mazzi e la collezione sono stati salvati da una versione più recente. Sono intatti. Ricarica per ottenerla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_reload = () => `Ricarica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_main = () => `Mazzo principale`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_sideboard = () => `Sideboard`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_commander = () => `Comandante`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_label = () => `Sezione`
+
+
+/**
+ * @param {{ name: NonNullable<unknown>, count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const section_heading = (params) => `${params.name} (${params.count})`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_foil = () => `Foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_mark_foil = () => `Segna come foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_mark_nonfoil = () => `Segna come non foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_add_foil_button = () => `Aggiungi foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_title = () => `Copia di prima dell'ultimo cambio di formato`
+
+
+/**
+ * @param {{ date: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_body = (params) => `Creata il ${params.date}, subito prima che l'app convertisse i dati.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_safety_copy_download = () => `Scarica`

@@ -8,7 +8,8 @@
  * other resolves a shared key to a single side's value and silently drops the
  * other's. These functions replace that with an explicit union:
  *
- * - lists are unioned by name, cards by `id`, collection cards by `id`
+ * - lists are unioned by name, cards by their entry key — printing, finish and,
+ *   in a deck, section (`card-entry.ts`, #121)
  * - quantities (`LM_quantity`, `quantity_owned`) resolve to `max()`
  * - the newest `updated_at` wins; local `id`s are preserved so IndexedDB keys
  *   stay stable
@@ -19,6 +20,7 @@
  */
 
 import type { Card, CardList, CollectionCard } from './db';
+import { collectionKey, listKey } from './card-entry';
 
 export interface MergeResult<T> {
 	/** The full merged set. */
@@ -74,22 +76,22 @@ function countCopies(cards: { LM_quantity: number }[]): number {
 }
 
 /**
- * Union two card arrays by card id, resolving quantity conflicts to the
+ * Union two card arrays by entry key, resolving quantity conflicts to the
  * higher count. Local card data wins on every other field.
  */
 export function mergeListCards(local: Card[], remote: Card[]): MergeResult<Card> {
 	const merged = local.map((card) => ({ ...card }));
-	const indexById = new Map<string, number>();
-	merged.forEach((card, i) => indexById.set(card.id, i));
+	const indexByKey = new Map<string, number>();
+	merged.forEach((card, i) => indexByKey.set(listKey(card), i));
 
 	const changed: Card[] = [];
 	const delta = emptyDelta();
 
 	for (const remoteCard of remote) {
-		const index = indexById.get(remoteCard.id);
+		const index = indexByKey.get(listKey(remoteCard));
 
 		if (index === undefined) {
-			indexById.set(remoteCard.id, merged.length);
+			indexByKey.set(listKey(remoteCard), merged.length);
 			const added = { ...remoteCard };
 			merged.push(added);
 			changed.push(added);
@@ -203,6 +205,11 @@ function cardsById<T extends { id: string }>(cards: T[]): Map<string, T> {
 	return byId;
 }
 
+/** A deck row reduced to what a diff compares: which entry, and how many. */
+function byListKey(card: Card): { id: string; LM_quantity: number } {
+	return { id: listKey(card), LM_quantity: card.LM_quantity };
+}
+
 /** Copies gained and lost between two versions of one card set. */
 function diffCards(
 	before: { id: string; LM_quantity: number }[],
@@ -249,8 +256,8 @@ export function diffProjections(
 	after: { collection: CollectionCard[]; cardLists: CardList[] }
 ): { collection: CardsDelta; lists: ListMergeDetail[] } {
 	const collection = diffCards(
-		before.collection.map((c) => ({ id: c.id, LM_quantity: c.quantity_owned })),
-		after.collection.map((c) => ({ id: c.id, LM_quantity: c.quantity_owned }))
+		before.collection.map((c) => ({ id: collectionKey(c), LM_quantity: c.quantity_owned })),
+		after.collection.map((c) => ({ id: collectionKey(c), LM_quantity: c.quantity_owned }))
 	);
 
 	const lists: ListMergeDetail[] = [];
@@ -271,7 +278,7 @@ export function diffProjections(
 			continue;
 		}
 
-		const delta = diffCards(previous.cards, list.cards);
+		const delta = diffCards(previous.cards.map(byListKey), list.cards.map(byListKey));
 		const settingsChanged =
 			previous.cardMatching !== list.cardMatching ||
 			previous.languageMatching !== list.languageMatching;
@@ -296,7 +303,7 @@ export function diffProjections(
 }
 
 /**
- * Union two collections by card id, resolving quantity conflicts to the higher
+ * Union two collections by entry key, resolving quantity conflicts to the higher
  * count. Local card data wins on every other field.
  */
 export function mergeCollections(
@@ -304,17 +311,17 @@ export function mergeCollections(
 	remote: CollectionCard[]
 ): MergeResult<CollectionCard> {
 	const merged = local.map((card) => ({ ...card }));
-	const indexById = new Map<string, number>();
-	merged.forEach((card, i) => indexById.set(card.id, i));
+	const indexByKey = new Map<string, number>();
+	merged.forEach((card, i) => indexByKey.set(collectionKey(card), i));
 
 	const changed: CollectionCard[] = [];
 	const delta = emptyDelta();
 
 	for (const remoteCard of remote) {
-		const index = indexById.get(remoteCard.id);
+		const index = indexByKey.get(collectionKey(remoteCard));
 
 		if (index === undefined) {
-			indexById.set(remoteCard.id, merged.length);
+			indexByKey.set(collectionKey(remoteCard), merged.length);
 			const added = { ...remoteCard };
 			merged.push(added);
 			changed.push(added);

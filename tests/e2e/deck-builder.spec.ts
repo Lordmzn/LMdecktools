@@ -351,6 +351,41 @@ test.describe('Card Lists', () => {
 		).toBeVisible();
 	});
 
+	test('foils and sections are entries of their own (#121)', async ({ page }) => {
+		await page.route('**/api.scryfall.com/cards/search**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ data: [{ ...MOCK_NAMED_BOLT, finishes: ['nonfoil', 'foil'] }] })
+			})
+		);
+		await setupWithDB(page);
+		await spaGoto(page, '/card-lists');
+
+		await page.getByRole('button', { name: 'Add Cards' }).click();
+		await addCardViaSearch(page);
+		await page
+			.getByTestId('card-add-foil-btn')
+			.first()
+			.evaluate((b: HTMLElement) => b.click());
+		await page.locator('button[title="Close"]').click();
+
+		const list = page.getByTestId('list-cards');
+		await expect(list.getByAltText('Lightning Bolt')).toHaveCount(2);
+		await expect(list.getByTestId('foil-badge')).toHaveCount(1);
+		await expect(list.getByTestId('section-heading')).toHaveCount(0);
+
+		await list.getByLabel('Section').first().selectOption('sideboard');
+		await expect(list.getByTestId('section-heading')).toHaveText([
+			'Main deck (1)',
+			'Sideboard (1)'
+		]);
+
+		await page.getByRole('button', { name: 'Export' }).click();
+		await expect(page.getByTestId('export-text')).toContainText('Sideboard');
+		await expect(page.getByTestId('export-text')).toContainText('*F*');
+	});
+
 	test('exporting a list as text', async ({ page }) => {
 		await setupWithDB(page);
 		await spaGoto(page, '/card-lists');

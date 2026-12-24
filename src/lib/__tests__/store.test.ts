@@ -52,14 +52,14 @@ describe('exportCollectionToText', () => {
 	it('exports with all common fields', () => {
 		const result = exportCollectionToText(['Count', 'Name', 'Edition']);
 
-		expect(result).toContain('2 Counterspell M25');
-		expect(result).toContain('4 Lightning Bolt LEA');
+		expect(result).toContain('2 Counterspell (M25)');
+		expect(result).toContain('4 Lightning Bolt (LEA)');
 	});
 
 	it('includes Foil marker only for foil cards', () => {
 		const result = exportCollectionToText(['Name', 'Foil']);
 
-		expect(result).toContain('Counterspell (Foil)');
+		expect(result).toContain('Counterspell *F*');
 		// Non-foil should have empty string, so just the name with trailing space
 		expect(result).toMatch(/Lightning Bolt\s/);
 	});

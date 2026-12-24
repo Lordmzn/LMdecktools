@@ -5,6 +5,7 @@
 	import LinkedFileToast from '$lib/components/LinkedFileToast.svelte';
 	import MergePreviewModal from '$lib/components/MergePreviewModal.svelte';
 	import PreviewBanner from '$lib/components/PreviewBanner.svelte';
+	import NewerFormatBanner from '$lib/components/NewerFormatBanner.svelte';
 	import FirstRunCopyNudge from '$lib/components/FirstRunCopyNudge.svelte';
 	import { i18n } from '$lib/i18n';
 	import { ParaglideJS } from '@inlang/paraglide-sveltekit';
@@ -190,6 +191,10 @@
 	<div class="relative z-[2] flex min-h-screen flex-col text-slate-100">
 		{#if store.previewMode}
 			<PreviewBanner />
+		{/if}
+
+		{#if store.newerFormat}
+			<NewerFormatBanner />
 		{/if}
 
 		<Header />

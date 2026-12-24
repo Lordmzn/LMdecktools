@@ -8,11 +8,13 @@
 		addToCollection,
 		removeFromCollection,
 		updateCollectionQuantity,
+		setCollectionFinish,
 		cardSetLabel,
 		logAppError
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import { collectionKey } from '$lib/card-entry';
 	import * as m from '$lib/paraglide/messages';
 
 	/**
@@ -161,6 +163,20 @@
 		}
 	}
 
+	// Move an entry to its other finish
+	async function handleFinish(card: any, isFoil: boolean) {
+		try {
+			await setCollectionFinish(card, isFoil);
+			notify(m.collection_notify_updated({ name: card.name }));
+		} catch (error) {
+			reportFailure('indexeddb', error, { operation: 'setCollectionFinish', cardName: card.name });
+			notify(
+				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
+				'error'
+			);
+		}
+	}
+
 	// Show notification
 	function notify(message: string, _type = 'success') {
 		notificationMessage = message;
@@ -281,12 +297,13 @@
 
 		{#if filteredCollection.length > 0}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-				{#each visibleCollection as card (card.id)}
+				{#each visibleCollection as card (collectionKey(card))}
 					<CollectionCard
 						{card}
 						onAdd={handleAddOne}
 						onRemove={handleRemoveOne}
 						onUpdate={handleUpdateQuantity}
+						onFinish={handleFinish}
 					/>
 				{/each}
 			</div>

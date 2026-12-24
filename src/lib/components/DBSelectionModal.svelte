@@ -34,6 +34,8 @@
 		importSiblingFile,
 		canShareFiles,
 		shareBackupCopy,
+		safetyCopies,
+		type SafetyCopy,
 		type MergePreview
 	} from '$lib/store.svelte';
 	import type { ExportFormat } from '$lib/export-format';
@@ -488,6 +490,21 @@
 		}
 	}
 
+	// What the data was before this app converted it to a newer format (#121)
+	let keptCopies = $state<SafetyCopy[]>([]);
+	$effect(() => {
+		if (show && store.dbLoaded) void safetyCopies().then((copies) => (keptCopies = copies));
+	});
+
+	function handleSafetyCopyDownload(copy: SafetyCopy) {
+		const day = new Date(copy.savedAt).toISOString().slice(0, 10);
+		triggerDownload(
+			new Uint8Array(copy.update),
+			`lm-decktools-format-${copy.format}-${day}.ydelta`,
+			'application/octet-stream'
+		);
+	}
+
 	// Share sheet (#91, T2)
 	let isSharing = $state(false);
 	let shareError = $state<string | null>(null);
@@ -517,7 +534,7 @@
 		{ label: m.db_export_field_language(), value: 'Language' },
 		{ label: m.db_export_field_scryfall_id(), value: 'Scryfall ID' }
 	];
-	let csvSelectedFields = $state(['Count', 'Name', 'Edition']);
+	let csvSelectedFields = $state(['Count', 'Name', 'Edition', 'Collector Number', 'Foil']);
 	// CSV re-imports into this app and opens in a spreadsheet; text is what other MTG tools paste (#50)
 	let exportFormat = $state<ExportFormat>('csv');
 
@@ -1211,6 +1228,23 @@
 								{/each}
 							</ul>
 						</div>
+
+						{#each keptCopies as copy (copy.format)}
+							<div
+								class="flex items-center justify-between gap-4 rounded-xl border border-orange-500/[0.08] p-5 text-sm"
+								data-testid="safety-copy"
+							>
+								<div>
+									<p class="font-semibold text-slate-200">{m.db_safety_copy_title()}</p>
+									<p class="text-slate-400">
+										{m.db_safety_copy_body({ date: new Date(copy.savedAt).toLocaleDateString() })}
+									</p>
+								</div>
+								<button onclick={() => handleSafetyCopyDownload(copy)} class="btn btn-quiet">
+									{m.db_safety_copy_download()}
+								</button>
+							</div>
+						{/each}
 
 						{#if exportBackupSuccess}
 							<div

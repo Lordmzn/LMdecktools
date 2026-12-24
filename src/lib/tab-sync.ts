@@ -21,18 +21,24 @@
  */
 
 import * as Y from 'yjs';
-import { applyRemoteUpdate, stateVector, updateFor } from './ydoc';
+import { DOC_SCHEMA_VERSION, applyRemoteUpdate, stateVector, updateFor } from './ydoc';
 
-export const TAB_CHANNEL = 'lmdt-doc';
+/**
+ * Renamed once, when messages started stating their format (#121): a tab from
+ * before that would apply a newer document without looking.
+ */
+export const TAB_CHANNEL = 'lmdt-tabs';
 
 /** Origin tag for anything that arrived from another tab. */
 export const BROADCAST_ORIGIN = 'broadcast';
 
 /**
- * Wire messages. Deliberately three cases and no versioning: the channel is
- * same-origin, same-build, and lives for one session.
+ * Wire messages. Every one states its document format (#121): a deploy between
+ * opening two tabs leaves them on different builds of the same origin.
  */
-type TabMessage =
+type TabMessage = { format: number } & TabBody;
+
+type TabBody =
 	| { type: 'update'; update: number[] }
 	/** "Here is what I have — send me the rest." Also the repair request. */
 	| { type: 'hello'; sv: number[] }
@@ -60,7 +66,11 @@ export interface TabSync {
  * it is the same three calls a QR-bootstrapped peer will make in #11, which is
  * the point of proving them here first.
  */
-export function connectTabs(doc: Y.Doc, channelName: string = TAB_CHANNEL): TabSync {
+export function connectTabs(
+	doc: Y.Doc,
+	channelName: string = TAB_CHANNEL,
+	onNewerFormat?: (format: number) => void
+): TabSync {
 	if (typeof BroadcastChannel === 'undefined') {
 		// Every target platform has it; a missing one degrades to what the app did
 		// before this existed, which is fork-and-reconverge-on-reload.
@@ -69,9 +79,9 @@ export function connectTabs(doc: Y.Doc, channelName: string = TAB_CHANNEL): TabS
 
 	const channel = new BroadcastChannel(channelName);
 
-	const post = (message: TabMessage) => {
+	const post = (body: TabBody) => {
 		try {
-			channel.postMessage(message);
+			channel.postMessage({ format: DOC_SCHEMA_VERSION, ...body } satisfies TabMessage);
 		} catch {
 			// A closed channel during teardown is not worth a journal entry.
 		}
@@ -99,6 +109,13 @@ export function connectTabs(doc: Y.Doc, channelName: string = TAB_CHANNEL): TabS
 	const onMessage = (event: MessageEvent<TabMessage>) => {
 		const message = event.data;
 		if (!message) return;
+
+		// Different formats do not mix. The older tab is the one that has to stop;
+		// the newer one simply does not listen to it.
+		if (message.format !== DOC_SCHEMA_VERSION) {
+			if (message.format > DOC_SCHEMA_VERSION) onNewerFormat?.(message.format);
+			return;
+		}
 
 		switch (message.type) {
 			case 'update':

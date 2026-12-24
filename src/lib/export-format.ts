@@ -12,6 +12,9 @@
  * rune-backed store; `store.svelte.ts` supplies `store.collection`.
  */
 
+import { SECTIONS, sectionOf, type Section } from './card-entry';
+import type { Card } from './db';
+
 export interface ExportableCard {
 	id: string;
 	name: string;
@@ -49,7 +52,11 @@ const CSV_FIELD_MAP: Record<string, (c: ExportableCard) => string> = {
 /** Column values for the plain-text form, where a foil is marked inline and blanks are dropped. */
 const TEXT_FIELD_MAP: Record<string, (c: ExportableCard) => string> = {
 	...CSV_FIELD_MAP,
-	Foil: (c) => (c.is_foil ? '(Foil)' : '')
+	// The set in brackets and `*F*` for a foil are how deck sites write them, and
+	// what `parseDeckLine()` reads back (#121). A bare set code would be read as
+	// part of the card's name.
+	Edition: (c) => (c.set ? `(${c.set.toUpperCase()})` : ''),
+	Foil: (c) => (c.is_foil ? '*F*' : '')
 };
 
 /** Quote a field per RFC 4180: wrap when it holds a comma, quote, CR or LF; double any inner quote. */
@@ -98,7 +105,40 @@ export function formatCollectionAsText(cards: ExportableCard[], fields: string[]
 			const getValue = TEXT_FIELD_MAP[field];
 			return getValue ? getValue(card) : '';
 		});
-		text += `${parts.join(' ')}\n`;
+		text += `${parts.filter((part) => part !== '').join(' ')}\n`;
+	}
+
+	return text;
+}
+
+const SECTION_HEADERS: Record<Section, string> = {
+	commander: 'Commander',
+	main: 'Deck',
+	sideboard: 'Sideboard'
+};
+
+/**
+ * One deck as text: its name, then a line per card with its exact printing and
+ * finish. Sections get a header only when the deck uses one other than main, so
+ * a plain deck stays the plain list it always was.
+ *
+ * Headers stay English, like the CSV column names: they are what this app's
+ * importer and other tools read, not something the user is being told.
+ */
+export function formatListAsText(name: string, cards: Card[]): string {
+	const plain = cards.every((card) => sectionOf(card) === 'main');
+	let text = `# ${name}\n`;
+
+	for (const section of SECTIONS) {
+		const rows = cards.filter((card) => sectionOf(card) === section);
+		if (rows.length === 0) continue;
+
+		text += plain ? '\n' : `\n${SECTION_HEADERS[section]}\n`;
+		for (const card of rows) {
+			const printing = card.set ? [`(${card.set.toUpperCase()})`, card.collector_number ?? ''] : [];
+			const parts = [String(card.LM_quantity), card.name, ...printing, card.is_foil ? '*F*' : ''];
+			text += `${parts.filter((part) => part !== '').join(' ')}\n`;
+		}
 	}
 
 	return text;

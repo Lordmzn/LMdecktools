@@ -5,6 +5,7 @@
 
 import { extractCardFacts, toStoredCollectionCard, toStoredListCard } from './card-fields';
 import type { StoredCard } from './card-fields';
+import type { Section } from './card-entry';
 
 export type CardMatching = 'generic' | 'specific';
 export type LanguageMatching = 'any' | 'strict';
@@ -33,6 +34,8 @@ export interface CardList {
  * is not on the whitelist belongs in the card-facts cache.
  */
 export interface Card extends StoredCard {
+	/** Where in the deck it sits (#121). Absent means the main deck. */
+	section?: Section;
 	LM_quantity: number;
 }
 

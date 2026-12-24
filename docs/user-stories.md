@@ -27,6 +27,7 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 - **[done]** As a user, I want to sort my collection by name, quantity, or set, so that I can organize my view.
 - **[done]** As a user, I want to see an ownership badge ("Own: N") on search results, so that I know which cards I already have.
 - **[done]** As a user, I want to receive a toast notification when I add, remove, or update a card, so that I get feedback on my actions.
+- **[done]** As a user, I want foil and non-foil copies of a card counted separately, so that my collection says what I really own. _(#121)_
 
 ---
 
@@ -80,6 +81,8 @@ Status legend: **[done]** = implemented | **[planned]** = not yet implemented
 - **[done]** As a user, I want to delete a card list with a confirmation step, so that I can remove lists I no longer need without accidentally losing data.
 - **[done]** As a user, I want to rename a card list by clicking its title and typing in place, so that I can correct or update the name without opening a separate dialog.
 - **[done]** As a user, I want an "Add all to collection" button on the card list view, so that I can bulk-add every card in the list to my collection in one action, incrementing existing quantities.
+- **[done]** As a user, I want each card in a deck to sit in the main deck, the sideboard or the commander slot, so that one card can be in two of them with separate counts. _(#121)_
+- **[done]** As a user, I want imports and exports to keep the sideboard, commander, foil and exact printing of each card, so that a deck survives the round trip. _(#121)_
 - **[done]** As a user, I want to compare two card lists to see what they have in common and what differs, so that I can identify overlap.
 
 ---

@@ -492,5 +492,22 @@
 	"install_sheet_once_body": "A second icon for the same site is a third, empty copy of the app, and it cannot see the first one.",
 	"install_sheet_safari_first_title": "Open this page in Safari first.",
 	"install_sheet_safari_first_body": "Your browser may not offer \"Add to Home Screen\" on iPhone or iPad. Safari does.",
-	"install_sheet_preview_note": "Until then you're in preview: everything works, and nothing is written to this browser — so nothing can be stranded here when you install."
+	"install_sheet_preview_note": "Until then you're in preview: everything works, and nothing is written to this browser — so nothing can be stranded here when you install.",
+
+	"import_error_newer_format": "This data was saved by a newer version of the app. Update this one first. Nothing was changed.",
+	"format_newer_title": "The app needs an update",
+	"format_newer_body": "Your decks and collection were saved by a newer version. They are untouched. Reload to get it.",
+	"format_newer_reload": "Reload",
+	"section_main": "Main deck",
+	"section_sideboard": "Sideboard",
+	"section_commander": "Commander",
+	"section_label": "Section",
+	"section_heading": "{name} ({count})",
+	"card_foil": "Foil",
+	"card_mark_foil": "Mark as foil",
+	"card_mark_nonfoil": "Mark as non-foil",
+	"card_add_foil_button": "Add foil",
+	"db_safety_copy_title": "Copy from before the last format change",
+	"db_safety_copy_body": "Made on {date}, just before the app converted your data.",
+	"db_safety_copy_download": "Download"
 }

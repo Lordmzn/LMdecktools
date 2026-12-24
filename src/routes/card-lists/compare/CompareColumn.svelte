@@ -2,6 +2,7 @@
 	import type { ComparedCard } from '$lib/compare';
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import { listKey } from '$lib/card-entry';
 	import * as m from '$lib/paraglide/messages';
 
 	// Named for the column's job, not its hue — these are categorical labels, so
@@ -78,7 +79,7 @@
 		<p class="py-6 text-center text-sm text-slate-500">{m.compare_no_cards()}</p>
 	{:else}
 		<div class="space-y-2">
-			{#each cards as { card, quantityA, quantityB } (card.id + card.name)}
+			{#each cards as { card, quantityA, quantityB } (listKey(card) + card.name)}
 				<!-- Art comes from the local facts cache, not from the saved record (#84) -->
 				{@const facts = cardFactsOf(card)}
 				{@const faces = facts.card_faces ?? []}
@@ -118,7 +119,11 @@
 					{/if}
 
 					<!-- Name -->
-					<span class="min-w-0 flex-1 truncate text-sm text-slate-200">{card.name}</span>
+					<span class="min-w-0 flex-1 truncate text-sm text-slate-200">
+						{card.name}{#if card.is_foil}<span class="ml-1 text-xs text-slate-400"
+								>{m.card_foil()}</span
+							>{/if}
+					</span>
 
 					<!-- Quantity badge(s) -->
 					{#if showBothQuantities}

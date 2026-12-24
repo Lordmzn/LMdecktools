@@ -9,10 +9,13 @@
  * ```
  * ydoc (guid: stable per database lineage)
  * ├── meta          Y.Map    schema_version, app, guid, created_at
- * ├── collection    Y.Map<scryfall_id, Y.Map>   quantity_owned + whitelist
+ * ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
  * └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
- *                        cards: Y.Map<scryfall_id, Y.Map>  LM_quantity + whitelist
+ *                        cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
  * ```
+ *
+ * An entry key is the Scryfall id plus the finish and, in a deck, the section
+ * (`card-entry.ts`, #121). Those three live in the key and nowhere else.
  *
  * Three choices here are load-bearing, and all three are argued in
  * `docs/persistent-ydoc.md` rather than here:
@@ -35,10 +38,35 @@
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { toStoredCard, type StoredCard } from './card-fields';
+import { collectionKey, listKey, parseEntryKey } from './card-entry';
 import type { Card, CardList, CardMatching, CollectionCard, LanguageMatching } from './db';
 
-/** Bumped when the shape above changes in a way a reader must know about. */
-export const DOC_SCHEMA_VERSION = 2;
+/**
+ * The format number every document, file and sync message states (#121).
+ *
+ * Bump it when the shape above changes in a way a reader must know about, and
+ * then: teach `upgradeDocument()` the step from the old one, add a sample file of
+ * the new one to `__tests__/fixtures/`, and only ever *add* fields — an old name
+ * never gets a new meaning.
+ *
+ * - **2** — the first document format (#47). Entries keyed by Scryfall id alone.
+ * - **3** — foil and deck section are part of the entry key (#121).
+ */
+export const DOC_SCHEMA_VERSION = 3;
+
+/** The oldest document format this build can still convert. */
+export const OLDEST_SCHEMA_VERSION = 2;
+
+/**
+ * Data written by a newer app than this one. Nothing may be changed in it: this
+ * build does not know what it would be breaking.
+ */
+export class NewerFormatError extends Error {
+	constructor(readonly format: number) {
+		super(`Format ${format} is newer than this app reads (${DOC_SCHEMA_VERSION}).`);
+		this.name = 'NewerFormatError';
+	}
+}
 
 export const APP_NAME = 'LM Deck Tools';
 
@@ -182,18 +210,19 @@ function setIfChanged(target: Y.Map<unknown>, key: string, value: unknown): void
 function writeCard(target: Y.Map<unknown>, card: unknown, quantityKey: string, quantity: number) {
 	const stored = toStoredCard(card) as unknown as Record<string, unknown>;
 	for (const [key, value] of Object.entries(stored)) {
+		// The entry key already says both (#121).
+		if (key === 'id' || key === 'is_foil') continue;
 		setIfChanged(target, key, value);
 	}
 	setIfChanged(target, quantityKey, quantity);
 }
 
-function readCard(yCard: Y.Map<unknown>, id: string): StoredCard & Record<string, unknown> {
+function readCard(yCard: Y.Map<unknown>, key: string): StoredCard & Record<string, unknown> {
 	const card: Record<string, unknown> = {};
 	yCard.forEach((value, key) => {
 		card[key] = value;
 	});
-	card.id = id;
-	return card as StoredCard & Record<string, unknown>;
+	return Object.assign(card, parseEntryKey(key)) as StoredCard & Record<string, unknown>;
 }
 
 // ==================== PROJECTIONS ====================
@@ -213,9 +242,9 @@ export function readCollection(doc: Y.Doc): CollectionCard[] {
  * microtask, so between a write and the next tick they are stale — and a
  * mutator that reads its own stale projection loses the write before it.
  */
-export function readCollectionCard(doc: Y.Doc, cardId: string): CollectionCard | null {
-	const yCard = collectionMap(doc).get(cardId);
-	return yCard ? (readCard(yCard, cardId) as unknown as CollectionCard) : null;
+export function readCollectionCard(doc: Y.Doc, key: string): CollectionCard | null {
+	const yCard = collectionMap(doc).get(key);
+	return yCard ? (readCard(yCard, key) as unknown as CollectionCard) : null;
 }
 
 export function readList(doc: Y.Doc, listId: string): DocumentList | null {
@@ -264,26 +293,27 @@ export function readLists(doc: Y.Doc): DocumentList[] {
 export function upsertCollectionCard(doc: Y.Doc, card: unknown, quantityOwned: number): void {
 	const id = (card as { id?: string })?.id;
 	if (!id) throw new Error('A collection card needs a Scryfall id.');
+	const key = collectionKey(card as { id: string; is_foil?: boolean });
 
 	doc.transact(() => {
 		const collection = collectionMap(doc);
-		let yCard = collection.get(id);
+		let yCard = collection.get(key);
 		if (!yCard) {
 			yCard = new Y.Map<unknown>();
-			collection.set(id, yCard);
+			collection.set(key, yCard);
 		}
-		writeCard(yCard, { ...(card as object), id }, 'quantity_owned', quantityOwned);
+		writeCard(yCard, card, 'quantity_owned', quantityOwned);
 	}, LOCAL_ORIGIN);
 }
 
-export function setCollectionQuantity(doc: Y.Doc, cardId: string, quantity: number): void {
-	const yCard = collectionMap(doc).get(cardId);
+export function setCollectionQuantity(doc: Y.Doc, key: string, quantity: number): void {
+	const yCard = collectionMap(doc).get(key);
 	if (!yCard) return;
 	doc.transact(() => setIfChanged(yCard, 'quantity_owned', quantity), LOCAL_ORIGIN);
 }
 
-export function removeCollectionCard(doc: Y.Doc, cardId: string): void {
-	doc.transact(() => collectionMap(doc).delete(cardId), LOCAL_ORIGIN);
+export function removeCollectionCard(doc: Y.Doc, key: string): void {
+	doc.transact(() => collectionMap(doc).delete(key), LOCAL_ORIGIN);
 }
 
 /** A new, empty list. Returns the UUID it will answer to for the rest of its life. */
@@ -332,18 +362,19 @@ export function removeList(doc: Y.Doc, listId: string): void {
 export function upsertListCard(doc: Y.Doc, listId: string, card: unknown, quantity: number): void {
 	const id = (card as { id?: string })?.id;
 	if (!id) throw new Error('A list card needs a Scryfall id.');
+	const key = listKey(card as { id: string; is_foil?: boolean; section?: string });
 
 	const yList = listsMap(doc).get(listId);
 	if (!yList) return;
 
 	doc.transact(() => {
 		const cards = listCards(yList);
-		let yCard = cards.get(id);
+		let yCard = cards.get(key);
 		if (!yCard) {
 			yCard = new Y.Map<unknown>();
-			cards.set(id, yCard);
+			cards.set(key, yCard);
 		}
-		writeCard(yCard, { ...(card as object), id }, 'LM_quantity', quantity);
+		writeCard(yCard, card, 'LM_quantity', quantity);
 		yList.set('updated_at', Date.now());
 	}, LOCAL_ORIGIN);
 }
@@ -351,12 +382,12 @@ export function upsertListCard(doc: Y.Doc, listId: string, card: unknown, quanti
 export function setListCardQuantity(
 	doc: Y.Doc,
 	listId: string,
-	cardId: string,
+	key: string,
 	quantity: number
 ): void {
 	const yList = listsMap(doc).get(listId);
 	if (!yList) return;
-	const yCard = listCards(yList).get(cardId);
+	const yCard = listCards(yList).get(key);
 	if (!yCard) return;
 
 	doc.transact(() => {
@@ -365,12 +396,12 @@ export function setListCardQuantity(
 	}, LOCAL_ORIGIN);
 }
 
-export function removeListCard(doc: Y.Doc, listId: string, cardId: string): void {
+export function removeListCard(doc: Y.Doc, listId: string, key: string): void {
 	const yList = listsMap(doc).get(listId);
 	if (!yList) return;
 
 	doc.transact(() => {
-		listCards(yList).delete(cardId);
+		listCards(yList).delete(key);
 		yList.set('updated_at', Date.now());
 	}, LOCAL_ORIGIN);
 }
@@ -387,8 +418,9 @@ export function seedDocument(
 	doc.transact(() => {
 		const collection = collectionMap(doc);
 		for (const card of data.collection ?? []) {
-			const yCard = collection.get(card.id) ?? new Y.Map<unknown>();
-			if (!collection.get(card.id)) collection.set(card.id, yCard);
+			const key = collectionKey(card);
+			const yCard = collection.get(key) ?? new Y.Map<unknown>();
+			if (!collection.get(key)) collection.set(key, yCard);
 			writeCard(yCard, card, 'quantity_owned', card.quantity_owned ?? 0);
 		}
 
@@ -410,12 +442,73 @@ export function seedDocument(
 
 			const cards = listCards(yList);
 			for (const card of list.cards ?? []) {
-				const yCard = cards.get(card.id) ?? new Y.Map<unknown>();
-				if (!cards.get(card.id)) cards.set(card.id, yCard);
+				const key = listKey(card);
+				const yCard = cards.get(key) ?? new Y.Map<unknown>();
+				if (!cards.get(key)) cards.set(key, yCard);
 				writeCard(yCard, card, 'LM_quantity', card.LM_quantity ?? 1);
 			}
 		}
 	}, origin);
+}
+
+// ==================== FORMAT ====================
+
+/** Whether a document holds nothing at all — a store no session has written to. */
+export function isBlankDocument(doc: Y.Doc): boolean {
+	return doc.getMap(META).size === 0 && collectionMap(doc).size === 0 && listsMap(doc).size === 0;
+}
+
+/** What a document says about its own format. Unstamped data predates the stamp. */
+export function documentFormat(doc: Y.Doc): number {
+	return readMeta(doc).schema_version ?? OLDEST_SCHEMA_VERSION;
+}
+
+/**
+ * Move one map's 2-format foil entries under their own key, and drop the two
+ * fields the key now carries. Leaves everything already in the new shape alone,
+ * so running it twice, or on two devices, comes to the same thing.
+ */
+function rekeyFoils(entries: Y.Map<Y.Map<unknown>>, quantityKey: string): void {
+	for (const [key, yCard] of [...entries.entries()]) {
+		const foil = yCard.get('is_foil') === true && !parseEntryKey(key).is_foil;
+		if (!foil) {
+			if (yCard.has('id')) yCard.delete('id');
+			if (yCard.has('is_foil')) yCard.delete('is_foil');
+			continue;
+		}
+
+		const foilKey = collectionKey({ id: key, is_foil: true });
+		if (!entries.has(foilKey)) {
+			const moved = new Y.Map<unknown>();
+			entries.set(foilKey, moved);
+			writeCard(moved, yCard.toJSON(), quantityKey, yCard.get(quantityKey) as number);
+		}
+		entries.delete(key);
+	}
+}
+
+/**
+ * Bring an older document to the current format, in place. Returns whether it
+ * was older.
+ *
+ * The caller makes the safety copy first; this module has nowhere to put one.
+ * Same guid afterwards: it is the same lineage, better written. Pass `format`
+ * after merging an older replica into a current document, whose own stamp then
+ * says nothing about what just arrived.
+ */
+export function upgradeDocument(doc: Y.Doc, format: number = documentFormat(doc)): boolean {
+	if (format > DOC_SCHEMA_VERSION) throw new NewerFormatError(format);
+	if (format === DOC_SCHEMA_VERSION) return false;
+
+	doc.transact(() => {
+		rekeyFoils(collectionMap(doc), 'quantity_owned');
+		listsMap(doc).forEach((yList) => {
+			const cards = listCards(yList);
+			if (cards) rekeyFoils(cards, 'LM_quantity');
+		});
+		doc.getMap(META).set('schema_version', DOC_SCHEMA_VERSION);
+	}, LOCAL_ORIGIN);
+	return true;
 }
 
 // ==================== TRANSPORT PORT (T0) ====================
@@ -473,10 +566,17 @@ export function readPayload(update: Uint8Array): {
 
 	const legacy = probe.getMap('metadata').get('version');
 
+	// The format it *arrived* in is what the import guard judges, so it is read
+	// before the conversion that lets the projections below understand it. A newer
+	// one is left as it came: the guard refuses it.
+	const meta = readMeta(probe);
+	if (legacy === undefined && documentFormat(probe) < DOC_SCHEMA_VERSION) upgradeDocument(probe);
+
+	const readable = documentFormat(probe) <= DOC_SCHEMA_VERSION;
 	return {
-		meta: readMeta(probe),
-		collection: readCollection(probe),
-		cardLists: readLists(probe),
+		meta,
+		collection: readable ? readCollection(probe) : [],
+		cardLists: readable ? readLists(probe) : [],
 		legacyVersion: typeof legacy === 'string' ? legacy : undefined
 	};
 }

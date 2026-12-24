@@ -23,13 +23,15 @@
  */
 
 import type { Card, CollectionCard } from './db';
+import { sectionOf } from './card-entry';
 
 /**
  * The only card fields that reach disk. `id` keys the record; `name`, `set` and
  * `collector_number` are what make a card readable and re-resolvable without
  * the network; `lang` decides ownership matching; `mana_cost` and `type_line`
  * are shown in list rows. `is_foil` describes the physical copy the user owns,
- * so it is theirs, not Scryfall's.
+ * so it is theirs, not Scryfall's — and since #121 it is part of the entry's
+ * identity (`card-entry.ts`), as is the deck section, which only list rows have.
  */
 export const STORED_CARD_FIELDS = [
 	'id',
@@ -104,12 +106,18 @@ export function toStoredCollectionCard(card: unknown, quantityOwned?: number): C
 	return { ...toStoredCard(card), quantity_owned: quantity } as CollectionCard;
 }
 
-/** A card-list row: the whitelist plus the quantity in the list. */
+/** A card-list row: the whitelist plus the deck section and the quantity in the list. */
 export function toStoredListCard(card: unknown, quantity?: number): Card {
 	const source = (card ?? {}) as Record<string, unknown>;
 	const lmQuantity = quantity ?? (source.LM_quantity as number | undefined) ?? 1;
 
-	return { ...toStoredCard(card), LM_quantity: lmQuantity } as Card;
+	// Main is the default and is left out, like every other absent field.
+	const section = sectionOf(source as { section?: string });
+	return {
+		...toStoredCard(card),
+		...(section === 'main' ? {} : { section }),
+		LM_quantity: lmQuantity
+	} as Card;
 }
 
 function toImageFacts(value: unknown): ImageFacts | undefined {
