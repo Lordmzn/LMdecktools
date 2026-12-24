@@ -71,6 +71,7 @@ import {
 } from './card-facts';
 import { diffProjections, mergeCardListSets, mergeCollections } from './merge';
 import type { CardsDelta, ListMergeDetail } from './merge';
+import { parseDeckLine, type ParsedCard } from './import-parser';
 import { parseImportFile, assertRestorable, type ImportPayload } from './import-guard';
 import { buildShareEnvelope } from './share-envelope';
 import {
@@ -1567,13 +1568,11 @@ export async function importCollectionFromText(
 	const results = { success: 0, failed: 0 };
 
 	// 1. Parse all lines
-	const parsed: { quantity: number; name: string }[] = [];
+	const parsed: ParsedCard[] = [];
 	for (const line of lines) {
 		if (line.startsWith('#')) continue;
-		const match = line.match(/^(\d+)\s+(.+)$/);
-		if (match) {
-			parsed.push({ quantity: parseInt(match[1]), name: match[2].trim() });
-		}
+		const card = parseDeckLine(line);
+		if (card) parsed.push(card);
 	}
 
 	// 2. Batch-fetch all unique card names
@@ -1941,16 +1940,14 @@ export async function importListFromText(
 	let newName = store.currentCardList?.name || 'Nuovo mazzo';
 
 	// 1. Parse all lines
-	const parsed: { quantity: number; name: string }[] = [];
+	const parsed: ParsedCard[] = [];
 	for (const line of lines) {
 		if (line.startsWith('#')) {
 			newName = line.replace('#', '').trim();
 			continue;
 		}
-		const match = line.match(/^(\d+)\s+(.+)$/);
-		if (match) {
-			parsed.push({ quantity: parseInt(match[1]), name: match[2].trim() });
-		}
+		const card = parseDeckLine(line);
+		if (card) parsed.push(card);
 	}
 
 	// 2. Batch-fetch all unique card names
