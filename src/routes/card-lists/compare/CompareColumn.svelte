@@ -2,6 +2,7 @@
 	import type { ComparedCard } from '$lib/compare';
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	// Named for the column's job, not its hue — these are categorical labels, so
@@ -127,6 +128,7 @@
 
 					<!-- Name -->
 					<span class="min-w-0 flex-1 truncate text-sm text-slate-200">{card.name}</span>
+					<CardPrice {card} />
 
 					<!-- Quantity badge(s) -->
 					{#if showBothQuantities}

@@ -12,6 +12,7 @@
 	} from '$lib/store.svelte';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	/**
@@ -247,6 +248,8 @@
 				</button>
 			</div>
 		</div>
+
+		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.collection} /></div>
 
 		{#if filteredCollection.length > 0}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

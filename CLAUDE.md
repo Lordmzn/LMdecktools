@@ -102,6 +102,16 @@ Rules that keep it that way:
 - **The import path does _not_ strip.** `fromYCard()` keeps every field a file carries so `importDatabase()` / `mergeSnapshotIntoDB()` can harvest the facts of a pre-#84 backup on the way in; the write path is what drops them.
 - Missing facts are refetched by `hydrateCardFacts()` after every load — batched, paced, fire-and-forget. Until it returns, those cards render as name and quantity. That is the agreed cost, and why `name` / `set` / `collector_number` are in the record at all.
 
+### Card Prices (#95)
+
+`src/lib/price.ts` picks and formats one of Scryfall's six price fields; the choice is `store.priceField`, a `metadata` row, `none` by default. Prices sit in `card_facts` with the time they were fetched, the only facts there that go stale. Three rules:
+
+- **Never in the document or an export.** They change daily, and the document moves in full on every sync.
+- **Never fetched by a page on its own.** `refreshPrices()` hangs off a button and asks only for cards a day old, which is how often Scryfall updates them.
+- **`cachePrices()` takes live Scryfall responses only.** An old backup can carry prices, and stamping those as new would show months-old numbers as today's.
+
+Scryfall allows two `/cards/collection` requests a second, hence `SCRYFALL_BATCH_PAUSE_MS` between batches.
+
 ### Collection Export
 
 `src/lib/export-format.ts` holds both collection export formats as pure functions over a card array (`formatCollectionAsCSV`, `formatCollectionAsText`); `exportCollectionToCSV` / `exportCollectionToText` in `store.svelte.ts` are thin wrappers that pass `store.collection`. Keep the formatting logic in the pure module — it is the only part testable without a rune owner.

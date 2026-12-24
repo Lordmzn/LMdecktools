@@ -23,6 +23,7 @@
  */
 
 import type { Card, CollectionCard } from './db';
+import type { Prices } from './price';
 
 /**
  * The only card fields that reach disk. `id` keys the record; `name`, `set` and
@@ -73,6 +74,9 @@ export interface CardFacts {
 	set_name?: string;
 	image_uris?: ImageFacts;
 	card_faces?: CardFaceFacts[];
+	/** The one entry that goes out of date, hence the time it was fetched (#95). */
+	prices?: Prices;
+	prices_at?: number;
 }
 
 /** Copy the defined whitelisted fields, and nothing else, into a plain object. */

@@ -20,6 +20,7 @@
 	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	/**
@@ -743,6 +744,8 @@
 				{/if}
 			</div>
 		{/if}
+
+		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.listCards} /></div>
 
 		<!-- Card Grid -->
 		<div class="list-cards" data-testid="list-cards">

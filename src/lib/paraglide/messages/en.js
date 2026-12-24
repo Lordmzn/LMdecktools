@@ -1447,6 +1447,94 @@ export const card_action_remove = () => `Remove`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const price_select_label = () => `Card prices`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_none = () => `Hidden`
+
+
+/**
+ * @param {{ currency: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_foil = (params) => `${params.currency} foil`
+
+
+/**
+ * @param {{ currency: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_etched = (params) => `${params.currency} etched foil`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_missing = () => `no price`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refresh = () => `Update prices`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refreshing = () => `Updating prices...`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refresh_failed = () => `Some prices could not be fetched. Try again later.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_up_to_date = () => `Prices are less than a day old.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_due_one = (params) => `${params.count} card needs a new price.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_due_other = (params) => `${params.count} cards need a new price.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const card_owned = () => `✓ Owned`
 
 

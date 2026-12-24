@@ -1447,6 +1447,94 @@ export const card_action_remove = () => `Rimuovi`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const price_select_label = () => `Prezzi delle carte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_none = () => `Nascosti`
+
+
+/**
+ * @param {{ currency: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_foil = (params) => `${params.currency} foil`
+
+
+/**
+ * @param {{ currency: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_option_etched = (params) => `${params.currency} foil etched`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_missing = () => `nessun prezzo`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refresh = () => `Aggiorna i prezzi`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refreshing = () => `Aggiornamento dei prezzi...`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_refresh_failed = () => `Non è stato possibile scaricare alcuni prezzi. Riprova più tardi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_up_to_date = () => `I prezzi hanno meno di un giorno.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_due_one = (params) => `${params.count} carta ha bisogno di un nuovo prezzo.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const price_due_other = (params) => `${params.count} carte hanno bisogno di un nuovo prezzo.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const card_owned = () => `✓ Posseduta`
 
 

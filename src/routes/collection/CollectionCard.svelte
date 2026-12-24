@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
+	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let { card, onAdd, onRemove, onUpdate } = $props();
@@ -168,6 +169,7 @@
 			</div>
 		</div>
 	</div>
+	<CardPrice {card} />
 </div>
 
 <!-- Edit Quantity Modal -->
