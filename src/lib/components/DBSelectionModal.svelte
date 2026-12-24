@@ -35,6 +35,8 @@
 		canShareFiles,
 		shareBackupCopy,
 		safetyCopies,
+		showFolder,
+		changeFolder,
 		type SafetyCopy,
 		type MergePreview
 	} from '$lib/store.svelte';
@@ -664,34 +666,37 @@
 							d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
 						></path>
 					</svg>
-					{m.db_tab_local()}
+					{store.folder ? m.db_tab_folder() : m.db_tab_local()}
 				</button>
-				<button
-					onclick={() => {
-						toggleSection('copies');
-						exportBackupSuccess = false;
-					}}
-					disabled={store.dbMode !== 'active'}
-					aria-expanded={activeSection === 'copies'}
-					class="relative flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
-						{activeSection === 'copies'
-						? 'bg-orange-500/10 text-orange-400'
-						: 'text-slate-400 hover:text-orange-300'}
-						disabled:cursor-not-allowed disabled:opacity-40"
-				>
-					{#if store.copyCount <= 1}
-						<span class="bg-warning-solid absolute top-1 right-1 h-2 w-2 rounded-full"></span>
-					{/if}
-					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3m-8-4h9a2 2 0 002-2V5a2 2 0 00-2-2h-9a2 2 0 00-2 2v9a2 2 0 002 2z"
-						></path>
-					</svg>
-					{m.db_tab_copies()}
-				</button>
+				<!-- The desktop app counts devices rather than copies, once it syncs (#124) -->
+				{#if !store.folder}
+					<button
+						onclick={() => {
+							toggleSection('copies');
+							exportBackupSuccess = false;
+						}}
+						disabled={store.dbMode !== 'active'}
+						aria-expanded={activeSection === 'copies'}
+						class="relative flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[0.7rem] whitespace-nowrap transition-colors sm:px-3 sm:text-xs
+							{activeSection === 'copies'
+							? 'bg-orange-500/10 text-orange-400'
+							: 'text-slate-400 hover:text-orange-300'}
+							disabled:cursor-not-allowed disabled:opacity-40"
+					>
+						{#if store.copyCount <= 1}
+							<span class="bg-warning-solid absolute top-1 right-1 h-2 w-2 rounded-full"></span>
+						{/if}
+						<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3m-8-4h9a2 2 0 002-2V5a2 2 0 00-2-2h-9a2 2 0 00-2 2v9a2 2 0 002 2z"
+							></path>
+						</svg>
+						{m.db_tab_copies()}
+					</button>
+				{/if}
 				<!-- Without the File System Access API there is no file DB to speak of;
 				     the In-browser DB section says so next to Download copy instead -->
 				{#if fsAccessSupported}
@@ -783,6 +788,20 @@
 			<div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
 				<!-- Local DB Section (merged: connect + import + create) -->
 				{#if activeSection === 'localdb'}
+					{#if store.folder}
+						<div class="mb-4 rounded-xl border border-orange-500/[0.12] p-5">
+							<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.folder_title()}</h3>
+							<p class="mb-3 font-mono text-sm break-all text-orange-300" data-testid="folder-path">
+								{store.folder.path}
+							</p>
+							<p class="mb-4 text-sm text-slate-400">{m.folder_body()}</p>
+							<div class="flex flex-wrap gap-2">
+								<button onclick={showFolder} class="btn btn-subtle">{m.folder_show()}</button>
+								<button onclick={changeFolder} class="btn btn-subtle">{m.folder_change()}</button>
+							</div>
+							<p class="mt-3 text-xs text-slate-500">{m.folder_change_hint()}</p>
+						</div>
+					{/if}
 					<!-- Connect to existing local DB (only if DB exists but not active) -->
 					{#if localDBexists === true && store.dbMode !== 'active'}
 						<div
@@ -854,7 +873,9 @@
 									</svg>
 								</div>
 								<div class="flex-1">
-									<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_local_active()}</h3>
+									<h3 class="mb-2 text-lg font-semibold text-slate-100">
+										{store.folder ? m.folder_contents() : m.db_local_active()}
+									</h3>
 									<div class="space-y-2 text-sm text-slate-400">
 										{@render dbContentStats()}
 									</div>
@@ -869,7 +890,7 @@
 						nothing stored, and preview mode writes to no container at all, so a
 						quota reading there would describe somewhere the app never touches.
 					-->
-					{#if store.dbLoaded && !store.previewMode}
+					{#if store.dbLoaded && !store.previewMode && !store.folder}
 						<div class="mt-4 rounded-xl border border-orange-500/[0.08] p-5">
 							<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_storage_title()}</h3>
 							<div class="mb-3 space-y-2 text-sm text-slate-400">
@@ -939,7 +960,7 @@
 							<div class="flex-1">
 								<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_download_title()}</h3>
 								<p class="mb-4 text-sm text-slate-400">
-									{m.db_download_body()}
+									{store.folder ? m.folder_download_body() : m.db_download_body()}
 								</p>
 								{#if exportBackupSuccess}
 									<div
@@ -1084,7 +1105,7 @@
 						</div>
 					</div>
 
-					{#if !fsAccessSupported}
+					{#if !fsAccessSupported && !store.folder}
 						<p class="mt-4 text-xs text-slate-500">
 							{m.db_no_fs_access()}
 						</p>

@@ -1,6 +1,7 @@
 # Desktop app, saved versions and phone sync
 
-**Status: decided on 24 December 2026, not built yet.** Tracked in
+**Status: decided on 24 December 2026, being built in order.** The data format
+(#121) and the desktop app with its files (#92) are done. Tracked in
 [#126](https://github.com/Lordmzn/LMdecktools/issues/126), with one issue per
 piece of work. Parts marked _proposed_ are not final.
 
@@ -149,6 +150,7 @@ LM Deck Tools/
     Atraxa.json
   Collection.json
   .history/          hidden, holds the saved versions
+  .data/             hidden, holds the sync data
 ```
 
 Each card takes one line, so a file reads like a decklist. Lines in a deck file
@@ -164,6 +166,14 @@ also name the section:
   other edit, and asks if it clashes with one made in the app.
 - **A broken file** is left alone. The app says what is wrong and keeps its own
   copy of the deck.
+- **Renaming a file** renames the deck. **Copying one** makes a second deck.
+- **Deleting a file does not delete the deck.** The app writes it again, because a
+  missing file is more often an accident. Decks are deleted in the app.
+- **A typed line needs only a name.** The app looks up the rest, then rewrites the
+  line in full. A card it cannot find is reported, and nothing in that file is
+  applied until it is fixed.
+- **Without the hidden folder**, everything is rebuilt from the readable files. The
+  only thing lost is the link to paired devices.
 - **File names:** Windows does not allow some characters, such as `:` and `?`, and
   ignores upper and lower case. The app adjusts the file name and keeps the real
   deck name inside the file.

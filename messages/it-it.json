@@ -509,5 +509,27 @@
 	"card_add_foil_button": "Aggiungi foil",
 	"db_safety_copy_title": "Copia di prima dell'ultimo cambio di formato",
 	"db_safety_copy_body": "Creata il {date}, subito prima che l'app convertisse i dati.",
-	"db_safety_copy_download": "Scarica"
+	"db_safety_copy_download": "Scarica",
+
+	"db_tab_folder": "Cartella",
+	"folder_title": "I tuoi mazzi sono file in questa cartella",
+	"folder_body": "Ogni mazzo ha il suo file, e anche la collezione. Le modifiche fatte a un file con un altro programma compaiono qui.",
+	"folder_show": "Mostra cartella",
+	"folder_change": "Usa un'altra cartella",
+	"folder_change_hint": "Una cartella che contiene già dei mazzi viene aperta. Una vuota riceve una copia di questi, e la vecchia cartella resta com'è.",
+	"folder_retry": "Riprova",
+	"folder_missing_title": "La cartella con i tuoi mazzi non c'è",
+	"folder_missing_body": "{path} non è stata trovata. Forse è stata spostata, o è su un disco non collegato. Non è stato modificato nulla.",
+	"folder_error_title": "Le ultime modifiche non sono state salvate",
+	"folder_problems_title": "Alcuni file non sono leggibili",
+	"folder_problems_body": "Questi file restano come sono, e l'app tiene la sua copia di ciò che contenevano.",
+	"folder_problem_not_json": "non è JSON valido.",
+	"folder_problem_wrong_shape": "non è il file di un mazzo o della collezione.",
+	"folder_problem_newer": "è stato scritto da una versione più recente dell'app.",
+	"folder_problem_bad_card": "ha una carta che non si può leggere.",
+	"folder_problem_bad_card_line": "ha una carta che non si può leggere alla riga {line}.",
+	"folder_problem_unknown_card": "nomina una carta che non è stata trovata: {card}.",
+
+	"folder_contents": "In questa cartella",
+	"folder_download_body": "Salva una copia completa della collezione e di tutte le liste in un solo file."
 }

@@ -162,8 +162,11 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 
 ## Desktop App
 
-- **[planned]** As a user, I want a desktop version that keeps my data in an ordinary file in my own filesystem, so that the backup system I already run — Time Machine, File History, Backblaze, a NAS — covers my collection without my doing anything. _(IndexedDB is covered by none of them in restorable form. This is the strongest durability argument the project has and it requires no server.)_
-- **[planned]** As a desktop user, I want my data written continuously and silently to that file, so that I am not managing saves.
+- As a user, I want a desktop version that keeps my data in ordinary files in my own filesystem, so that the backup system I already run — Time Machine, File History, Backblaze, a NAS — covers my collection without my doing anything. _(IndexedDB is covered by none of them in restorable form. This is the strongest durability argument the project has and it requires no server.)_
+- As a desktop user, I want my data written continuously and silently to those files, so that I am not managing saves.
+- As a desktop user, I want each deck in its own readable file with one card per line, so that I can open, copy or edit it with any program and see the change in the app.
+- As a desktop user, I want to be told when a file cannot be read, and why, with my deck kept, so that a typing mistake never costs me a deck.
+- As a desktop user, I want to choose the folder my decks are kept in, so that it can sit where my backups or my other files are.
 - **[planned]** As a user, I want the desktop app to be an always-on peer on my home network, so that my phone has something to sync with that is actually there.
 - **[planned]** As a user, I want to download the desktop app directly from the project's own site, so that no app store sits between me and it. _(There is no iOS app and will not be one — see `project-vision.md` §5.4.)_
 

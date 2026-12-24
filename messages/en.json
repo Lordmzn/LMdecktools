@@ -509,5 +509,27 @@
 	"card_add_foil_button": "Add foil",
 	"db_safety_copy_title": "Copy from before the last format change",
 	"db_safety_copy_body": "Made on {date}, just before the app converted your data.",
-	"db_safety_copy_download": "Download"
+	"db_safety_copy_download": "Download",
+
+	"db_tab_folder": "Folder",
+	"folder_title": "Your decks are files in this folder",
+	"folder_body": "Every deck has its own file, and the collection has one too. Changes made to a file in another program appear here.",
+	"folder_show": "Show folder",
+	"folder_change": "Use another folder",
+	"folder_change_hint": "A folder that already holds decks is opened. An empty one gets a copy of these, and the old folder stays as it is.",
+	"folder_retry": "Try again",
+	"folder_missing_title": "The folder with your decks is not there",
+	"folder_missing_body": "{path} was not found. It may have been moved, or be on a disk that is not connected. Nothing has been changed.",
+	"folder_error_title": "Your latest changes could not be saved",
+	"folder_problems_title": "Some files could not be read",
+	"folder_problems_body": "These files are left as they are, and the app keeps its own copy of what they held.",
+	"folder_problem_not_json": "is not valid JSON.",
+	"folder_problem_wrong_shape": "is not a deck or collection file.",
+	"folder_problem_newer": "was written by a newer version of the app.",
+	"folder_problem_bad_card": "has a card that cannot be read.",
+	"folder_problem_bad_card_line": "has a card that cannot be read on line {line}.",
+	"folder_problem_unknown_card": "names a card that was not found: {card}.",
+
+	"folder_contents": "In this folder",
+	"folder_download_body": "Save a full copy of the collection and all lists in one file."
 }

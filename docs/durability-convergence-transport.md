@@ -415,16 +415,16 @@ lifetimes; do not let them collapse.
 
 ### S1 — Anchor and replica
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** the desktop keeps readable JSON files next to the sync data, and serving the app over the LAN is ruled out (#92).
+Built in #92. The design is [`desktop-app.md`](desktop-app.md).
 
 | Role | Platform | Rationale |
 | --- | --- | --- |
-| **Anchor** — durable, always-on, holds the master file | Desktop native (Tauri) | Real filesystem, real backup coverage, no eviction regime |
+| **Anchor** — durable, holds the lasting copy | Desktop native (Tauri) | Real filesystem, real backup coverage, no eviction regime |
 | **Replica** — expendable, syncs on contact | Phone PWA | Redundancy substitutes for durability |
 
 **What the anchor buys, ranked:**
 
-1. **The data becomes a real file in the user's real filesystem**, which their
+1. **The data becomes real files in the user's real filesystem**, which their
    existing backup already covers — Time Machine, File History, Backblaze, a NAS,
    rsync. IndexedDB is covered by none of these in restorable form. This is the
    Delta Chat move applied to storage: parasitise infrastructure the user already
@@ -434,11 +434,9 @@ lifetimes; do not let them collapse.
 3. No eviction regime. No ITP, no quota, no `persist()`.
 4. An always-on LAN peer, so the phone syncs to something that is there.
 
-**What it does not buy:** it does not remove the QR bootstrap. A phone browser
-still cannot do mDNS discovery. The alternative is the Kolibri model — the anchor
-serves the app over the LAN at `http://<ip>:port` — which costs a second origin
-with its own storage container and no secure context. Prototype it; do not assume
-it.
+**It listens for connections**, which a web page cannot, and that is what lets a
+phone pair with one scan (#11). Serving the app to the phone over the LAN is ruled
+out: it would be a second origin with its own empty storage and no secure context.
 
 **Cost:** Tauri + SvelteKit is a documented first-class pairing (static adapter,
 `build/` as `frontendDist`, SSR off). Bundles land in the single-digit-to-low-
@@ -585,8 +583,8 @@ working.
   contacted. **Closes #11**
 
 ### M5 — Anchor
-- [ ] Tauri shell around the existing SvelteKit build (S1)
-- [ ] Native file store; silent writes; file watching
+- [x] Tauri shell around the existing SvelteKit build (S1, #92)
+- [x] Readable files, silent writes, file watching (#92)
 - [ ] QWBP peer on the desktop side
 - [ ] Direct download + signing/notarisation for macOS and Windows
 - **Exit:** the anchor holds a real file that the user's own backup covers

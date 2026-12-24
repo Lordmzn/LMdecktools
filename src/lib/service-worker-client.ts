@@ -21,6 +21,7 @@
  */
 
 import { base } from '$app/paths';
+import { isDesktop } from './desktop/backend';
 
 /**
  * Must match `RECACHE_MESSAGE` in `src/service-worker.ts`, which cannot import
@@ -48,6 +49,9 @@ export async function startServiceWorker(): Promise<void> {
 	// The dev server has no built worker to register, and `import.meta.env.DEV`
 	// is what keeps the Playwright suite deterministic. See the header note.
 	if (import.meta.env.DEV) return;
+
+	// The desktop app carries its own files, so there is nothing to keep offline.
+	if (isDesktop()) return;
 
 	try {
 		// Scope is the base path, not the origin: the app shares a document root

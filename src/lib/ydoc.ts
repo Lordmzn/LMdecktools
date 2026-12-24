@@ -320,9 +320,15 @@ export function removeCollectionCard(doc: Y.Doc, key: string): void {
 export function createList(
 	doc: Y.Doc,
 	name: string,
-	params?: { cardMatching?: CardMatching; languageMatching?: LanguageMatching }
+	params?: {
+		cardMatching?: CardMatching;
+		languageMatching?: LanguageMatching;
+		/** For a deck that already has an identity, read back from its file (#92). */
+		id?: string;
+		created_at?: number;
+	}
 ): string {
-	const id = crypto.randomUUID();
+	const id = params?.id ?? crypto.randomUUID();
 	const now = Date.now();
 
 	doc.transact(() => {
@@ -330,7 +336,7 @@ export function createList(
 		yList.set('name', name);
 		yList.set('cardMatching', params?.cardMatching ?? 'generic');
 		yList.set('languageMatching', params?.languageMatching ?? 'any');
-		yList.set('created_at', now);
+		yList.set('created_at', params?.created_at ?? now);
 		yList.set('updated_at', now);
 		yList.set('cards', new Y.Map<Y.Map<unknown>>());
 		listsMap(doc).set(id, yList);

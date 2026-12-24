@@ -111,9 +111,9 @@ The full design is in [`desktop-app.md`](desktop-app.md), tracked in #126.
 
 Phones are replicas: expendable, syncing on contact, made safe by redundancy rather than by durability. What redundancy needs is something durable to be redundant *with*, and that is a desktop build (Tauri wrapping the existing SvelteKit output).
 
-The strongest argument for it is not the filesystem API or the absence of an eviction regime, though it has both. It is that **the data becomes a real file in the user's real filesystem, which their existing backup already covers** — Time Machine, File History, Backblaze, a NAS, rsync. IndexedDB is covered by none of those in restorable form. This is the same move Delta Chat makes with email infrastructure, applied to storage: parasitise infrastructure the user already owns and pays for, rather than building or renting any.
+The strongest argument for it is not the filesystem API or the absence of an eviction regime, though it has both. It is that **the data becomes real files in the user's real filesystem, which their existing backup already covers** — Time Machine, File History, Backblaze, a NAS, rsync. IndexedDB is covered by none of those in restorable form. This is the same move Delta Chat makes with email infrastructure, applied to storage: parasitise infrastructure the user already owns and pays for, rather than building or renting any.
 
-What it does not buy: it does not remove the QR bootstrap, because a phone browser still cannot discover a host on the LAN.
+The files are readable: one per deck and one for the collection, with one card per line. They can be opened, copied and edited with any program, and the app takes the edits in (#92).
 
 **Phones stay PWAs, and that is a licensing conclusion rather than a technical one** — see §5.4.
 

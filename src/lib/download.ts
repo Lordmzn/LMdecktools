@@ -1,3 +1,5 @@
+import { isDesktop, saveAs } from './desktop/backend';
+
 /**
  * The one `<a download>` sequence in the app, shared rather than repeated at
  * each export button (#90 — the same Blob/anchor code lived three times, in
@@ -13,6 +15,12 @@ export function triggerDownload(
 	mimeType = 'application/octet-stream'
 ): void {
 	const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
+	if (isDesktop()) {
+		// A window has no downloads folder of its own: ask where it goes. A failure
+		// reaches the journal as an unhandled rejection.
+		void saveAs(filename, blob);
+		return;
+	}
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
 	link.href = url;

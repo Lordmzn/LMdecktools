@@ -18,12 +18,25 @@ import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
 import * as m from './paraglide/messages';
 import { claimLeadership, type Leadership } from './leader';
+import { FolderSync, type FileProblem } from './desktop/folder-sync';
+import type { FileCard } from './desktop/deck-files';
+import {
+	beforeClose,
+	chooseFolder,
+	folderBackend,
+	keepInFolder,
+	onFolderChanged,
+	openFolder,
+	revealFolder
+} from './desktop/backend';
+export type { FileProblem } from './desktop/folder-sync';
 import * as Y from 'yjs';
 import type { IndexeddbPersistence } from 'y-indexeddb';
 import {
 	APP_NAME,
 	DOC_PERSISTENCE_NAME,
 	DOC_SCHEMA_VERSION,
+	OLDEST_SCHEMA_VERSION,
 	NewerFormatError,
 	applyRemoteUpdate,
 	attachPersistence,
@@ -148,6 +161,8 @@ let persistence: IndexeddbPersistence | null = null;
 let stopObserving: (() => void) | null = null;
 let tabs: TabSync | null = null;
 let leadership: Leadership | null = null;
+/** On the desktop, what keeps the files in step with the document (#92). */
+let folderSync: FolderSync | null = null;
 
 /** The guid lives in device-local metadata; the lineage it names lives in the document. */
 const GUID_KEY = 'documentGuid';
@@ -201,19 +216,46 @@ function projectDocument(): void {
  * `persist` is false in two cases: preview mode, where nothing may be written
  * to the browser's container (#87), and peek mode, which is a look at the data
  * without adopting it.
+ *
+ * `replaceWith` fills a document that takes the place of the stored one, whose
+ * guid has been set in the metadata beforehand.
  */
-async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
+async function openDocument(options: {
+	persist: boolean;
+	replaceWith?: (doc: Y.Doc) => void;
+}): Promise<Y.Doc> {
 	if (doc) return doc;
 
 	const _db = await ensureDB();
 	const stored = await getMetadata(_db, GUID_KEY);
 	const guid = (stored?.value as string | undefined) ?? crypto.randomUUID();
 
+	const inFolder = options.persist && store.installContext === 'desktop';
+	let folderIndex: string | null = null;
+
 	// Not stamped yet when there is a store to read: an identity written before the
 	// stored one arrives is a concurrent write, and could win over it.
 	doc = options.persist ? new Y.Doc({ guid }) : createDocument(guid);
 
-	if (options.persist) {
+	if (inFolder) {
+		const { document, index } = await openDataFolder();
+		try {
+			const stored = options.replaceWith || !document ? null : await documentFromFolder(document);
+			if (stored) {
+				doc.destroy();
+				doc = stored;
+			}
+			// The index says which files the document already covers. Without that
+			// document they all have to be read, or their decks would look deleted.
+			if (stored || options.replaceWith) folderIndex = index;
+			await settleFormat(_db, doc);
+		} catch (error) {
+			doc.destroy();
+			doc = null;
+			throw error;
+		}
+		await putMetadata(_db, GUID_KEY, doc.guid);
+	} else if (options.persist) {
 		persistence = attachPersistence(doc);
 		await persistence.whenSynced;
 
@@ -241,6 +283,8 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
 		store.deviceId = await getOrCreateDeviceId(_db);
 		store.copyRegistryEntries = await getCopyRegistry(_db, guid);
 	}
+
+	options.replaceWith?.(doc);
 
 	// One-time, expiring with the v6 upgrade: rows rescued from the stores that
 	// upgrade dropped. A database created after #47 never has any.
@@ -280,6 +324,9 @@ async function openDocument(options: { persist: boolean }): Promise<Y.Doc> {
 	}
 
 	projectDocument();
+	// Last, because a file edited while the app was closed may name a card that has
+	// to be looked up, and the decks can be shown meanwhile.
+	if (inFolder) await followFolder(doc, folderIndex);
 	return doc;
 }
 
@@ -310,18 +357,25 @@ async function settleFormat(target: IDBDatabase, current: Y.Doc): Promise<void> 
 
 	const copy: SafetyCopy = { format, savedAt: Date.now(), update: updateFor(current) };
 	await putMetadata(target, safetyCopyKey(format), copy);
+	if (store.installContext === 'desktop') {
+		await keepInFolder(`before-format-${DOC_SCHEMA_VERSION}.ydelta`, copy.update);
+	}
 	upgradeDocument(current, format);
 }
 
 /** The copies kept from before a conversion, newest format first. */
 export async function safetyCopies(): Promise<SafetyCopy[]> {
-	if (!db) return [];
-	const copies: SafetyCopy[] = [];
-	for (let format = DOC_SCHEMA_VERSION - 1; format > 0; format--) {
-		const record = await getMetadata(db, safetyCopyKey(format));
-		if (record?.value) copies.push(record.value as SafetyCopy);
-	}
-	return copies;
+	const source = db;
+	if (!source) return [];
+	const formats = Array.from(
+		{ length: DOC_SCHEMA_VERSION - OLDEST_SCHEMA_VERSION },
+		(_, i) => DOC_SCHEMA_VERSION - 1 - i
+	);
+	// All asked for at once: the database can be closed while this waits.
+	const records = await Promise.all(
+		formats.map((format) => getMetadata(source, safetyCopyKey(format)))
+	);
+	return records.flatMap((record) => (record?.value ? [record.value as SafetyCopy] : []));
 }
 
 /**
@@ -348,6 +402,10 @@ async function stopForNewerFormat(): Promise<void> {
  * connection blocks — silently, until something times out.
  */
 async function closeDocument(): Promise<void> {
+	stopWatchingFolder?.();
+	stopWatchingFolder = null;
+	await folderSync?.stop();
+	folderSync = null;
 	tabs?.disconnect();
 	tabs = null;
 	leadership?.release();
@@ -359,6 +417,148 @@ async function closeDocument(): Promise<void> {
 	persistence = null;
 	doc?.destroy();
 	doc = null;
+}
+
+// ==================== THE FOLDER (#92) ====================
+
+let stopWatchingFolder: (() => void) | null = null;
+/** A folder just picked, until it has been opened. */
+let pickedFolder: string | undefined;
+
+/** Nothing can be opened, because the folder used last time is not there. */
+class FolderMissingError extends Error {}
+
+async function openDataFolder() {
+	const opened = await openFolder(pickedFolder);
+	pickedFolder = undefined;
+	store.folder = { path: opened.path, missing: opened.missing, problems: [], error: null };
+	if (opened.missing) throw new FolderMissingError(opened.path);
+	return opened;
+}
+
+/**
+ * The document as the folder has it, or null when it cannot be read: the readable
+ * files hold the same decks, and are what it is rebuilt from.
+ */
+async function documentFromFolder(update: Uint8Array): Promise<Y.Doc | null> {
+	const probe = new Y.Doc();
+	try {
+		Y.applyUpdate(probe, update);
+		const { guid } = readMeta(probe);
+		if (!guid) throw new Error('The document in the folder has no identity.');
+		const stored = new Y.Doc({ guid });
+		applyRemoteUpdate(stored, update, 'file');
+		return stored;
+	} catch (error) {
+		logAppError('indexeddb', error, { operation: 'documentFromFolder' });
+		await keepInFolder('unreadable.ydelta', update);
+		return null;
+	} finally {
+		probe.destroy();
+	}
+}
+
+async function followFolder(current: Y.Doc, index: string | null): Promise<void> {
+	const sync = new FolderSync(
+		current,
+		folderBackend,
+		{
+			resolve: resolveFileCards,
+			onProblems: (problems) => {
+				if (store.folder) store.folder.problems = problems;
+			},
+			onSaved: () => {
+				if (store.folder) store.folder.error = null;
+			},
+			onError: (error) => {
+				logAppError('linked-file', error, { operation: 'folderSync' });
+				if (store.folder) store.folder.error = String(error);
+			}
+		},
+		index
+	);
+	folderSync = sync;
+	await sync.start();
+	stopWatchingFolder = await onFolderChanged(() => void sync.folderChanged());
+}
+
+/** Cards for lines of a file that name one this device does not hold. */
+async function resolveFileCards(lines: FileCard[]) {
+	const { cards } = await resolveParsedCards(
+		lines.map((line) => ({
+			quantity: line.count,
+			name: line.name,
+			setCode: line.set,
+			collectorNumber: line.number,
+			scryfallId: line.id
+		}))
+	);
+	return cards.map((card) => card ?? null);
+}
+
+/** Save what is not in the files yet. The window waits for this before it closes. */
+export async function saveFolder(): Promise<void> {
+	await folderSync?.flush();
+}
+
+/** Read the files again, for a problem that was not in the file itself. */
+export async function checkFolder(): Promise<void> {
+	await folderSync?.folderChanged();
+}
+
+export async function showFolder(): Promise<void> {
+	await revealFolder();
+}
+
+/**
+ * Keep the data in another folder. One that already holds decks is opened, and
+ * an empty one gets a copy of what is open now. The old folder stays as it is.
+ */
+export async function changeFolder(): Promise<void> {
+	const path = await chooseFolder();
+	if (!path) return;
+
+	const carried = doc ? { update: documentUpdate(), guid: doc.guid } : null;
+	await closeDocument();
+	pickedFolder = path;
+	store.currentCardListId = null;
+	if (!(await startInFolder()) || !carried) return;
+
+	const isNew = isEmptyDocument();
+	if (!isNew) return;
+	const _db = await ensureDB();
+	await closeDocument();
+	await putMetadata(_db, GUID_KEY, carried.guid);
+	await openDocument({
+		persist: true,
+		replaceWith: (fresh) => applyRemoteUpdate(fresh, carried.update, 'file')
+	});
+}
+
+function isEmptyDocument(): boolean {
+	return liveLists().length === 0 && liveCollection().length === 0;
+}
+
+/** Open the desktop app's data. False when the folder cannot be opened. */
+async function startInFolder(): Promise<boolean> {
+	db = await ensureDB();
+	store.dbMode = 'active';
+	try {
+		return await loadCardData();
+	} catch (error) {
+		store.dbMode = 'none';
+		if (!(error instanceof FolderMissingError)) {
+			logAppError('linked-file', error, { operation: 'startInFolder' });
+			store.folder = {
+				path: '',
+				problems: [],
+				missing: false,
+				...store.folder,
+				error: String(error)
+			};
+		}
+		return false;
+	}
 }
 
 /** The whole document, as the bytes a file or a peer receives (T0). */
@@ -504,6 +704,17 @@ class Store implements StoreInterface {
 			0
 		);
 	}
+
+	/**
+	 * The desktop app's folder (#92), null in a browser. `missing` means the one
+	 * used last time is not there, and nothing is open.
+	 */
+	folder = $state<{
+		path: string;
+		missing: boolean;
+		problems: FileProblem[];
+		error: string | null;
+	} | null>(null);
 
 	// Linked file state
 	linkedFileStatus = $state<LinkedFileStatus>('none');
@@ -677,6 +888,12 @@ export async function startSession() {
 		return;
 	}
 
+	if (store.installContext === 'desktop') {
+		await beforeClose(saveFolder);
+		await startInFolder();
+		return;
+	}
+
 	await tryAutoLoadDB();
 }
 
@@ -795,7 +1012,10 @@ export async function clearDB() {
 	await putMetadata(_db, 'last_clear', Date.now());
 
 	store.currentCardListId = null;
-	await openDocument({ persist: store.dbMode === 'active' || store.dbMode === 'peek' });
+	await openDocument({
+		persist: store.dbMode === 'active' || store.dbMode === 'peek',
+		replaceWith: () => {}
+	});
 }
 
 /** Close both connections (used in tests to allow deleteDatabase) */
@@ -1415,14 +1635,17 @@ async function adoptPayload(
 	await putMetadata(_db, GUID_KEY, guid);
 	store.currentCardListId = null;
 
-	const adopted = await openDocument({ persist: true });
-
-	if (payload.format === 'document') {
-		applyRemoteUpdate(adopted, payload.rawUpdate!, 'file');
-		upgradeDocument(adopted, Number(payload.version ?? DOC_SCHEMA_VERSION));
-	} else {
-		seedDocument(adopted, { collection: payload.collection, cardLists: payload.cardLists });
-	}
+	await openDocument({
+		persist: true,
+		replaceWith: (adopted) => {
+			if (payload.format === 'document') {
+				applyRemoteUpdate(adopted, payload.rawUpdate!, 'file');
+				upgradeDocument(adopted, Number(payload.version ?? DOC_SCHEMA_VERSION));
+			} else {
+				seedDocument(adopted, { collection: payload.collection, cardLists: payload.cardLists });
+			}
+		}
+	});
 
 	onProgress?.(payload.cardLists.length, payload.cardLists.length);
 	return { imported: payload.cardLists.length, merged: 0, errors: 0 };

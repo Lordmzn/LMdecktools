@@ -12,7 +12,7 @@ LM Deck Tools gives MTG players a single place to manage their decks and physica
 
 LM Deck Tools is built around three non-negotiable principles that deliberately set it apart from mainstream MTG platforms:
 
-1. **Zero Backend, Zero Cost** — There is no server. The app runs in the browser using IndexedDB for storage and the Scryfall API for card data. No hosting costs, no backend maintenance, sustainable indefinitely. (Planned: a desktop build and direct device-to-device sync. Neither adds a server — the principle is about who holds your data, not about the runtime.)
+1. **Zero Backend, Zero Cost** — There is no server. The app runs in the browser using IndexedDB for storage and the Scryfall API for card data. No hosting costs, no backend maintenance, sustainable indefinitely. (A desktop build keeps the same data in ordinary files; direct device-to-device sync is planned. Neither adds a server — the principle is about who holds your data, not about the runtime.)
 2. **Absolute Privacy** — No accounts, no tracking, no data collection. Your collection and lists never leave your machine unless you explicitly export or share them.
 3. **User-Controlled Data** — Your data is a CRDT document you own: write it to a file, copy it, move it between computers, hand it to another device. No lock-in, no dependence on any external service. **Durability is a copy count** — the app tells you how many copies of your collection exist and how old each one is, and it will never show you a "Synced ✓" it cannot actually verify.
 

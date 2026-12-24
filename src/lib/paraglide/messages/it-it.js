@@ -3885,3 +3885,163 @@ export const db_safety_copy_body = (params) => `Creata il ${params.date}, subito
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const db_safety_copy_download = () => `Scarica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_folder = () => `Cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_title = () => `I tuoi mazzi sono file in questa cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_body = () => `Ogni mazzo ha il suo file, e anche la collezione. Le modifiche fatte a un file con un altro programma compaiono qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_show = () => `Mostra cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change = () => `Usa un'altra cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change_hint = () => `Una cartella che contiene già dei mazzi viene aperta. Una vuota riceve una copia di questi, e la vecchia cartella resta com'è.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_retry = () => `Riprova`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_title = () => `La cartella con i tuoi mazzi non c'è`
+
+
+/**
+ * @param {{ path: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_body = (params) => `${params.path} non è stata trovata. Forse è stata spostata, o è su un disco non collegato. Non è stato modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_error_title = () => `Le ultime modifiche non sono state salvate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_title = () => `Alcuni file non sono leggibili`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_body = () => `Questi file restano come sono, e l'app tiene la sua copia di ciò che contenevano.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_not_json = () => `non è JSON valido.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_wrong_shape = () => `non è il file di un mazzo o della collezione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_newer = () => `è stato scritto da una versione più recente dell'app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card = () => `ha una carta che non si può leggere.`
+
+
+/**
+ * @param {{ line: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card_line = (params) => `ha una carta che non si può leggere alla riga ${params.line}.`
+
+
+/**
+ * @param {{ card: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_unknown_card = (params) => `nomina una carta che non è stata trovata: ${params.card}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_contents = () => `In questa cartella`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_download_body = () => `Salva una copia completa della collezione e di tutte le liste in un solo file.`

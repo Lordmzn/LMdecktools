@@ -17,7 +17,7 @@
  * are testable without a browser.
  */
 
-export type InstallContext = 'installed' | 'ios-browser' | 'browser';
+export type InstallContext = 'installed' | 'ios-browser' | 'browser' | 'desktop';
 
 /** The iOS browser doing the asking — Q6: only Safari is known to install. */
 export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'opera' | 'other';
@@ -27,6 +27,8 @@ export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'opera' | 'o
  * so a test can hand over four fields instead of a DOM.
  */
 export interface InstallEnvironment {
+	/** Put there by the desktop app's window (#92). */
+	__TAURI_INTERNALS__?: unknown;
 	matchMedia?: (query: string) => { matches: boolean };
 	navigator: {
 		standalone?: boolean;
@@ -105,6 +107,7 @@ export function needsSafariFirst(env: InstallEnvironment | null = currentEnviron
  *
  * | Context | Detection | App shows |
  * | --- | --- | --- |
+ * | Desktop app | its window's own marker | full app, over a folder of files |
  * | Installed, any platform | `display-mode` or `navigator.standalone` | full app |
  * | iOS browser tab | neither, and iOS | install wall + preview mode |
  * | Other browsers | neither | full app |
@@ -117,6 +120,7 @@ export function detectInstallContext(
 	env: InstallEnvironment | null = currentEnvironment()
 ): InstallContext {
 	if (!env) return 'browser';
+	if (env.__TAURI_INTERNALS__) return 'desktop';
 	if (isStandalone(env)) return 'installed';
 	if (isIOS(env)) return 'ios-browser';
 	return 'browser';

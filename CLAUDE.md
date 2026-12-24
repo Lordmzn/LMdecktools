@@ -18,6 +18,9 @@ pnpm run format       # Prettier --write
 pnpm test             # Run unit/component tests (Vitest)
 pnpm test:watch       # Vitest in watch mode
 pnpm test:ui          # Vitest browser UI
+pnpm run desktop      # Desktop app in development (needs Rust; Linux also needs WebKitGTK)
+pnpm run desktop:build # Desktop installers for the system it runs on
+pnpm run desktop:test # Rust tests of src-tauri/
 pnpm test:e2e         # Playwright E2E tests (starts a dev server and, for pwa.spec.ts, a built preview)
 ```
 
@@ -68,7 +71,7 @@ The v5 → v6 upgrade drops the `card_lists` and `collection` stores. It reads t
 
 ### Install Context & Preview Mode
 
-`src/lib/install-context.ts` decides, once per session, **which app this is** (#87): `installed` (Home Screen icon or desktop PWA — `display-mode: standalone` or `navigator.standalone`), `ios-browser` (neither, and iOS), or `browser` (everything else). iOS detection is `maxTouchPoints > 1` plus a platform check, because iPadOS reports itself as a Mac. Every function takes an injected environment so the rules are testable without a browser.
+`src/lib/install-context.ts` decides, once per session, **which app this is** (#87): `desktop` (the desktop app's window, #92), `installed` (Home Screen icon or desktop PWA — `display-mode: standalone` or `navigator.standalone`), `ios-browser` (neither, and iOS), or `browser` (everything else). iOS detection is `maxTouchPoints > 1` plus a platform check, because iPadOS reports itself as a Mac. Every function takes an injected environment so the rules are testable without a browser.
 
 An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in-memory database that dies with the tab. This is not a nicety. Storage on iOS is isolated per browser _and per Home Screen icon_ with nothing crossing between, so a collection typed into the Safari tab is invisible from the installed app — indistinguishable from data loss, and caused by following the install instructions in the wrong order. Prompt timing cannot fix it; the only fix is that the tab never writes.
 
@@ -234,6 +237,28 @@ ydoc (guid: stable per database lineage)
 | Different guid — a friend's file, a compacted lineage | **union** — `merge.ts`, `max()` quantities | no, never                 |
 
 Same bytes, different results, so **the UI has to say which** — `MergePreview.operation` drives that line in `MergePreviewModal.svelte`. Removals are reported explicitly rather than netted off: they are the one class of change the app could never produce before, so the one users will not expect.
+
+### The Desktop App (#92)
+
+`src-tauri/` puts the same static build in a window. The design is `docs/desktop-app.md`. On the desktop the document lives in an ordinary folder, by default `Documents/LM Deck Tools`, and `lmdecktools-doc` is never opened:
+
+```
+Decks/<name>.json      one per deck, one card per line
+Collection.json
+.data/document.ydelta  the whole Y.Doc: the source of truth
+.data/files.json       the text last seen in each file ("the index")
+```
+
+- **Rust is thin, TypeScript decides.** `src-tauri/src/folder.rs` only replaces files safely. What a file means is `src/lib/desktop/deck-files.ts` and `folder-sync.ts`, which know neither Tauri nor Svelte and are tested against `MemoryBackend`. `src/lib/desktop/backend.ts` is the only module that calls Tauri.
+- **A hand edit is found by comparing with the index**, and applied with `compareThreeWay()` (`three-way.ts`) so it does not undo an edit made in the app meanwhile.
+- **Every write names the text it replaces.** If the disk holds anything else, nothing is written and the file is read first.
+- **The index only means something together with the document it was saved with.** Used with an empty document it makes every deck look deleted, and the files would be removed. `openDocument()` drops it when the document is missing or unreadable, and the decks are rebuilt from the files.
+- **A file that cannot be read is never written or removed**, and the app keeps its own copy of the deck. `FolderNotice.svelte` says what is wrong.
+- **A folder that has vanished is not recreated.** It may be on a disk that is not connected.
+- The build keeps the `/decktools` base and goes to `build-desktop/decktools/`, chosen by the `TAURI_ENV_PLATFORM` variable that Tauri sets.
+- Branch on `store.folder` in the UI, and on `isDesktop()` below the store.
+- A window does not open links, download, or remember a language by itself: see `on_new_window` in `src-tauri/src/lib.rs`, `triggerDownload()` and `src/lib/desktop/window.ts`. Quitting closes the window first, so the last edit is saved.
+- A new outside host has to be added to the `csp` in `src-tauri/tauri.conf.json` as well as to `docs/project-vision.md` §5.5.
 
 ### Restore Validation
 

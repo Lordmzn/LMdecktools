@@ -3885,3 +3885,163 @@ export const db_safety_copy_body = (params) => `Made on ${params.date}, just bef
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const db_safety_copy_download = () => `Download`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_tab_folder = () => `Folder`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_title = () => `Your decks are files in this folder`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_body = () => `Every deck has its own file, and the collection has one too. Changes made to a file in another program appear here.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_show = () => `Show folder`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change = () => `Use another folder`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_change_hint = () => `A folder that already holds decks is opened. An empty one gets a copy of these, and the old folder stays as it is.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_retry = () => `Try again`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_title = () => `The folder with your decks is not there`
+
+
+/**
+ * @param {{ path: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_missing_body = (params) => `${params.path} was not found. It may have been moved, or be on a disk that is not connected. Nothing has been changed.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_error_title = () => `Your latest changes could not be saved`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_title = () => `Some files could not be read`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problems_body = () => `These files are left as they are, and the app keeps its own copy of what they held.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_not_json = () => `is not valid JSON.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_wrong_shape = () => `is not a deck or collection file.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_newer = () => `was written by a newer version of the app.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card = () => `has a card that cannot be read.`
+
+
+/**
+ * @param {{ line: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_bad_card_line = (params) => `has a card that cannot be read on line ${params.line}.`
+
+
+/**
+ * @param {{ card: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_problem_unknown_card = (params) => `names a card that was not found: ${params.card}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_contents = () => `In this folder`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const folder_download_body = () => `Save a full copy of the collection and all lists in one file.`

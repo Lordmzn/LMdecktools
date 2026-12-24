@@ -12,7 +12,7 @@ export default ts.config(
 	includeIgnoreFile(gitignorePath),
 	// The design-system skill ships React reference components; they are vendored
 	// documentation, not app source, and must not be linted as such.
-	{ ignores: ['.claude/**', 'docs/**', 'static/pairing-test/*.min.js'] },
+	{ ignores: ['.claude/**', 'docs/**', 'src-tauri/target/**', 'static/pairing-test/*.min.js'] },
 	js.configs.recommended,
 	...ts.configs.recommended,
 	...svelte.configs.recommended,

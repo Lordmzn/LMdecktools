@@ -505,6 +505,25 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 +----------------------------------------------------------+
 ```
 
+### Desktop app: the Folder tab (#92)
+
+Replaces "In-browser DB". The File DB, Copies and browser storage parts are not
+shown, because the data is already in ordinary files.
+
+```
+| [Folder] [Cache] [Import] [Export]                       |
+|                                                          |
+| Your decks are files in this folder                      |
+| /Users/ada/Documents/LM Deck Tools                       |
+| [ Show folder ]  [ Use another folder ]                  |
+|                                                          |
+| In this folder: lists, cards, collection                 |
+```
+
+A folder that is missing, a save that failed, or files that cannot be read show
+as a brass notice under the top of every page, with the file, the reason and the
+line, and [ Try again ] [ Show folder ].
+
 ### Planned tabs
 
 All from `docs/durability-convergence-transport.md`. Nothing here is built.
