@@ -37,6 +37,13 @@
 	let showSearchModal = $state(false);
 	let filterText = $state('');
 	let sortBy = $state('name'); // name, quantity, set
+	/** Show only what is in one place (#20): '' for everywhere, else a list's id. */
+	const UNSORTED = 'unsorted';
+	let place = $state('');
+	// The list may have been deleted, or turned into an idea.
+	let shownPlace = $derived(
+		place === UNSORTED || store.physicalLists.some((list) => list.id === place) ? place : ''
+	);
 	const PAGE_SIZE = 50;
 	let visibleCount = $state(PAGE_SIZE);
 	let sentinelEl = $state<HTMLDivElement | null>(null);
@@ -47,9 +54,13 @@
 			? store.collection
 					.filter(
 						(card) =>
-							filterText === '' ||
-							card.name.toLowerCase().includes(filterText.toLowerCase()) ||
-							cardSetLabel(card).toLowerCase().includes(filterText.toLowerCase())
+							(filterText === '' ||
+								card.name.toLowerCase().includes(filterText.toLowerCase()) ||
+								cardSetLabel(card).toLowerCase().includes(filterText.toLowerCase())) &&
+							(shownPlace === '' ||
+								store.places
+									.get(collectionKey(card))
+									?.some(({ listId }) => (listId ?? UNSORTED) === shownPlace))
 					)
 					.sort((a, b) => {
 						if (sortBy === 'name') return a.name.localeCompare(b.name);
@@ -66,7 +77,7 @@
 	// Reset visible count when filter/sort changes
 	$effect(() => {
 		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy];
+		const _deps = [filterText, sortBy, shownPlace];
 		visibleCount = PAGE_SIZE;
 	});
 
@@ -244,6 +255,21 @@
 					</select>
 				</div>
 
+				{#if store.physicalLists.length > 0}
+					<select
+						value={shownPlace}
+						onchange={(event) => (place = event.currentTarget.value)}
+						aria-label={m.collection_where_label()}
+						class="field w-full md:w-auto md:max-w-48"
+					>
+						<option value="">{m.collection_where_all()}</option>
+						<option value={UNSORTED}>{m.collection_unsorted()}</option>
+						{#each store.physicalLists as list (list.id)}
+							<option value={list.id}>{list.name}</option>
+						{/each}
+					</select>
+				{/if}
+
 				<button
 					onclick={() => (showSearchModal = true)}
 					disabled={store.dbMode === 'none'}
@@ -272,10 +298,11 @@
 		<div class="mb-4 empty:hidden"><PriceRefresh cards={store.collection} /></div>
 
 		{#if filteredCollection.length > 0}
-			<div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+			<div class="grid grid-cols-2 items-start gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 				{#each visibleCollection as card (collectionKey(card))}
 					<CollectionCard
 						{card}
+						places={store.places.get(collectionKey(card))}
 						onAdd={handleAddOne}
 						onRemove={handleRemoveOne}
 						onUpdate={handleUpdateQuantity}
@@ -290,7 +317,7 @@
 					</p>
 				</div>
 			{/if}
-		{:else if filterText !== ''}
+		{:else if filterText !== '' || shownPlace !== ''}
 			<div class="py-12 text-center text-slate-400">
 				<p>{m.common_no_cards_match_filter()}</p>
 			</div>

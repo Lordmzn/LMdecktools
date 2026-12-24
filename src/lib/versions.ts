@@ -2,8 +2,8 @@
  * Saved versions (#122): what one holds, what changed since, and when to suggest
  * saving another.
  *
- * A version is saved on purpose and holds everything: the collection and every
- * deck. The document lists every version, but carries the contents of only the
+ * A version is saved on purpose and holds everything: every deck, and the cards that
+ * are in none (#20). The document lists every version, but carries the contents of only the
  * ones that need to be at hand: the latest, which is what "changed since"
  * compares with, and any the desktop's history has not taken over yet.
  *
@@ -38,6 +38,8 @@ export interface Snapshot {
 	name: string;
 	cardMatching: CardMatching;
 	languageMatching: LanguageMatching;
+	/** It stood for a real box or deck (#20). */
+	physical?: boolean;
 	cards: FileCard[];
 }
 
@@ -48,6 +50,7 @@ export interface DeckSnapshot extends Snapshot {
 
 /** What a version holds. */
 export interface Contents {
+	/** The cards in no physical list. `totalOf()` has the whole collection (#20). */
 	collection: Snapshot;
 	decks: DeckSnapshot[];
 }
@@ -62,16 +65,24 @@ interface HeldCard {
 	section?: string;
 	LM_quantity?: number;
 	quantity_owned?: number;
+	owned?: number;
+	proxies?: number;
 }
 
 export function snapshotOf(
 	cards: HeldCard[],
-	list?: { name: string; cardMatching: CardMatching; languageMatching: LanguageMatching }
+	list?: {
+		name: string;
+		cardMatching: CardMatching;
+		languageMatching: LanguageMatching;
+		physical?: boolean;
+	}
 ): Snapshot {
 	return {
 		name: list?.name ?? '',
 		cardMatching: list?.cardMatching ?? 'generic',
 		languageMatching: list?.languageMatching ?? 'any',
+		...(list?.physical ? { physical: true } : {}),
 		cards: cards.map((card) => ({
 			count: (list ? card.LM_quantity : card.quantity_owned) ?? 0,
 			name: card.name,
@@ -80,6 +91,8 @@ export function snapshotOf(
 			foil: card.is_foil === true,
 			lang: card.lang,
 			section: sectionOf(card),
+			...(list && card.owned ? { owned: card.owned } : {}),
+			...(list && card.proxies ? { proxies: card.proxies } : {}),
 			id: card.id
 		}))
 	};
@@ -94,6 +107,7 @@ export function contentsOf(
 		created_at: number;
 		cardMatching: CardMatching;
 		languageMatching: LanguageMatching;
+		physical?: boolean;
 		cards: HeldCard[];
 	}[]
 ): Contents {
@@ -116,7 +130,9 @@ export function toCard(line: FileCard): HeldCard & { section: Section } {
 		collector_number: line.number,
 		lang: line.lang,
 		is_foil: line.foil ? true : undefined,
-		section: line.section
+		section: line.section,
+		...(line.owned ? { owned: line.owned } : {}),
+		...(line.proxies ? { proxies: line.proxies } : {})
 	};
 }
 
@@ -125,38 +141,49 @@ const keyOf = (line: FileCard, inDeck: boolean) =>
 
 // ==================== ENCODING ====================
 
-type Row = [key: string, count: number, name: string, set?: string, number?: string, lang?: string];
+type Row = [
+	key: string,
+	count: number,
+	name: string,
+	set?: string,
+	number?: string,
+	lang?: string,
+	owned?: number,
+	proxies?: number
+];
 
 type Rows = [
 	name: string,
 	cardMatching: CardMatching,
 	languageMatching: LanguageMatching,
-	cards: Row[]
+	cards: Row[],
+	physical?: boolean
 ];
 
 /** Rows rather than objects: this travels to the phone. */
 function toRows(snapshot: Snapshot): Rows {
-	return [
+	const rows: Rows = [
 		snapshot.name,
 		snapshot.cardMatching,
 		snapshot.languageMatching,
-		snapshot.cards.map((line) => [
-			keyOf(line, true),
-			line.count,
-			line.name,
-			line.set,
-			line.number,
-			line.lang
-		])
+		snapshot.cards.map((line) => {
+			const row: Row = [keyOf(line, true), line.count, line.name, line.set, line.number, line.lang];
+			// Left out where there is nothing to say, which is most rows.
+			if (line.owned || line.proxies) row.push(line.owned ?? 0, line.proxies ?? 0);
+			return row;
+		})
 	];
+	if (snapshot.physical) rows.push(true);
+	return rows;
 }
 
-function fromRows([name, cardMatching, languageMatching, rows]: Rows): Snapshot {
+function fromRows([name, cardMatching, languageMatching, rows, physical]: Rows): Snapshot {
 	return {
 		name,
 		cardMatching,
 		languageMatching,
-		cards: rows.map(([key, count, name, set, number, lang]) => {
+		...(physical ? { physical: true } : {}),
+		cards: rows.map(([key, count, name, set, number, lang, owned, proxies]) => {
 			const { id, is_foil, section } = parseEntryKey(key);
 			return {
 				count,
@@ -167,6 +194,8 @@ function fromRows([name, cardMatching, languageMatching, rows]: Rows): Snapshot 
 				foil: is_foil === true,
 				lang: lang ?? undefined,
 				section: section ?? 'main',
+				...(owned ? { owned } : {}),
+				...(proxies ? { proxies } : {}),
 				id
 			};
 		})
@@ -201,6 +230,9 @@ export interface CardChange {
 	/** Zero when it was not there. */
 	before: number;
 	after: number;
+	/** The same for the copies owned and the proxies, in a physical list (#20). */
+	owned: [before: number, after: number];
+	proxies: [before: number, after: number];
 }
 
 /** What it takes to get from one to the other, card by card. */
@@ -212,14 +244,32 @@ export function changesBetween(
 	const changes = new Map<string, CardChange>();
 	for (const card of before?.cards ?? []) {
 		const key = keyOf(card, inDeck);
-		changes.set(key, { key, card, before: card.count, after: 0 });
+		changes.set(key, {
+			key,
+			card,
+			before: card.count,
+			after: 0,
+			owned: [card.owned ?? 0, 0],
+			proxies: [card.proxies ?? 0, 0]
+		});
 	}
 	for (const card of after.cards) {
 		const key = keyOf(card, inDeck);
-		changes.set(key, { key, card, before: changes.get(key)?.before ?? 0, after: card.count });
+		const old = changes.get(key);
+		changes.set(key, {
+			key,
+			card,
+			before: old?.before ?? 0,
+			after: card.count,
+			owned: [old?.owned[0] ?? 0, card.owned ?? 0],
+			proxies: [old?.proxies[0] ?? 0, card.proxies ?? 0]
+		});
 	}
 	return [...changes.values()]
-		.filter((change) => change.before !== change.after)
+		.filter(
+			({ before, after, owned, proxies }) =>
+				before !== after || owned[0] !== owned[1] || proxies[0] !== proxies[1]
+		)
 		.sort(
 			(a, b) =>
 				SECTIONS.indexOf(a.card.section) - SECTIONS.indexOf(b.card.section) ||
@@ -237,16 +287,39 @@ export interface PartChange {
 	renamedFrom?: string;
 	/** A deck that only one of the two has. */
 	deck?: 'added' | 'removed';
+	/** A deck that became a real box, or stopped being one (#20). */
+	became?: 'physical' | 'idea';
 	cards: CardChange[];
 }
 
-/** Everything that differs, the collection first and then deck by deck. */
+/** The whole collection at that moment: what was unsorted, and what every list had (#20). */
+export function totalOf({ collection, decks }: Contents): FileCard[] {
+	const total = new Map<string, FileCard>();
+	const add = (line: FileCard, count: number) => {
+		if (count <= 0) return;
+		const key = keyOf(line, false);
+		const { owned: _o, proxies: _p, ...printing } = line;
+		total.set(key, { ...printing, section: 'main', count: (total.get(key)?.count ?? 0) + count });
+	};
+	for (const line of collection.cards) add(line, line.count);
+	for (const deck of decks) for (const line of deck.cards) add(line, line.owned ?? 0);
+	return [...total.values()];
+}
+
+/**
+ * Everything that differs, the collection first and then deck by deck. The collection
+ * is all that is owned, so moving a card from one box to another is no change in it.
+ */
 export function contentChanges(before: Contents | null, after: Contents): PartChange[] {
 	const parts: PartChange[] = [
 		{
 			target: COLLECTION_TARGET,
 			name: '',
-			cards: changesBetween(before?.collection ?? null, after.collection, false)
+			cards: changesBetween(
+				before && { ...before.collection, cards: totalOf(before) },
+				{ ...after.collection, cards: totalOf(after) },
+				false
+			)
 		}
 	];
 	const earlier = new Map((before?.decks ?? []).map((deck) => [deck.id, deck]));
@@ -258,6 +331,12 @@ export function contentChanges(before: Contents | null, after: Contents): PartCh
 			name: deck.name,
 			renamedFrom: old && old.name !== deck.name ? old.name : undefined,
 			deck: old ? undefined : 'added',
+			became:
+				old && Boolean(old.physical) !== Boolean(deck.physical)
+					? deck.physical
+						? 'physical'
+						: 'idea'
+					: undefined,
 			cards: changesBetween(old ?? null, deck, true)
 		});
 	}
@@ -271,7 +350,7 @@ export function contentChanges(before: Contents | null, after: Contents): PartCh
 	}
 	const [collection, ...decks] = parts;
 	return [collection, ...decks.sort((a, b) => a.name.localeCompare(b.name))].filter(
-		(part) => part.cards.length > 0 || part.deck || part.renamedFrom !== undefined
+		(part) => part.cards.length > 0 || part.deck || part.became || part.renamedFrom !== undefined
 	);
 }
 

@@ -1687,7 +1687,7 @@ export const lists_add_all_to_collection = () => `Aggiungi tutto alla collezione
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const lists_add_all_to_collection_title = () => `Aggiungi alla collezione tutte le carte della lista`
+export const lists_add_all_to_collection_title = () => `Aggiungi alla collezione tutte le carte della lista, tra quelle sciolte`
 
 
 /**
@@ -4436,7 +4436,7 @@ export const folder_title = () => `I tuoi mazzi sono file in questa cartella`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const folder_body = () => `Ogni mazzo ha il suo file, e anche la collezione. Le modifiche fatte a un file con un altro programma compaiono qui.`
+export const folder_body = () => `Ogni mazzo ha il suo file, e anche le carte che non sono in nessuna lista fisica. Le modifiche fatte a un file con un altro programma compaiono qui.`
 
 
 /**
@@ -5236,7 +5236,7 @@ export const clashes_intro = () => `Tutto il resto è già passato. Una risposta
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const clashes_in_collection = () => `Collezione`
+export const clashes_in_collection = () => `Sciolte`
 
 
 /**
@@ -5757,3 +5757,315 @@ export const desktop_why_warnings = () => `Entrambi i sistemi avvisano quando ch
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const desktop_updates = () => `L'app non cerca mai aggiornamenti da sola. Lo fa "Controlla aggiornamenti" in fondo alla finestra, che mostra la dimensione prima di scaricare qualsiasi cosa.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_kind_label = () => `Questa lista è`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_kind_idea = () => `Un'idea`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_kind_physical = () => `Fisica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_kind_idea_title = () => `Un progetto, una lista dei desideri, tutto ciò che non è un vero mucchio di carte. Non conta come posseduta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_kind_physical_title = () => `Una scatola o un mazzo vero. Le sue carte sono lì dentro, e da nessun'altra parte.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_group_physical = () => `Fisiche`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_group_ideas = () => `Idee`
+
+
+/**
+ * @param {{ taken: NonNullable<unknown>, missing: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_now_physical = (params) => `Ora è fisica. Dalle carte sciolte: ${params.taken}. Da comprare: ${params.missing}.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_now_idea = () => `Ora è un'idea. Le sue carte sono tornate tra quelle sciolte.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_physical_complete = () => `✓ Niente da comprare`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_to_buy_one = (params) => `${params.count} copia da comprare`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_to_buy_other = (params) => `${params.count} copie da comprare`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_proxies_one = (params) => `${params.count} proxy`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_proxies_other = (params) => `${params.count} proxy`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_to_buy_only = () => `Mostra solo le carte da comprare`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_to_buy_as_text = () => `Carte da comprare come testo`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_fill = (params) => `Prendi ${params.count} dalle carte sciolte`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_notify_filled = (params) => `Prese dalle carte sciolte: ${params.count}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all = () => `Le possiedo tutte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_title = () => `Non resta niente da comprare?`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_own_all_body = (params) => `Copie da comprare in questa lista: ${params.count}. Conteranno tutte come possedute. Quelle tra le carte sciolte vengono prese da lì, le altre si aggiungono alla collezione.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_delete_physical_note = () => `Le sue carte restano nella collezione, tra quelle sciolte.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_owned = () => `Possedute`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_proxies = () => `Proxy`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_to_buy = (params) => `${params.count} da comprare`
+
+
+/**
+ * @param {{ what: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_more = (params) => `Una in più: ${params.what}`
+
+
+/**
+ * @param {{ what: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_copies_fewer = (params) => `Una in meno: ${params.what}`
+
+
+/**
+ * @param {{ lists: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_also_in = (params) => `Ne hai una in ${params.lists}`
+
+
+/**
+ * @param {{ count: NonNullable<unknown>, name: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const card_place = (params) => `${params.count} in ${params.name}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_unsorted = () => `Sciolte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_where_label = () => `Dove sono le carte`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_where_all = () => `Ovunque`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_all_in_lists = () => `Tutte le copie sono in una lista. Toglila prima da lì.`
+
+
+/**
+ * @param {{ count: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const collection_edit_placed = (params) => `${params.count} di queste sono in liste, quindi il totale non può essere minore.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const merge_delta_copies = () => `copie possedute aggiornate`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_now_physical = () => `è diventata fisica`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_deck_now_idea = () => `è diventata un'idea`
+
+
+/**
+ * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_owned_change = (params) => `possedute ${params.before} → ${params.after}`
+
+
+/**
+ * @param {{ before: NonNullable<unknown>, after: NonNullable<unknown> }} params
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const versions_proxies_change = (params) => `proxy ${params.before} → ${params.after}`

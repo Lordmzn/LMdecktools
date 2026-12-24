@@ -8,7 +8,11 @@
 	let { list, entry }: { list: string | null; entry: string } = $props();
 
 	let show = $state(false);
-	let clash = $derived(store.clashes.find(({ path }) => path === countPath(list, entry)));
+	let paths = $derived([
+		countPath(list, entry),
+		...(list === null ? [] : [countPath(list, entry, 'owned'), countPath(list, entry, 'proxies')])
+	]);
+	let clash = $derived(store.clashes.find(({ path }) => paths.includes(path)));
 </script>
 
 {#if clash}

@@ -68,11 +68,13 @@
 
 		// A list can be in the merge purely because the newer side owns the
 		// matching settings, with not a single card moving.
-		if (detail.delta.added === 0 && detail.delta.removed === 0) return m.merge_delta_settings();
-		if (detail.settingsChanged) {
-			return `${describeDelta(detail.delta)} · ${m.merge_delta_settings()}`;
-		}
-		return describeDelta(detail.delta);
+		const parts: string[] = [];
+		const moved = detail.delta.added > 0 || detail.delta.removed > 0;
+		if (moved) parts.push(describeDelta(detail.delta));
+		if (detail.copiesChanged) parts.push(m.merge_delta_copies());
+		// Also what is said when nothing else is: a rename comes down to it too.
+		if (detail.settingsChanged || parts.length === 0) parts.push(m.merge_delta_settings());
+		return parts.join(' · ');
 	}
 
 	let hasChanges = $derived(preview !== null && !preview.unchanged);

@@ -10,9 +10,14 @@
  * ydoc (guid: stable per database lineage)
  * ├── meta          Y.Map    schema_version, app, guid, created_at
  * ├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
- * └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
- *                        cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
+ * └── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps, physical?
+ *                        cards: Y.Map<entry key, Y.Map>  LM_quantity, owned?, proxies? + whitelist
  * ```
+ *
+ * `collection` holds the owned copies that are in no physical list, which the app
+ * calls Unsorted (#20). Before format 4 there were no physical lists, so it held
+ * them all, and older data means the same by it. The whole collection is worked out
+ * in `holdings.ts`.
  *
  * An entry key is the Scryfall id plus the finish and, in a deck, the section
  * (`card-entry.ts`, #121). Those three live in the key and nowhere else.
@@ -52,8 +57,10 @@ import type { Card, CardList, CardMatching, CollectionCard, LanguageMatching } f
  *
  * - **2** — the first document format (#47). Entries keyed by Scryfall id alone.
  * - **3** — foil and deck section are part of the entry key (#121).
+ * - **4** — a list can be physical, and its entries say which copies are owned and
+ *   which are proxies (#20). Nothing is moved: every older list is an idea.
  */
-export const DOC_SCHEMA_VERSION = 3;
+export const DOC_SCHEMA_VERSION = 4;
 
 /** The oldest document format this build can still convert. */
 export const OLDEST_SCHEMA_VERSION = 2;
@@ -101,6 +108,7 @@ export interface DocumentList {
 	cards: Card[];
 	cardMatching: CardMatching;
 	languageMatching: LanguageMatching;
+	physical?: boolean;
 	created_at: number;
 	updated_at: number;
 }
@@ -213,6 +221,12 @@ function setIfChanged(target: Y.Map<unknown>, key: string, value: unknown): void
 	target.set(key, value);
 }
 
+/** Like `setIfChanged()`, for a field that means none when it is absent. */
+function setOptional(target: Y.Map<unknown>, key: string, value: number | boolean | undefined) {
+	if (!value && !target.has(key)) return;
+	setIfChanged(target, key, value);
+}
+
 /** A card as it enters the document: the whitelist, plus the one quantity. */
 function writeCard(target: Y.Map<unknown>, card: unknown, quantityKey: string, quantity: number) {
 	const stored = toStoredCard(card) as unknown as Record<string, unknown>;
@@ -222,6 +236,22 @@ function writeCard(target: Y.Map<unknown>, card: unknown, quantityKey: string, q
 		setIfChanged(target, key, value);
 	}
 	setIfChanged(target, quantityKey, quantity);
+}
+
+function writeListCard(target: Y.Map<unknown>, card: unknown, quantity: number) {
+	writeCard(target, card, 'LM_quantity', quantity);
+	const { owned, proxies } = card as Partial<Card>;
+	setOptional(target, 'owned', owned);
+	setOptional(target, 'proxies', proxies);
+}
+
+function readListCard(yCard: Y.Map<unknown>, key: string): Card {
+	const card = readCard(yCard, key) as unknown as Card;
+	if (!card.owned) delete card.owned;
+	if (!card.proxies) delete card.proxies;
+	// Two devices can lower the count and raise these at once. The cards in the box win.
+	card.LM_quantity = Math.max(card.LM_quantity, (card.owned ?? 0) + (card.proxies ?? 0));
+	return card;
 }
 
 function readCard(yCard: Y.Map<unknown>, key: string): StoredCard & Record<string, unknown> {
@@ -234,6 +264,7 @@ function readCard(yCard: Y.Map<unknown>, key: string): StoredCard & Record<strin
 
 // ==================== PROJECTIONS ====================
 
+/** What is in no physical list. The whole collection is `totalCollection()` (#20). */
 export function readCollection(doc: Y.Doc): CollectionCard[] {
 	const out: CollectionCard[] = [];
 	collectionMap(doc).forEach((yCard, id) => {
@@ -264,7 +295,7 @@ function projectList(yList: Y.Map<unknown>, id: string): DocumentList {
 	const yCards = listCards(yList);
 	if (yCards) {
 		yCards.forEach((yCard, cardId) => {
-			cards.push(readCard(yCard, cardId) as unknown as Card);
+			cards.push(readListCard(yCard, cardId));
 		});
 	}
 
@@ -274,6 +305,7 @@ function projectList(yList: Y.Map<unknown>, id: string): DocumentList {
 		cards,
 		cardMatching: (yList.get('cardMatching') as CardMatching) ?? 'generic',
 		languageMatching: (yList.get('languageMatching') as LanguageMatching) ?? 'any',
+		...(yList.get('physical') === true ? { physical: true } : {}),
 		created_at: (yList.get('created_at') as number) ?? 0,
 		updated_at: (yList.get('updated_at') as number) ?? 0
 	};
@@ -330,6 +362,7 @@ export function createList(
 	params?: {
 		cardMatching?: CardMatching;
 		languageMatching?: LanguageMatching;
+		physical?: boolean;
 		/** For a deck that already has an identity, read back from its file (#92). */
 		id?: string;
 		created_at?: number;
@@ -343,6 +376,7 @@ export function createList(
 		yList.set('name', name);
 		yList.set('cardMatching', params?.cardMatching ?? 'generic');
 		yList.set('languageMatching', params?.languageMatching ?? 'any');
+		if (params?.physical) yList.set('physical', true);
 		yList.set('created_at', params?.created_at ?? now);
 		yList.set('updated_at', now);
 		yList.set('cards', new Y.Map<Y.Map<unknown>>());
@@ -355,7 +389,7 @@ export function createList(
 export function updateList(
 	doc: Y.Doc,
 	listId: string,
-	patch: Partial<Pick<DocumentList, 'name' | 'cardMatching' | 'languageMatching'>>
+	patch: Partial<Pick<DocumentList, 'name' | 'cardMatching' | 'languageMatching' | 'physical'>>
 ): void {
 	const yList = listsMap(doc).get(listId);
 	if (!yList) return;
@@ -364,6 +398,7 @@ export function updateList(
 		setIfChanged(yList, 'name', patch.name);
 		setIfChanged(yList, 'cardMatching', patch.cardMatching);
 		setIfChanged(yList, 'languageMatching', patch.languageMatching);
+		setOptional(yList, 'physical', patch.physical);
 		yList.set('updated_at', Date.now());
 	}, LOCAL_ORIGIN);
 }
@@ -430,7 +465,24 @@ export function upsertListCard(doc: Y.Doc, listId: string, card: unknown, quanti
 			yCard = new Y.Map<unknown>();
 			cards.set(key, yCard);
 		}
-		writeCard(yCard, card, 'LM_quantity', quantity);
+		writeListCard(yCard, card, quantity);
+		yList.set('updated_at', Date.now());
+	}, LOCAL_ORIGIN);
+}
+
+/** How many copies of an entry are owned, or proxies, stated outright. */
+export function setListCardCopies(
+	doc: Y.Doc,
+	listId: string,
+	key: string,
+	field: 'owned' | 'proxies',
+	count: number
+): void {
+	const yList = listsMap(doc).get(listId);
+	const yCard = yList && listCards(yList).get(key);
+	if (!yCard) return;
+	doc.transact(() => {
+		setOptional(yCard, field, count);
 		yList.set('updated_at', Date.now());
 	}, LOCAL_ORIGIN);
 }
@@ -493,6 +545,7 @@ export function seedDocument(
 			setIfChanged(yList, 'name', list.name);
 			setIfChanged(yList, 'cardMatching', list.cardMatching ?? 'generic');
 			setIfChanged(yList, 'languageMatching', list.languageMatching ?? 'any');
+			setOptional(yList, 'physical', list.physical);
 			setIfChanged(yList, 'created_at', list.created_at ?? Date.now());
 			setIfChanged(yList, 'updated_at', list.updated_at ?? Date.now());
 
@@ -501,7 +554,7 @@ export function seedDocument(
 				const key = listKey(card);
 				const yCard = cards.get(key) ?? new Y.Map<unknown>();
 				if (!cards.get(key)) cards.set(key, yCard);
-				writeCard(yCard, card, 'LM_quantity', card.LM_quantity ?? 1);
+				writeListCard(yCard, card, card.LM_quantity ?? 1);
 			}
 		}
 	}, origin);
@@ -557,11 +610,13 @@ export function upgradeDocument(doc: Y.Doc, format: number = documentFormat(doc)
 	if (format === DOC_SCHEMA_VERSION) return false;
 
 	doc.transact(() => {
-		rekeyFoils(collectionMap(doc), 'quantity_owned');
-		listsMap(doc).forEach((yList) => {
-			const cards = listCards(yList);
-			if (cards) rekeyFoils(cards, 'LM_quantity');
-		});
+		if (format < 3) {
+			rekeyFoils(collectionMap(doc), 'quantity_owned');
+			listsMap(doc).forEach((yList) => {
+				const cards = listCards(yList);
+				if (cards) rekeyFoils(cards, 'LM_quantity');
+			});
+		}
 		doc.getMap(META).set('schema_version', DOC_SCHEMA_VERSION);
 	}, LOCAL_ORIGIN);
 	return true;

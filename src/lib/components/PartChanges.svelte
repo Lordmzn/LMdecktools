@@ -21,9 +21,13 @@
 		if (part.deck === 'removed') {
 			return restoring ? m.versions_deck_goes() : m.versions_deck_deleted();
 		}
-		return part.renamedFrom === undefined
-			? ''
-			: m.versions_deck_renamed({ name: part.renamedFrom });
+		const notes: string[] = [];
+		if (part.renamedFrom !== undefined) {
+			notes.push(m.versions_deck_renamed({ name: part.renamedFrom }));
+		}
+		if (part.became === 'physical') notes.push(m.versions_deck_now_physical());
+		if (part.became === 'idea') notes.push(m.versions_deck_now_idea());
+		return notes.join(' · ');
 	}
 </script>
 

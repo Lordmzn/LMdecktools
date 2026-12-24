@@ -177,24 +177,28 @@ describe('ownership with finishes and sections', () => {
 });
 
 describe('a sample of every released format', () => {
-	it.each(['format-2.ydelta', 'format-2.share.json', 'format-3.ydelta', 'format-3.share.json'])(
-		'%s still reads',
-		(name) => {
-			const payload = parseImportFile(fixture(name));
+	it.each([
+		'format-2.ydelta',
+		'format-2.share.json',
+		'format-3.ydelta',
+		'format-3.share.json',
+		'format-4.ydelta',
+		'format-4.share.json'
+	])('%s still reads', (name) => {
+		const payload = parseImportFile(fixture(name));
 
-			expect(payload.guid).toBe('11111111-2222-4333-8444-555555555555');
-			expect(payload.collection.map((c) => [c.name, c.is_foil ?? false, c.quantity_owned])).toEqual(
-				expect.arrayContaining([
-					['Lightning Bolt', false, 4],
-					['Goblin Guide', true, 2]
-				])
-			);
-			expect(payload.cardLists.map((l) => l.name)).toEqual(['Burn']);
-			expect(payload.cardLists[0].cards).toContainEqual(
-				expect.objectContaining({ id: GUIDE_ID, is_foil: true, LM_quantity: 3 })
-			);
-		}
-	);
+		expect(payload.guid).toBe('11111111-2222-4333-8444-555555555555');
+		expect(payload.collection.map((c) => [c.name, c.is_foil ?? false, c.quantity_owned])).toEqual(
+			expect.arrayContaining([
+				['Lightning Bolt', false, 4],
+				['Goblin Guide', true, 2]
+			])
+		);
+		expect(payload.cardLists.map((l) => l.name)).toEqual(['Burn']);
+		expect(payload.cardLists[0].cards).toContainEqual(
+			expect.objectContaining({ id: GUIDE_ID, is_foil: true, LM_quantity: 3 })
+		);
+	});
 
 	it('there is one for the format this build writes', () => {
 		const { version } = parseImportFile(fixture(`format-${DOC_SCHEMA_VERSION}.ydelta`));
@@ -209,6 +213,25 @@ describe('a sample of every released format', () => {
 			'main',
 			'sideboard'
 		]);
+	});
+});
+
+describe('format 4', () => {
+	it('says which copies in a physical list are owned', () => {
+		const { cardLists } = parseImportFile(fixture('format-4.ydelta'));
+		expect(cardLists[0].physical).toBe(true);
+		expect(cardLists[0].cards).toContainEqual(
+			expect.objectContaining({ id: GUIDE_ID, LM_quantity: 3, owned: 1, proxies: 1 })
+		);
+	});
+
+	it('takes every older list for an idea, so what is owned stays the same', () => {
+		const doc = new Y.Doc();
+		Y.applyUpdate(doc, fixture('format-3.ydelta'));
+		const before = [readCollection(doc), readLists(doc)];
+		expect(upgradeDocument(doc)).toBe(true);
+		expect([readCollection(doc), readLists(doc)]).toEqual(before);
+		expect(readLists(doc).some((list) => list.physical)).toBe(false);
 	});
 });
 

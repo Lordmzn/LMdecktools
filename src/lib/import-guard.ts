@@ -9,6 +9,7 @@
  */
 
 import type { CardList, CollectionCard } from './db';
+import { totalCollection } from './holdings';
 import * as m from './paraglide/messages';
 import { DOC_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, readPayload } from './ydoc';
 import { isShareEnvelope, decodeUpdate } from './share-envelope';
@@ -21,8 +22,8 @@ export const APP_NAME = 'LM Deck Tools';
  * `1.0` was the snapshot format — a fresh `Y.Doc` per save, no history and no
  * lineage. A snapshot has no guid to adopt, and pretending otherwise would
  * produce a database that no other device could ever sync with, so it is gone
- * rather than supported. `2` is the document (#47), converted on the way in, and
- * `3` is the current one (#121).
+ * rather than supported. `2` is the first document (#47), converted on the way in, and
+ * the later ones follow `DOC_SCHEMA_VERSION`.
  */
 export const SUPPORTED_VERSIONS = Array.from(
 	{ length: DOC_SCHEMA_VERSION - OLDEST_SCHEMA_VERSION + 1 },
@@ -32,6 +33,7 @@ export const SUPPORTED_VERSIONS = Array.from(
 export interface ImportPayload {
 	format: 'json' | 'document';
 	cardLists: CardList[];
+	/** What is in no physical list (#20). */
 	collection: CollectionCard[];
 	/** Metadata as found in the file. Null where the file does not carry the field. */
 	app: string | null;
@@ -266,14 +268,15 @@ export function assertRestorable(payload: ImportPayload): void {
 
 /** One-line summary of what the user is about to restore, for the confirmation UI. */
 export function describeImport(payload: ImportPayload): string {
+	const owned = totalCollection(payload.collection, payload.cardLists).length;
 	const lists =
 		payload.cardLists.length === 1
 			? m.import_summary_lists_one({ count: payload.cardLists.length })
 			: m.import_summary_lists_other({ count: payload.cardLists.length });
 	const cards =
-		payload.collection.length === 1
-			? m.import_summary_cards_one({ count: payload.collection.length })
-			: m.import_summary_cards_other({ count: payload.collection.length });
+		owned === 1
+			? m.import_summary_cards_one({ count: owned })
+			: m.import_summary_cards_other({ count: owned });
 
 	const parts = [
 		`${payload.app ?? m.import_summary_legacy()}${payload.version ? ` v${payload.version}` : ''}`

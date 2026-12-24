@@ -217,15 +217,22 @@ Three files: `src/routes/manifest.webmanifest/+server.ts`, `src/service-worker.t
 ```
 ydoc (guid: stable per database lineage)
 ├── meta          Y.Map    schema_version, app, guid, created_at
-├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist
+├── collection    Y.Map<entry key, Y.Map>     quantity_owned + whitelist: UNSORTED copies only (#20)
 ├── versions      Y.Map<version id, Y.Map>    name, saved_at, contents? (#122)
-├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps
-                       cards: Y.Map<entry key, Y.Map>  LM_quantity + whitelist
+├── card_lists    Y.Map<list_id, Y.Map>       name, matching, timestamps, physical?
+                       cards: Y.Map<entry key, Y.Map>  LM_quantity, owned?, proxies? + whitelist
 ├── clashes       Y.Map    questions for the user, by what they are about (#123)
 └── devices       Y.Map<device id, { name, kind, seen }>   (#11, #124)
 ```
 
 **An entry is a printing, a finish and (in a deck) a section** (#121). `src/lib/card-entry.ts` owns the key: `<scryfall id>[:f]` in the collection, `<scryfall id>[:f][:s|:c]` in a deck. Compare, look up and `{#each}` by `collectionKey()` / `listKey()`, **never by `card.id`**: two entries can share an id. The id, `is_foil` and `section` are stored in the key only. Card facts are still per printing, keyed by the bare id.
+
+**Physical lists and what is owned** (#20). A list is an idea unless it is `physical`, which means it is a real deck or box. An entry in a physical list says how many copies are `owned` and how many are `proxies`; the rest is to buy, which is always computed (`toBuy()`) and never stored.
+
+- **The collection is a sum**: the `collection` map holds only the owned copies in no physical list. `store.unsorted` is that map, `store.collection` is the total, `store.places` says where each copy is. Never show `store.unsorted` as what the user owns.
+- **Moving a card never changes the total.** Edits go through `src/lib/boxes.ts`, which takes copies from Unsorted and puts them back there; only `acquire: true` creates one. The writers in `ydoc.ts` do not, and are for replaying a file or a version as it was.
+- `src/lib/holdings.ts` is the pure half: totals, places, and which copies a list can claim.
+- A union of two databases compares totals and then works out Unsorted (`mergeHoldings`), or a card in a box here and unsorted there would count twice.
 
 **The format number** is `DOC_SCHEMA_VERSION`, stated by every file, share envelope and tab message. A newer format is refused before anything is written (`NewerFormatError`, `store.newerFormat`), an older one is copied aside and converted (`settleFormat()` → `upgradeDocument()`). To change the format: bump it, teach `upgradeDocument()` the step, add `fixtures/format-<n>.*`, never regenerate the old fixtures, and never reuse a field name for a new meaning.
 
@@ -261,7 +268,7 @@ Same bytes, different results, so **the UI has to say which** — `MergePreview.
 
 ```
 Decks/<name>.json      one per deck, one card per line
-Collection.json
+Unsorted.json          owned cards in no physical list (Collection.json before format 4)
 .data/document.ydelta  the whole Y.Doc: the source of truth
 .data/files.json       the text last seen in each file ("the index")
 ```

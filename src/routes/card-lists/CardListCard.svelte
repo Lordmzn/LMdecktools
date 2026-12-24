@@ -17,6 +17,9 @@
 		onIncrement,
 		onDecrement,
 		onMove,
+		physical = false,
+		elsewhere = [],
+		onCopies,
 		disabled
 	} = $props<{
 		card: any;
@@ -28,8 +31,27 @@
 		onIncrement: (card: any) => void;
 		onDecrement: (card: any) => void;
 		onMove: (card: any, to: { section?: Section; is_foil?: boolean }) => void;
+		/** The list is a real box, so each copy is owned, a proxy or to buy (#20). */
+		physical?: boolean;
+		/** Other physical lists that have a copy. */
+		elsewhere?: string[];
+		onCopies?: (card: any, field: 'owned' | 'proxies', by: 1 | -1) => void;
 		disabled: boolean;
 	}>();
+	const copies = $derived([
+		{
+			field: 'owned' as const,
+			label: m.card_copies_owned(),
+			count: card.owned ?? 0,
+			other: card.proxies ?? 0
+		},
+		{
+			field: 'proxies' as const,
+			label: m.card_copies_proxies(),
+			count: card.proxies ?? 0,
+			other: card.owned ?? 0
+		}
+	]);
 	// Art comes from the local facts cache, not from the saved record (#84).
 	const facts = $derived(cardFactsOf(card));
 	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
@@ -129,28 +151,30 @@
 		<div
 			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
-			<button
-				onclick={() => onAddToCollection(card)}
-				{disabled}
-				class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
-				aria-label={m.card_add_to_collection()}
-				title={m.card_add_to_collection()}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="20"
-					height="20"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					class="touch:h-4 touch:w-4 shrink-0"
+			{#if !physical}
+				<button
+					onclick={() => onAddToCollection(card)}
+					{disabled}
+					class="bg-success-solid hover:bg-success touch:h-11 touch:flex-1 touch:rounded-none touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex items-center justify-center gap-1 rounded-lg p-2 font-semibold text-slate-950 shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50"
+					aria-label={m.card_add_to_collection()}
+					title={m.card_add_to_collection()}
 				>
-					<path d="M5 12h14" />
-					<path d="M12 5v14" />
-				</svg>
-				<span class="touch:inline hidden">{m.card_action_to_collection()}</span>
-			</button>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="20"
+						height="20"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						class="touch:h-4 touch:w-4 shrink-0"
+					>
+						<path d="M5 12h14" />
+						<path d="M12 5v14" />
+					</svg>
+					<span class="touch:inline hidden">{m.card_action_to_collection()}</span>
+				</button>
+			{/if}
 			<button
 				onclick={() => onRemove(card)}
 				{disabled}
@@ -178,8 +202,43 @@
 
 	<!-- Owned / Missing indicator -->
 	<div class="mt-1 text-xs font-medium {owned ? 'text-success' : 'text-warning'}">
-		{owned ? m.card_owned() : m.card_missing({ count: missing })}
+		{#if !physical}
+			{owned ? m.card_owned() : m.card_missing({ count: missing })}
+		{:else}
+			{owned ? m.lists_physical_complete() : m.card_copies_to_buy({ count: missing })}
+		{/if}
 	</div>
+	{#if elsewhere.length > 0}
+		<div class="text-xs text-slate-400" data-testid="elsewhere">
+			{m.card_also_in({ lists: elsewhere.join(', ') })}
+		</div>
+	{/if}
+	{#if physical}
+		<div class="mt-1 w-full space-y-1 text-xs" data-testid="copies">
+			{#each copies as { field, label, count, other } (field)}
+				<div class="flex items-center justify-between gap-1">
+					<span class="min-w-0 truncate text-slate-300">{label}</span>
+					<span class="flex shrink-0 items-center">
+						<button
+							onclick={() => onCopies?.(card, field, -1)}
+							disabled={disabled || count === 0}
+							aria-label={m.card_copies_fewer({ what: label })}
+							title={m.card_copies_fewer({ what: label })}
+							class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">−</button
+						>
+						<span class="min-w-6 text-center font-mono text-slate-100">{count}</span>
+						<button
+							onclick={() => onCopies?.(card, field, 1)}
+							disabled={disabled || (missing === 0 && other === 0)}
+							aria-label={m.card_copies_more({ what: label })}
+							title={m.card_copies_more({ what: label })}
+							class="btn btn-sm btn-quiet touch:min-w-11 px-2 py-0.5 disabled:opacity-50">+</button
+						>
+					</span>
+				</div>
+			{/each}
+		</div>
+	{/if}
 	<CardPrice {card} />
 
 	<!-- Section and finish: both are part of which entry this is (#121), so

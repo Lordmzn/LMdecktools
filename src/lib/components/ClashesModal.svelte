@@ -35,7 +35,13 @@
 		const place = subject.list === null ? m.clashes_in_collection() : deckName(subject.list);
 		const section = sectionOf(parseEntryKey(subject.key));
 		const part = section === 'main' ? '' : sectionName(section);
-		return [place, part, printing.trim()].filter(Boolean).join(' · ');
+		const what =
+			subject.kind === 'owned'
+				? m.card_copies_owned()
+				: subject.kind === 'proxies'
+					? m.card_copies_proxies()
+					: '';
+		return [place, part, printing.trim(), what].filter(Boolean).join(' · ');
 	}
 
 	function wasOf(clash: OpenClash): string {

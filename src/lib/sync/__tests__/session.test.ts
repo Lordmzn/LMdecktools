@@ -17,6 +17,7 @@ import {
 	upsertCollectionCard,
 	upsertListCard
 } from '../../ydoc';
+import { acquireMissing, setCopies, setPhysical } from '../../boxes';
 import { compareThreeWay } from '../../three-way';
 import { answerClash, readClashes, sumOf, type Shared } from '../clashes';
 import { SyncSession, type Device, type SessionState } from '../session';
@@ -407,5 +408,61 @@ describe('changes that clash', () => {
 		expect(readClashes(mac.doc)).toMatchObject([
 			{ path, options: [{ value: one }, { value: other }] }
 		]);
+	});
+});
+
+describe('physical lists on two devices (#20)', () => {
+	/** The deck is a real box with 2 of its 4 Bolts, and both devices know. */
+	async function boxed() {
+		const { mac, iphone, deck } = await apart();
+		setPhysical(mac.doc, deck, true);
+		(await connect(mac, iphone))();
+		expectSame(mac, iphone);
+		return { mac, iphone, deck };
+	}
+	const entry = (device: TestDevice, deck: string) => readList(device.doc, deck)!.cards[0];
+
+	it('bring over what one of them did, without a question', async () => {
+		const { mac, iphone, deck } = await boxed();
+		expect(entry(iphone, deck)).toMatchObject({ LM_quantity: 4, owned: 2 });
+		acquireMissing(iphone.doc, deck);
+		await connect(mac, iphone);
+		expectSame(mac, iphone);
+		expect(entry(mac, deck)).toMatchObject({ LM_quantity: 4, owned: 4 });
+		expect(paths(mac)).toEqual([]);
+	});
+
+	it('ask when both changed how many are owned', async () => {
+		const { mac, iphone, deck } = await boxed();
+		const copies = { quantity: 4, proxies: 0 };
+		setCopies(mac.doc, deck, entry(mac, deck), { ...copies, owned: 3 }, { acquire: true });
+		setCopies(iphone.doc, deck, entry(iphone, deck), { ...copies, owned: 4 }, { acquire: true });
+		await connect(mac, iphone);
+		expectSame(mac, iphone);
+		const [clash, ...others] = readClashes(mac.doc);
+		expect(others).toEqual([]);
+		expect(clash).toMatchObject({
+			subject: { kind: 'owned', list: deck, key: 'bolt' },
+			base: 2,
+			options: [{ value: 3 }, { value: 4 }]
+		});
+		answerClash(iphone.doc, clash.path, 3);
+		await settle();
+		expect(entry(mac, deck).owned).toBe(3);
+		expectSame(mac, iphone);
+	});
+
+	it('do not count cards twice when a deleted deck comes back', async () => {
+		const { mac, iphone, deck } = await boxed();
+		setPhysical(mac.doc, deck, false);
+		removeList(mac.doc, deck);
+		setCopies(iphone.doc, deck, entry(iphone, deck), { quantity: 3, owned: 2, proxies: 0 });
+		await connect(mac, iphone);
+		const [clash] = readClashes(mac.doc);
+		answerClash(mac.doc, clash.path, clash.options.find(({ value }) => value !== null)!.value);
+		await settle();
+		expectSame(mac, iphone);
+		expect(entry(mac, deck)).toMatchObject({ LM_quantity: 3, owned: 2 });
+		expect(mac.count()).toBeNull();
 	});
 });

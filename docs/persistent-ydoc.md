@@ -275,6 +275,9 @@ needs a phone, a Dropbox account and an afternoon — not a simulation.
 > stored card is some 40 bytes smaller for not repeating the id.
 > `src/lib/card-entry.ts` is the one place that builds and reads keys.
 >
+> Since #20 (format 4) `collection` holds only the owned copies that are in no
+> physical list, and a list can be `physical`, with `owned` and `proxies` per entry.
+>
 > `meta.schema_version` is the format number. Files, share envelopes and tab
 > messages all state it. A newer one is refused before anything is written; an
 > older one is copied to `safetyCopy:<n>` in the device-local metadata and then

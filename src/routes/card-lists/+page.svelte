@@ -16,10 +16,15 @@
 		updateListName,
 		addAllToCollection,
 		addToCollection,
+		changeCopies,
+		fillFromUnsorted,
+		ownMissing,
+		setListPhysical,
 		cardSetLabel,
 		logAppError
 	} from '$lib/store.svelte';
 	import { formatMissingCards } from '$lib/collection';
+	import { listsHolding } from '$lib/holdings';
 	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
 	import VersionLine from '$lib/components/VersionLine.svelte';
@@ -53,6 +58,7 @@
 	let showExportModal = $state(false);
 	let showAddCardsModal = $state(false);
 	let showDeleteConfirmModal = $state(false);
+	let showOwnAllModal = $state(false);
 	let importText = $state('');
 	let exportText = $state('');
 	let filterText = $state('');
@@ -203,6 +209,43 @@
 		}
 	}
 
+	/** What a physical list says about its copies (#20). */
+	async function changeBox(operation: string, change: () => Promise<string | void>) {
+		try {
+			const message = await change();
+			if (message) notify(message);
+		} catch (error) {
+			reportFailure('indexeddb', error, { operation });
+			notify(
+				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
+				'error'
+			);
+		}
+	}
+
+	const handlePhysicalChange = (physical: boolean) =>
+		changeBox('setListPhysical', async () => {
+			if (physical === isPhysical) return;
+			await setListPhysical(physical);
+			if (!physical) return m.lists_notify_now_idea();
+			const taken = store.listCards.reduce((sum, card) => sum + (card.owned ?? 0), 0);
+			return m.lists_notify_now_physical({ taken, missing: copiesToBuy });
+		});
+
+	const handleFill = () =>
+		changeBox('fillFromUnsorted', async () =>
+			m.lists_notify_filled({ count: await fillFromUnsorted() })
+		);
+
+	const handleOwnAll = () =>
+		changeBox('ownMissing', async () => {
+			showOwnAllModal = false;
+			await ownMissing();
+		});
+
+	const handleCopies = (card: any, field: 'owned' | 'proxies', by: 1 | -1) =>
+		changeBox('changeCopies', () => changeCopies(card, field, by));
+
 	async function handleCardMatchingChange(value: 'generic' | 'specific') {
 		try {
 			await updateListParams({ cardMatching: value });
@@ -237,6 +280,18 @@
 
 	let ownershipCheck = $derived(store.listOwnershipCheck);
 	let missingCount = $derived(ownershipCheck.cards.filter((r) => !r.owned).length);
+	let isPhysical = $derived(Boolean(store.currentCardList?.physical));
+	let copiesToBuy = $derived(ownershipCheck.cards.reduce((sum, { missing }) => sum + missing, 0));
+	let proxies = $derived(store.listCards.reduce((sum, card) => sum + (card.proxies ?? 0), 0));
+	let ideas = $derived(store.savedCardLists.filter((list) => !list.physical));
+
+	/** Which other boxes have this card. In a physical list only a gap raises the question. */
+	function elsewhereFor(card: any, missing: number): string[] {
+		const list = store.currentCardList;
+		if (!list || store.physicalLists.length === 0 || (isPhysical && missing === 0)) return [];
+		return listsHolding(card, list, store.physicalLists);
+	}
+
 	/** Show only what the list is short of (#48). Falls back to every card once nothing is. */
 	let missingOnly = $state(false);
 	let showingMissing = $derived(missingOnly && missingCount > 0);
@@ -432,12 +487,40 @@
 				{m.lists_delete_confirm_prefix()}
 				<strong>{store.currentCardList?.name}</strong>?
 			</p>
+			{#if isPhysical}
+				<p class="mb-1 text-sm text-slate-300">{m.lists_delete_physical_note()}</p>
+			{/if}
 			<p class="mb-6 text-sm text-slate-400">{m.common_cannot_be_undone()}</p>
 			<div class="flex justify-end gap-2">
 				<button onclick={() => (showDeleteConfirmModal = false)} class="btn btn-quiet">
 					{m.common_cancel()}
 				</button>
 				<button onclick={handleDeleteList} class="btn btn-danger">{m.common_delete()}</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Everything to buy has been bought (#20) -->
+{#if showOwnAllModal}
+	<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+		onclick={() => (showOwnAllModal = false)}
+		role="dialog"
+		aria-modal="true"
+		aria-label={m.lists_own_all_title()}
+	>
+		<div
+			class="panel w-full max-w-sm rounded-xl p-6 shadow-xl"
+			onclick={(e) => e.stopPropagation()}
+		>
+			<h2 class="mb-3 text-xl font-bold text-slate-100">{m.lists_own_all_title()}</h2>
+			<p class="mb-6 text-sm text-slate-300">{m.lists_own_all_body({ count: copiesToBuy })}</p>
+			<div class="flex justify-end gap-2">
+				<button onclick={() => (showOwnAllModal = false)} class="btn btn-quiet">
+					{m.common_cancel()}
+				</button>
+				<button onclick={handleOwnAll} class="btn btn-primary">{m.lists_own_all()}</button>
 			</div>
 		</div>
 	</div>
@@ -476,6 +559,14 @@
 	</div>
 {/if}
 
+{#snippet listOptions(lists: typeof store.savedCardLists)}
+	{#each lists as cardList, i (cardList.id ?? i)}
+		<option value={cardList.id} selected={store.currentCardListId === cardList.id}>
+			{cardList.name}
+		</option>
+	{/each}
+{/snippet}
+
 <div class="mx-auto max-w-7xl p-4">
 	<!-- Header -->
 	<div class="surface-card mb-6 p-4 sm:p-6">
@@ -494,12 +585,15 @@
 				>
 					{#if store.savedCardLists.length === 0}
 						<option value="">{m.lists_none()}</option>
+					{:else if store.physicalLists.length > 0}
+						<optgroup label={m.lists_group_physical()}>
+							{@render listOptions(store.physicalLists)}
+						</optgroup>
+						{#if ideas.length > 0}
+							<optgroup label={m.lists_group_ideas()}>{@render listOptions(ideas)}</optgroup>
+						{/if}
 					{:else}
-						{#each store.savedCardLists as cardList, i (cardList.id ?? i)}
-							<option value={cardList.id} selected={store.currentCardListId === cardList.id}>
-								{cardList.name}
-							</option>
-						{/each}
+						{@render listOptions(store.savedCardLists)}
 					{/if}
 				</select>
 				<button
@@ -642,26 +736,28 @@
 					</select>
 				</div>
 				<div class="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap md:items-center">
-					<button
-						onclick={handleAddAllToCollection}
-						disabled={store.isReadOnly || store.listCards.length === 0}
-						class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
-						title={m.lists_add_all_to_collection_title()}
-					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="18"
-							height="18"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
+					{#if !isPhysical}
+						<button
+							onclick={handleAddAllToCollection}
+							disabled={store.isReadOnly || store.listCards.length === 0}
+							class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
+							title={m.lists_add_all_to_collection_title()}
 						>
-							<path d="M5 12h14" />
-							<path d="M12 5v14" />
-						</svg>
-						{m.lists_add_all_to_collection()}
-					</button>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								width="18"
+								height="18"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+							>
+								<path d="M5 12h14" />
+								<path d="M12 5v14" />
+							</svg>
+							{m.lists_add_all_to_collection()}
+						</button>
+					{/if}
 					<button
 						onclick={() => (showAddCardsModal = true)}
 						disabled={store.dbMode === 'none'}
@@ -702,6 +798,29 @@
 		<!-- Card matching / language controls + ownership banner (above grid) -->
 		{#if store.currentCardList}
 			<div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+				<div class="flex items-center gap-2">
+					<span class="font-medium text-slate-400">{m.lists_kind_label()}</span>
+					<div class="inline-flex">
+						<button
+							onclick={() => handlePhysicalChange(false)}
+							disabled={store.dbMode === 'none'}
+							aria-pressed={!isPhysical}
+							title={m.lists_kind_idea_title()}
+							class="seg seg-l {isPhysical ? '' : 'seg-active'}"
+						>
+							{m.lists_kind_idea()}
+						</button>
+						<button
+							onclick={() => handlePhysicalChange(true)}
+							disabled={store.dbMode === 'none'}
+							aria-pressed={isPhysical}
+							title={m.lists_kind_physical_title()}
+							class="seg seg-r {isPhysical ? 'seg-active' : ''}"
+						>
+							{m.lists_kind_physical()}
+						</button>
+					</div>
+				</div>
 				<div class="flex items-center gap-2">
 					<span class="font-medium text-slate-400">{m.common_card_matching_label()}</span>
 					<div class="inline-flex">
@@ -754,27 +873,54 @@
 							data-testid="ownership-banner"
 							class="border-success-edge bg-success-surface text-success rounded-lg border px-3 py-1 text-sm"
 						>
-							{m.lists_owned_banner()}
+							{isPhysical ? m.lists_physical_complete() : m.lists_owned_banner()}
 						</div>
 					{:else}
 						<div
 							data-testid="ownership-banner"
 							class="border-warning-edge bg-warning-surface text-warning rounded-lg border px-3 py-1 text-sm"
 						>
-							{missingCount === 1
-								? m.lists_missing_banner_one({ count: missingCount })
-								: m.lists_missing_banner_other({ count: missingCount })}
+							{#if isPhysical}
+								{copiesToBuy === 1
+									? m.lists_to_buy_one({ count: copiesToBuy })
+									: m.lists_to_buy_other({ count: copiesToBuy })}
+							{:else}
+								{missingCount === 1
+									? m.lists_missing_banner_one({ count: missingCount })
+									: m.lists_missing_banner_other({ count: missingCount })}
+							{/if}
 						</div>
 						<button
 							onclick={() => (missingOnly = !missingOnly)}
 							aria-pressed={showingMissing}
 							class="btn btn-sm {showingMissing ? 'btn-primary' : 'btn-quiet'}"
 						>
-							{m.lists_missing_only()}
+							{isPhysical ? m.lists_to_buy_only() : m.lists_missing_only()}
 						</button>
 						<button onclick={handleExportMissing} class="btn btn-quiet btn-sm">
-							{m.lists_missing_as_text()}
+							{isPhysical ? m.lists_to_buy_as_text() : m.lists_missing_as_text()}
 						</button>
+						{#if store.claimable > 0}
+							<button onclick={handleFill} disabled={store.isReadOnly} class="btn btn-quiet btn-sm">
+								{m.lists_fill({ count: store.claimable })}
+							</button>
+						{/if}
+						{#if isPhysical}
+							<button
+								onclick={() => (showOwnAllModal = true)}
+								disabled={store.isReadOnly}
+								class="btn btn-quiet btn-sm"
+							>
+								{m.lists_own_all()}
+							</button>
+						{/if}
+					{/if}
+					{#if isPhysical && proxies > 0}
+						<span class="text-slate-400" data-testid="proxies">
+							{proxies === 1
+								? m.lists_proxies_one({ count: proxies })
+								: m.lists_proxies_other({ count: proxies })}
+						</span>
 					{/if}
 				{/if}
 			</div>
@@ -825,6 +971,9 @@
 							{card}
 							{owned}
 							{missing}
+							physical={isPhysical}
+							elsewhere={elsewhereFor(card, missing)}
+							onCopies={handleCopies}
 							onRemove={handleRemoveCard}
 							onAddToCollection={handleAddSingleToCollection}
 							onIncrement={handleIncrementQuantity}
