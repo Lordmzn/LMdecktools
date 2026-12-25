@@ -34,7 +34,7 @@
  * `src/lib/service-worker-client.ts` for why.
  */
 
-import { build, files, prerendered, version } from '$service-worker';
+import { base, build, files, prerendered, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
@@ -62,6 +62,13 @@ const IMMUTABLE = new Set(build);
  * with `trailingSlash = 'always'` — endpoints keep their extension instead.
  */
 const PAGES = prerendered.filter((path) => path.endsWith('/'));
+
+/**
+ * The stamp of the build that is on the server, which `NewVersionNotice.svelte`
+ * compares with the running one (#134). A stored copy would answer the question
+ * with an old deploy, so the worker leaves this file to the browser.
+ */
+const VERSION_FILE = `${base}/_app/version.json`;
 
 /**
  * Everything the app needs to boot: the hashed bundle, the static assets worth
@@ -164,6 +171,8 @@ sw.addEventListener('fetch', (event) => {
 
 	// Scryfall's API and card art. Not ours — see the header note.
 	if (url.origin !== sw.location.origin) return;
+
+	if (url.pathname === VERSION_FILE) return;
 
 	event.respondWith(respond(event, url));
 });

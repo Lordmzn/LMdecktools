@@ -251,3 +251,55 @@ test.describe('share target (#91, T2)', () => {
 		expect(new URL(result.url).pathname).toBe(action);
 	});
 });
+
+test.describe('new version notice (#134)', () => {
+	/** What the page sees when iOS or the person brings it back to the screen. */
+	async function comeBack(page: import('@playwright/test').Page) {
+		await page.locator('html[data-started]').waitFor();
+		const asked = page.waitForEvent('requestfinished', (r) => r.url().endsWith('/version.json'));
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await asked;
+	}
+
+	test('appears once the site has another version, and reloads only when pressed', async ({
+		page
+	}) => {
+		await page.goto('./');
+		await activeWorker(page);
+		const notice = page.getByTestId('new-version');
+
+		await comeBack(page);
+		await expect(notice).toBeHidden();
+
+		await page.route('**/_app/version.json', (route) =>
+			route.fulfill({ json: { version: 'the next deploy' } })
+		);
+		await page.evaluate(() => ((window as unknown as { old: boolean }).old = true));
+		await comeBack(page);
+		await expect(notice).toBeVisible();
+		expect(await page.evaluate(() => 'old' in window)).toBe(true);
+
+		await notice.getByRole('button', { name: 'New version, tap to refresh' }).click();
+		await expect.poll(() => page.evaluate(() => 'old' in window).catch(() => true)).toBe(false);
+		await expect(notice).toBeHidden();
+	});
+
+	test('the worker keeps no copy of the version, and offline says nothing', async ({
+		page,
+		context
+	}) => {
+		await page.goto('./');
+		await activeWorker(page);
+		// The second load is one the worker answers for.
+		await page.reload();
+		await comeBack(page);
+		expect(await shellCache(page)).not.toContain(`${BASE}/_app/version.json`);
+
+		await context.setOffline(true);
+		const failed = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/version.json'));
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await failed;
+		await expect(page.getByTestId('new-version')).toBeHidden();
+		await context.setOffline(false);
+	});
+});

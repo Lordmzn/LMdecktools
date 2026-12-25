@@ -16502,3 +16502,25 @@ export const disputes_own_all = (params , options = {}) => {
 	}[options.languageTag ?? languageTag()](params)
 }
 
+
+
+/**
+ * This message has been compiled by [inlang paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs).
+ *
+ * - Don't edit the message's code. Use [Sherlock (VS Code extension)](https://inlang.com/m/r7kp499g/app-inlang-ideExtension),
+ *   the [web editor](https://inlang.com/m/tdozzpar/app-inlang-finkLocalizationEditor) instead, or edit the translation files manually.
+ * 
+ * - The params are NonNullable<unknown> because the inlang SDK does not provide information on the type of a param (yet).
+ * 
+ * @param {{}} params
+ * @param {{ languageTag?: "en" | "it-it" }} options
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const new_version_refresh = (params = {}, options = {}) => {
+	return {
+		en: en.new_version_refresh,
+		"it-it": it_it.new_version_refresh
+	}[options.languageTag ?? languageTag()]()
+}
+

@@ -165,7 +165,7 @@ _Designed in `docs/durability-convergence-transport.md` §2. The premise: no sto
 - **[planned]** As a visitor opening the site in an iOS browser tab, I want to be shown how to install it before I enter any data, so that I never type a collection into a container that the installed app cannot see. _(Storage on iOS is isolated per Home Screen icon and per browser; data entered in the tab is invisible from the icon, which is indistinguishable from data loss.)_
 - **[planned]** As a curious visitor arriving from a link, I want to explore the whole app before installing anything, so that I can decide whether I want it — with a permanent banner telling me nothing I do here is being saved. _(Preview mode runs against an in-memory store; nothing is written to the browser's container at all, so there is no wrong place for data to be stranded in.)_
 - **[planned]** As a user following install instructions, I want to be told that adding a second icon for the same site creates a third, empty copy of the app, so that I do not do it by accident.
-- **[planned]** As a user who keeps the app open, I want a small notice when a newer version is out, so that I can refresh when it suits me instead of running an old version without knowing. _(#134 — the web app only, checked when it comes back to the screen. It never reloads by itself, and the desktop app has its own "Check for updates".)_
+- **[done]** As a user who keeps the app open, I want a small notice when a newer version is out, so that I can refresh when it suits me instead of running an old version without knowing. _(#134 — the web app only, checked when it comes back to the screen. It never reloads by itself, and the desktop app has its own "Check for updates".)_
 
 ## Moving Data Between My Devices
 

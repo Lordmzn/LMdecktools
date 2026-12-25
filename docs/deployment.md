@@ -138,25 +138,26 @@ unaffected — the worker ignores cross-origin requests entirely, and its
 (a second `webServer` in `playwright.config.ts`, on port 4174), for the same
 reason registration is manual: none of this exists in dev.
 
-### Noticing a new version (planned, #134)
+### Noticing a new version
 
 A fresh launch with a connection loads the newest version, because HTML is
 network-first. An installed app that iOS brings back from the background, or a
-tab left open, keeps the version it started with, and nothing on screen says so.
+tab left open, keeps the version it started with. `NewVersionNotice.svelte` says
+so: "New version, tap to refresh" (#134).
 
-The plan is a "New version, tap to refresh" notice, checked when the app comes
-back to the screen. Every build already publishes its stamp at
-`_app/version.json`, and `updated.check()` from `$app/state` compares it with
-the running build. What it has to respect:
+It asks when the app comes back to the screen. Every build publishes its stamp at
+`_app/version.json`, and `updated.check()` from `$app/state` compares it with the
+running build. What it has to respect:
 
 - **The person reloads, never the app**, and a pending linked-file write goes
-  out first.
+  out first (`finishSaving()`).
 - **No notice in preview mode.** Its database is in memory, so a reload would
   erase it.
+- **The worker never answers for `version.json`.** A stored copy would describe
+  an old deploy. Offline the check fails, and nothing is shown.
 - **`version.json` can land before the HTML** (see Caching below), so a tap in
-  the middle of a deploy can load the old page once more.
-- **The worker keeps a copy of `version.json`** and answers with it offline. The
-  check should skip that copy.
+  the middle of a deploy can load the old page once more. The notice then comes
+  back the next time.
 - **Still no `skipWaiting()`.** A reload gets the new pages through the old
   worker.
 

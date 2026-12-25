@@ -56,6 +56,10 @@ ErrorDocument 404 /decktools/404.html
 	<Files "service-worker.js">
 		Header set Cache-Control "public, max-age=0, must-revalidate"
 	</Files>
+	# The stamp of the current build, which an open app asks for (#134).
+	<Files "version.json">
+		Header set Cache-Control "public, max-age=0, must-revalidate"
+	</Files>
 	<Files "manifest.webmanifest">
 		Header set Cache-Control "public, max-age=0, must-revalidate"
 	</Files>

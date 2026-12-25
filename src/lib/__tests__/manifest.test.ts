@@ -138,4 +138,10 @@ describe('service worker deployment rules', () => {
 		expect(override).toBeGreaterThan(immutable);
 		expect(text.slice(override)).toContain('must-revalidate');
 	});
+
+	it('has the version stamp asked for again every time (#134)', () => {
+		expect(htaccess()).toMatch(
+			/<Files "version\.json">\s+Header set Cache-Control "[^"]*max-age=0/
+		);
+	});
 });
