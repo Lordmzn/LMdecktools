@@ -138,6 +138,31 @@ unaffected — the worker ignores cross-origin requests entirely, and its
 (a second `webServer` in `playwright.config.ts`, on port 4174), for the same
 reason registration is manual: none of this exists in dev.
 
+### Noticing a new version (planned, #134)
+
+A fresh launch with a connection loads the newest version, because HTML is
+network-first. An installed app that iOS brings back from the background, or a
+tab left open, keeps the version it started with, and nothing on screen says so.
+
+The plan is a "New version, tap to refresh" notice, checked when the app comes
+back to the screen. Every build already publishes its stamp at
+`_app/version.json`, and `updated.check()` from `$app/state` compares it with
+the running build. What it has to respect:
+
+- **The person reloads, never the app**, and a pending linked-file write goes
+  out first.
+- **No notice in preview mode.** Its database is in memory, so a reload would
+  erase it.
+- **`version.json` can land before the HTML** (see Caching below), so a tap in
+  the middle of a deploy can load the old page once more.
+- **The worker keeps a copy of `version.json`** and answers with it offline. The
+  check should skip that copy.
+- **Still no `skipWaiting()`.** A reload gets the new pages through the old
+  worker.
+
+The desktop app is not part of this: it carries its own files and has "Check for
+updates" (see Desktop releases).
+
 ## App icons
 
 `static/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and
