@@ -11,7 +11,7 @@ How LM Deck Tools gets from `pnpm run build` onto the public web (#25).
 | Transport | FTPS, explicit TLS, port 21 — `ftp.lordmzn.it` |
 | FTP user | `lordmzn.it` — **one account for the whole domain** |
 | Upload target | `/htdocs/decktools/` |
-| Build output | `build/` — ~1 MB across ~60 files, against 200 MB of quota |
+| Build output | `build/` — ~2 MB across ~95 files, against 200 MB of quota |
 | DNS | nothing to do — `www.lordmzn.it` already resolves |
 
 The FTP account's home contains `/.htaccess`, `/cgi-bin/`, `/conf/` and
@@ -128,8 +128,8 @@ fires on the dev server, where the precache lists are empty — a live fetch
 handler caching nothing, inside a Playwright suite that runs on `pnpm dev`.
 
 The Android `share_target` entry needs the worker's fetch handler, which is why
-this issue built one; the manifest entry and the receiving route land with the
-rest of the file transports in #91. The existing decision to cache card images
+#89 built one; the manifest entry and the receiving route came with the rest of
+the file transports in #91. The existing decision to cache card images
 through `caches.open()` *without* a worker (`project-vision.md` §4.1) is
 unaffected — the worker ignores cross-origin requests entirely, and its
 `activate` sweep is prefix-scoped so it cannot delete `lm-decktools-images`.
@@ -206,8 +206,7 @@ means the new files sit unused for a moment.
 
 ## Manual deploy
 
-The first deploy should be manual, and any deploy can be. Validate the real host
-before automating anything.
+Deploys are automated (see below), and any deploy can still be done by hand.
 
 ```bash
 pnpm run build
@@ -215,11 +214,10 @@ pnpm run build
 ```
 
 No panel step creates this folder — it is an ordinary directory inside the main
-site, so the first upload brings it into existence. One thing left to confirm
-before the first automated run, since a push to `master` now triggers one:
+site, so the first upload brings it into existence.
 
-- **FTP is not IP-restricted.** GitHub Actions runners have rotating egress IPs;
-  an allowlist on the account makes the job fail unpredictably.
+**FTP must not be IP-restricted.** GitHub Actions runners have rotating egress IPs;
+an allowlist on the account makes the job fail unpredictably.
 
 Verify afterwards:
 

@@ -1668,7 +1668,7 @@ async function openSession(): Promise<void> {
  *
  * `fake-indexeddb` is a complete `IDBFactory` that keeps everything in the
  * heap, so this is the real storage layer — the same `openDatabase()`, the same
- * v5 upgrade, the same transactions — over memory that dies with the tab. That
+ * upgrades, the same transactions — over memory that dies with the tab. That
  * is deliberate: a hand-written preview store would be a second code path
  * through the app and would drift out of parity with the first.
  *

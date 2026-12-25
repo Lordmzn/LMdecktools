@@ -37,31 +37,31 @@ Three commitments follow, and they are product requirements rather than implemen
 
 ## 3. The MVP: Executing on the Core Principles
 
-The current, working version of LM Deck Tools is a direct result of executing on these principles. The features implemented, as detailed in the `user-stories.md` and `wireframes.md`, were carefully selected to deliver a complete and valuable experience within the defined constraints.
+The first working version of LM Deck Tools was a direct result of executing on these principles. Its features, as detailed in the `user-stories.md` and `wireframes.md`, were carefully selected to deliver a complete and valuable experience within the defined constraints.
 
 ### How the Current Features Align with the Vision:
 
-- **Database Management (`.ydelta` files):** The features for creating, loading, backing up, and restoring the local database are the direct implementation of the **User-Controlled Data** principle. The "DB Selection Modal" is the gateway to this user-centric workflow — the In-browser DB tab handles manual backup and restore, and the File DB tab handles auto-save linking. An auto-load preference remembers the user's choice to connect the local DB, so subsequent visits skip the modal entirely.
+- **Database Management (`.ydelta` files):** The features for creating, loading, backing up, and restoring the local database are the direct implementation of the **User-Controlled Data** principle. The "DB Selection Modal" is the gateway to this user-centric workflow — the In-browser DB tab handles manual backup and restore, and the File DB tab handles auto-save linking. The desktop app has a folder in place of both (§4.5). An auto-load preference remembers the user's choice to connect the local DB, so subsequent visits skip the modal entirely.
 - **No User Accounts:** The absence of a login or signup process is a deliberate design choice that directly enforces the **Absolute Privacy** and **Zero Backend** principles.
 - **Scryfall API for Card Search:** By leveraging the excellent and free Scryfall API, the application provides comprehensive card data without needing to host and maintain a massive card database. This is a key part of the **Zero Cost** principle.
 - **Collection & Card List Management:** These core features are implemented to work entirely client-side, proving that a rich user experience is possible without a backend. State management is handled locally, reinforcing the **Privacy** principle.
 - **CSV and Text Export:** These features further empower the user by providing simple, universally compatible ways to get their data out of the app, reinforcing the **User-Controlled Data** principle.
 
-## 4. Future Roadmap
+## 4. Beyond the MVP
 
-The planned and experimental features below continue to align with the core principles.
+Everything in this section is built. The web app is live; the desktop app has not been released yet (#125). What is still open is in the GitHub issues: buy links (#48), an optional native capture app (#19), and shrinking a document that has grown with its history, which has no issue and is a design in `durability-convergence-transport.md` C4.
 
-### 4.1 Near-term
+### 4.1 First additions
 
 - **[done] Database backup and restore:** The In-browser DB tab in the DB modal lets users download a full `.ydelta` copy and restore from one, in any browser and with or without a database already loaded (#42). This is the other half of the data ownership story, allowing users to safeguard and recover their data without needing a cloud sync. Restoring is destructive, so the file is validated before anything is cleared: one that another app wrote, or that would erase the database and put nothing back, is refused with an error and no write (#52).
 - **[done] Compare two card lists:** This is a valuable feature that can be built entirely on the client-side, adding utility without compromising the core principles.
 - **[done] Cache card images with the browser Cache API:** After their first load, Scryfall card images are stored in the browser's native Cache storage (`caches.open()`) and served locally on every subsequent visit. This reduces Scryfall API traffic, speeds up the UI, and keeps images available across sessions — all without a service worker, a server, or any extra dependency. Cache size is reported in the DB modal and the user can clear it on demand. Fully aligned with Zero Cost, Zero Backend, and Absolute Privacy.
 
-  Two later corrections attach to this. The decision to cache **without** a service worker stands, and the app now registers a minimal one anyway (§4.4) — for installability — with the two coexisting: the worker returns without responding to any cross-origin request, so the image cache keeps exactly one owner, and its cleanup is scoped by cache-name prefix so it cannot delete `lm-decktools-images`. And "keeps images available across sessions" is false on WebKit past a week: Safari's tracking prevention deletes all script-writable storage, the Cache API included, after 7 days without interaction. On that platform the image cache is a session-scale optimisation, not durable storage.
+  Two later corrections attach to this. The decision to cache **without** a service worker stands, and the app registers a minimal one anyway (§4.4) — for installability — with the two coexisting: the worker returns without responding to any cross-origin request, so the image cache keeps exactly one owner, and its cleanup is scoped by cache-name prefix so it cannot delete `lm-decktools-images`. And "keeps images available across sessions" is false on WebKit past a week: Safari's tracking prevention deletes all script-writable storage, the Cache API included, after 7 days without interaction. On that platform the image cache is a session-scale optimisation, not durable storage.
 
 ### 4.2 File-Based Sync ("Bring Your Own Cloud") — Implemented
 
-The [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API) (`showSaveFilePicker` / `createWritable`) enables a browser app to hold a persistent, writable handle to a file the user has explicitly chosen via the OS file picker. LM Deck Tools uses this to implement silent auto-save: every state change writes the current `.ydelta` snapshot to the linked file without user intervention.
+The [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API) (`showSaveFilePicker` / `createWritable`) enables a browser app to hold a persistent, writable handle to a file the user has explicitly chosen via the OS file picker. LM Deck Tools uses this to implement silent auto-save: every state change writes the current `.ydelta` snapshot to the linked file without user intervention. The desktop app does not use it, because it keeps its own folder (§4.5).
 
 This approach aligns squarely with all three core principles:
 
@@ -94,7 +94,7 @@ One QR scan connects a phone, or any other browser, to the desktop app for good.
 
 Storage on a phone is not durable, and installation is what changes that. This is a storage decision, not an app-store ambition.
 
-`navigator.storage.persist()` is requested on every load and reported in the DB modal, but it only defends against eviction under disk pressure. The threat that actually destroys collections is WebKit's tracking prevention, which deletes **all** script-writable storage — IndexedDB and the image cache alike — after 7 days without interaction. Seven days between sessions is an ordinary rhythm for a deck tool. A Home Screen web app sits outside Safari with its own days-of-use counter, and Apple documents its first-party data as not expected to be deleted, so installing converts that timer into indefinite storage. A manifest and a minimal service worker buy this; on Android the same manifest also makes the app a destination in the OS share sheet. **All shipped** — the manifest, the worker, and now the share-sheet's receiving half too (#91): a `share_target` entry, a POST intercept that stashes the file and redirects, and a receiving route that runs it through the same merge-vs-union preview as every other import path. None of it contacts anything: §5.5 gains no row.
+`navigator.storage.persist()` is requested when the database opens, unless the browser has already granted it, and the answer is shown in the DB modal, but it only defends against eviction under disk pressure. The threat that actually destroys collections is WebKit's tracking prevention, which deletes **all** script-writable storage — IndexedDB and the image cache alike — after 7 days without interaction. Seven days between sessions is an ordinary rhythm for a deck tool. A Home Screen web app sits outside Safari with its own days-of-use counter, and Apple documents its first-party data as not expected to be deleted, so installing converts that timer into indefinite storage. A manifest and a minimal service worker buy this; on Android the same manifest also makes the app a destination in the OS share sheet. **All shipped** — the manifest, the worker, and now the share-sheet's receiving half too (#91): a `share_target` entry, a POST intercept that stashes the file and redirects, and a receiving route that runs it through the same merge-vs-union preview as every other import path. None of it contacts anything: §5.5 gains no row.
 
 **iOS gets a different app until it is installed.** Storage there is isolated three ways: Safari has one container, each Home Screen icon has its own, and nothing crosses between them. Data entered in a Safari tab is invisible from the installed icon, which is indistinguishable from data loss. So the app detects the context and, in an iOS browser tab, shows an install wall over a **preview mode** — the whole UI running against an in-memory store that never writes to IndexedDB. A visitor from a forum link can still look around; nothing can be stranded in the wrong container, because nothing is written to it. The trap is removed by construction rather than by prompt timing.
 
@@ -103,6 +103,8 @@ Storage on a phone is not durable, and installation is what changes that. This i
 The full design is in [`desktop-app.md`](desktop-app.md), tracked in #126.
 
 Phones are replicas: expendable, syncing on contact, made safe by redundancy rather than by durability. What redundancy needs is something durable to be redundant *with*, and that is a desktop build (Tauri wrapping the existing SvelteKit output).
+
+It is built, for Mac and Windows, and not released yet: the update key and a try on real computers are still missing (#125).
 
 The strongest argument for it is not the filesystem API or the absence of an eviction regime, though it has both. It is that **the data becomes real files in the user's real filesystem, which their existing backup already covers** — Time Machine, File History, Backblaze, a NAS, rsync. IndexedDB is covered by none of those in restorable form. This is the same move Delta Chat makes with email infrastructure, applied to storage: parasitise infrastructure the user already owns and pays for, rather than building or renting any.
 
@@ -162,22 +164,24 @@ Absolute Privacy is a claim about *where data goes*, so the set of hosts this ap
 
 | Host | When | What is sent |
 | --- | --- | --- |
-| `api.scryfall.com` | Card search, batch lookup by name/ID | The search text or card names/IDs being resolved |
-| `cards.scryfall.io` | Card images (first load only; cached thereafter) | The image URL |
+| `api.scryfall.com` | Card search, resolving an import, and "Update prices". Also by itself, when a stored card has no picture or type on this device: after loading, after a sync, or after an import | The search text, or the names or IDs of the cards being looked up |
+| `cards.scryfall.io` | Whenever a card's picture is shown for the first time (cached thereafter) | The image URL |
 | `archidekt.com/api` | Only when the user pastes an Archidekt deck URL and confirms the import | The deck ID in that URL |
 | `github.com` | Only when the user selects entries on /diagnostics and confirms "Open GitHub issue" | The selected error entries, shown verbatim in a preview first — a new tab opens on GitHub's issue form, which the user can still edit or abandon |
 | `github.com` and the hosts it sends downloads from (`*.githubusercontent.com`) | Desktop app only, when the user presses "Check for updates", and again when they accept the download (#125) | Nothing beyond the request itself |
 
-Collection contents, card lists, and the linked file are never transmitted to any of them — a card name leaves the device only because resolving it is the whole point of the request. No analytics, no automatic error reporting, no fonts or scripts from a CDN: the build is fully self-hosted and static. The error journal behind /diagnostics (#30) is written to local IndexedDB and stays there; reporting one is a navigation the user initiates, having read exactly what it carries, not a background upload.
+Quantities, card lists and the linked file are never transmitted to any of them. A card's name or ID is, because resolving it is the whole point of the request. This means Scryfall can see which cards a device looks up, though not how many copies there are or which list they are in. On a device that has just synced or restored a collection, that is every card in it. No analytics, no automatic error reporting, no fonts or scripts from a CDN: the build is fully self-hosted and static. The error journal behind /diagnostics (#30) is written to local IndexedDB and stays there; reporting one is a navigation the user initiates, having read exactly what it carries, not a background upload.
 
 Recent card searches are kept in local IndexedDB too (#81), as the last 50 queries that found something. They are in neither the backup file nor the synced document, they go when the user erases their data, and the search box that lists them can clear them.
 
-**Two features move collection data off the device without adding a host, and both belong in this section rather than in a footnote — one shipped (#91), one still planned.**
+The web app also asks its own site which version is current, when it comes back to the screen (#134), as any page load does. It sends nothing about the user.
+
+**Two features move collection data off the device without adding a host, and both belong in this section rather than in a footnote. Both have shipped (#11, #91).**
 
 *Peer sync (§4.3)* contacts nothing outside the local network. No signaling server is needed, the app ships with no STUN or TURN configured, and both peers connect over the local network via host candidates. If a network cannot carry a direct connection, the sync fails and says so — it does not fall back to a relay. That is why this table gains no row for it, and adding one later would mean the design changed.
 
 *Share and file exchange (§4.2, shipped)* hands the user's document to the operating system — `navigator.share()`, AirDrop, Mail, Save to Files, or a file the user places in a cloud folder themselves. No host is contacted by the app, but this is the first path by which collection data deliberately leaves the device, so it is named here rather than covered by the sentence above. It is user-initiated in the same sense the existing export is: nothing moves without a gesture, and the user chooses the destination. Where the data goes afterwards is the user's cloud provider's business and outside this app's control — which is the point of "Bring Your Own Cloud", and worth being explicit about rather than implying the file stays local by nature.
 
-One honest footnote, since "no server" invites a stronger reading than is true: the site is *served* from a static host (see `docs/deployment.md`), and that host's web server writes ordinary access logs — visitor IP, requested path — as every web server does. That is infrastructure logging outside the app's control, not collection by LM Deck Tools, and nothing about it puts collection data, card lists, or the linked file anywhere but the device. No analytics, no cookies, no third-party scripts are added on top of it.
+One honest footnote, since "no server" invites a stronger reading than is true: the site is *served* from a static host (see `docs/deployment.md`), and that host's web server writes ordinary access logs — visitor IP, requested path — as every web server does. That is infrastructure logging outside the app's control, not collection by LM Deck Tools, and nothing about it puts collection data, card lists, or the linked file anywhere but the device. No analytics and no third-party scripts are added on top of it, and the one cookie holds the chosen language.
 
-Adding a host to this table is a deliberate decision, not an implementation detail. Anything that would fetch in the background, rather than in direct response to a user action, does not belong here at all.
+Adding a host to this table is a deliberate decision, not an implementation detail. The only background requests to another host are the Scryfall lookups in the first two rows, which fill in cards the user already has. Nothing else that would fetch by itself, rather than in direct response to a user action, belongs here.

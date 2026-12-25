@@ -52,7 +52,7 @@ const MANIFEST = {
 	// Android truncates the launcher label around 12 characters.
 	short_name: 'Deck Tools',
 	description:
-		'Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your device — no accounts, no servers, no middlemen.',
+		'Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your own devices — no accounts, no servers, no middlemen.',
 	lang: 'en',
 	dir: 'ltr',
 

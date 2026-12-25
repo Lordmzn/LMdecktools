@@ -343,7 +343,7 @@ export const footer_scryfall_api_terms = () => `API terms`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const footer_privacy = () => `This app runs entirely in your browser. No personal data is collected, transmitted, or stored on any server. All data (decks, collection, cached images) is stored locally via IndexedDB and the Cache API. No cookies are used. No analytics are present.`
+export const footer_privacy = () => `This app runs entirely on your device, and your decks, your collection and cached card images are stored there. We never receive them: there is no server, no account and no analytics. Card data and images come from Scryfall. The only cookie holds your language.`
 
 
 /**
@@ -375,7 +375,7 @@ export const home_meta_title = () => `LM Deck Tools — Chart Your Own Course`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_meta_description = () => `Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your device — no accounts, no servers, no middlemen.`
+export const home_meta_description = () => `Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your own devices — no accounts, no servers, no middlemen.`
 
 
 /**
@@ -407,7 +407,7 @@ export const home_hero_title_line2 = () => `Course`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_hero_subtitle = () => `Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your device — no accounts, no servers, no middlemen.`
+export const home_hero_subtitle = () => `Manage your Magic: The Gathering card lists and collection. Every plank of data stays on your own devices — no accounts, no servers, no middlemen.`
 
 
 /**
@@ -503,7 +503,7 @@ export const home_feature_portability_title = () => `Import & Export`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_feature_portability_body = () => `Move data freely. Plain text in, plain text out. Share lists with your crew or stash a backup — your treasure, your rules.`
+export const home_feature_portability_body = () => `Move data freely. Decks and collection out as text, the collection as CSV too, or everything in one full copy — your treasure, your rules.`
 
 
 /**
@@ -583,7 +583,7 @@ export const home_step4_title = () => `Share Freely`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_step4_body = () => `Export plain text to share, trade, or backup your data.`
+export const home_step4_body = () => `Export plain text to share or trade, and save a full copy as a backup.`
 
 
 /**
@@ -615,7 +615,7 @@ export const home_compact_lead_strong = () => `transparency in every process, no
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_article_1_title = () => `Your data never leaves your device.`
+export const home_article_1_title = () => `Your data stays on your own devices.`
 
 
 /**
@@ -687,7 +687,7 @@ export const collection_meta_title = () => `My Collection · LM Deck Tools`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const collection_meta_description = () => `Log every Magic: The Gathering card you own, search Scryfall for new ones, and keep quantities straight. Your hold is stored on your own device.`
+export const collection_meta_description = () => `Log every Magic: The Gathering card you own, search Scryfall for new ones, and keep quantities straight. Your hold is stored on your own devices.`
 
 
 /**
@@ -1599,7 +1599,7 @@ export const lists_meta_title = () => `Card Lists · LM Deck Tools`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const lists_meta_description = () => `Build, import and export Magic: The Gathering decks and card lists. Every chart you draw stays in your browser — no account, no server.`
+export const lists_meta_description = () => `Build, import and export Magic: The Gathering decks and card lists. Every chart you draw stays on your own devices — no account, no server.`
 
 
 /**
@@ -1978,14 +1978,6 @@ export const merge_preview_error = () => `The linked file could not be read.`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const merge_preview_unchanged = () => `This file holds nothing your database is missing. There is nothing to merge.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const merge_preview_additive = () => `Nothing will be removed. Cards you hold and the file does not stay where they are.`
 
 
 /**
@@ -2969,7 +2961,7 @@ export const db_restore_replaces = () => `replaces`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_restore_body_suffix = () => `everything currently stored — to fold a file into what you already have instead, link it under File DB.`
+export const db_restore_body_suffix = () => `everything currently stored — to add a file to what you already have instead, use “Read other devices' files” below.`
 
 
 /**
@@ -3876,7 +3868,7 @@ export const db_create_confirm_strong = () => `permanently delete`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_create_confirm_suffix = () => `all your current data — card lists, collection, and settings.`
+export const db_create_confirm_suffix = () => `everything stored here — card lists, collection, saved versions, search history and connected devices.`
 
 
 /**
@@ -4044,7 +4036,7 @@ export const import_url_archidekt_status = (params) => `Archidekt API returned $
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const import_url_moxfield = () => `Moxfield deck URLs cannot be imported: Moxfield has no public API. In Moxfield, use "Export" to download the deck as a text file, then import it from the File tab (or paste it into the Text tab).`
+export const import_url_moxfield = () => `Moxfield deck URLs cannot be imported: Moxfield has no public API. In Moxfield, use "Export" to download the deck as a text file, then import it from the File tab (or paste it into the Paste tab).`
 
 
 /**
@@ -4052,7 +4044,7 @@ export const import_url_moxfield = () => `Moxfield deck URLs cannot be imported:
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const import_url_unsupported = () => `Unsupported URL. Only Archidekt deck URLs can be imported. Any other deck site: export the deck as a text file and use the File or Text tab.`
+export const import_url_unsupported = () => `Unsupported URL. Only Archidekt deck URLs can be imported. Any other deck site: export the deck as a text file and use the File or Paste tab.`
 
 
 /**
@@ -4148,7 +4140,7 @@ export const error_not_found_title = () => `This port isn't on the map`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const error_not_found_body = () => `The address you followed doesn't lead anywhere in this app. Nothing was lost — your lists and collection live in your browser, untouched.`
+export const error_not_found_body = () => `The address you followed doesn't lead anywhere in this app. Nothing was lost — your lists and collection live on your device, untouched.`
 
 
 /**
@@ -4164,7 +4156,7 @@ export const error_generic_title = () => `Something ran aground`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const error_generic_body = () => `The app hit an error it couldn't recover from. Your lists and collection are stored in your browser and were not affected.`
+export const error_generic_body = () => `The app hit an error it couldn't recover from. Your lists and collection are stored on your device and were not affected.`
 
 
 /**
@@ -4309,6 +4301,14 @@ export const format_newer_title = () => `The app needs an update`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const format_newer_body = () => `Your decks and collection were saved by a newer version. They are untouched. Reload to get it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_body_desktop = () => `Your decks and collection were saved by a newer version. They are untouched. “Check for updates” at the bottom of the page gets it.`
 
 
 /**
@@ -5636,7 +5636,7 @@ export const desktop_point_sync = () => `It syncs with your phone over your own 
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const desktop_point_versions = () => `It keeps every version you save of a deck.`
+export const desktop_point_versions = () => `It keeps every version you save of your decks and collection.`
 
 
 /**

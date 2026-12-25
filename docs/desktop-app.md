@@ -4,7 +4,7 @@
 with its half is live. [What real devices showed](#what-real-devices-showed) lists what
 has been tried and what has not. Tracked in
 [#126](https://github.com/Lordmzn/LMdecktools/issues/126), with one issue per
-piece of work. Parts marked _proposed_ are not final.
+piece of work.
 
 This document wins where it differs from the older ones. See
 [What this changes](#what-this-changes-in-the-older-documents).
@@ -23,7 +23,7 @@ about real clashes.
 | Hidden git on the desktop | Keeps the saved versions, and nothing else |
 | Phone web app | Views and edits everything, saves versions, and syncs when it meets the desktop |
 
-The first release is for two people, one on a Mac and one on Windows. Each has a
+The first release will be for two people, one on a Mac and one on Windows. Each has a
 separate collection. Sync connects one person's own devices; anything another
 person sends is imported, never synced.
 
@@ -207,8 +207,10 @@ Each card takes one line, so a file reads like a decklist. Lines in a deck file
 also name the section:
 
 ```json
-{"count": 4, "name": "Lightning Bolt", "set": "lea", "number": "161", "foil": false, "section": "main"}
+{"count": 4, "name": "Lightning Bolt", "set": "lea", "number": "161", "foil": false, "lang": "en", "section": "main", "id": "…"}
 ```
+
+The `id` is Scryfall's, and the app fills it in.
 
 In a physical list a line also says `"owned"`, and the file starts with
 `"physical": true` (#20). `Collection.json` has every owned card, wherever it is.
@@ -270,22 +272,22 @@ This fits the rule against background requests in `project-vision.md` §5.5. Its
 table of contacted hosts has an entry for it. That host sees an internet address, but
 no deck data. How a release is made is in `deployment.md`.
 
-## Data format: what to break now (#121)
+## Data format (#121)
 
-Breaking the format is cheap today and expensive once a second person has data in
-it. Two changes go in before the first release:
+Breaking the format was cheap before a second person had data in it. Two changes went
+in for that reason, as format 3:
 
-| Today | First release | Why now |
+| Before | Now | Why then |
 | --- | --- | --- |
 | A printing has one entry in the collection, with one foil mark | Foil and non-foil copies are separate entries | It changes how every collection entry is identified |
 | A deck is one flat list, and importing drops the sideboard label | Each card in a deck belongs to a section: main, sideboard or commander | It changes how every deck entry is identified, and lost labels cannot be recovered later |
 
-Five _proposed_ rules keep later changes safe:
+Five rules keep later changes safe:
 
 1. Every file, saved version and sync message states its format number.
 2. An app that meets a newer format changes nothing and asks for an update. The
-   phone web app updates itself and the desktop waits for the button, so the two
-   will differ at times. Sync pauses until they match.
+   phone web app updates when it is opened or refreshed and the desktop waits for
+   the button, so the two will differ at times. Sync pauses until they match.
 3. An app that meets an older format makes a safety copy first, then converts it.
 4. Later formats add fields. They never reuse an old name for a new meaning.
 5. Sample files from every released format stay in the automatic tests, so a
@@ -347,7 +349,8 @@ source code on a Mac and the live web app on an iPhone's Home Screen.
 
 ## What this changes in the older documents
 
-The older text stays until the matching issue ships and rewrites it.
+These have shipped. The older documents keep their reasoning, with a note at each
+place that changed.
 
 | Older design | Now | Where the older text is |
 | --- | --- | --- |
@@ -355,7 +358,7 @@ The older text stays until the matching issue ships and rewrites it.
 | A scan every session | Pairing is remembered | `durability-convergence-transport.md` T1 and M4, `project-vision.md` §4.3 |
 | A single Yjs file on the desktop | Readable JSON files next to the sync data | `durability-convergence-transport.md` S1 and M5 |
 | Exports, linked files and files read from other devices count as copies | Once a device has synced, only devices count. A file that was imported never does | `durability-convergence-transport.md` D1 |
-| Breaking changes are free while nobody else uses the app | The format changes once more, then has to survive every update | `durability-convergence-transport.md`, governing constraint |
+| Breaking changes are free while nobody else uses the app | The format has to survive every update | `durability-convergence-transport.md`, governing constraint |
 | Not covered | Saved versions and the update button are new | |
 
 ## Why git keeps versions but does not merge

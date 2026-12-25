@@ -10,7 +10,7 @@
  *
  * `deviceId` is stable per device, forever, and is not the `Y.Doc` `clientID`
  * (`ydoc.ts`), which stays random per session — two identities with different
- * lifetimes, kept deliberately apart. It is what T3 (#91) will later use as a
+ * lifetimes, kept deliberately apart. It is what T3 (#91) uses as a
  * filename.
  *
  * The registry itself never stores "this device" — that entry is synthesized
@@ -25,7 +25,7 @@ import { getMetadata, putMetadata } from './db';
 const DEVICE_ID_KEY = 'deviceId';
 const COPY_REGISTRY_KEY = 'copyRegistry';
 
-/** `peer` is defined for M4 (#11) forward-compat; nothing populates it yet. */
+/** `peer` is never written: synced devices are counted from the document instead (#124). */
 export type CopyKind = 'linked-file' | 'export' | 'peer';
 
 export interface CopyEntry {
