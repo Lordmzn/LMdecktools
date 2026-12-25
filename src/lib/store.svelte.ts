@@ -2003,6 +2003,15 @@ export async function saveNow(): Promise<void> {
 	await performWrite(linkedHandle);
 }
 
+/**
+ * Write out what the linked-file autosave is still holding back, before the page
+ * reloads (#134). A failed write does not throw: the browser's own copy already
+ * has the change.
+ */
+export async function finishSaving(): Promise<void> {
+	if (store.linkedFileWriting) await saveNow();
+}
+
 async function handleExternalChange(): Promise<void> {
 	if (linkedHandle && (await refuseNewerFile(linkedHandle))) return;
 	store.linkedFileExternalChange = true;

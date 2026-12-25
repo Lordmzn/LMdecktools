@@ -21,7 +21,8 @@ vi.mock('../linked-file', async (importOriginal) => {
 	};
 });
 
-const { initDB, linkFile, saveNow, unlinkFile, closeDB, store } = await import('../store.svelte');
+const { initDB, linkFile, saveNow, finishSaving, createListFromCards, unlinkFile, closeDB, store } =
+	await import('../store.svelte');
 
 type WritableMock = {
 	write: ReturnType<typeof vi.fn>;
@@ -77,6 +78,21 @@ describe('linked file write status', () => {
 		expect(store.linkedFileWriting).toBe(false);
 		expect(store.linkedFileLastSaved).toBeTypeOf('number');
 		expect(store.linkedFileError).toBeNull();
+	});
+
+	it('writes a change the autosave is still holding back before a reload (#134)', async () => {
+		const createWritable = vi.fn().mockResolvedValue(workingWritable());
+		await link(createWritable);
+		createWritable.mockClear();
+
+		await finishSaving();
+		expect(createWritable).not.toHaveBeenCalled();
+
+		await createListFromCards('Burn', []);
+		expect(createWritable).not.toHaveBeenCalled();
+		await finishSaving();
+		expect(createWritable).toHaveBeenCalledTimes(1);
+		expect(store.linkedFileWriting).toBe(false);
 	});
 
 	it('routes a revoked permission to reconnect, not write-error', async () => {

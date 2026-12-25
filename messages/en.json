@@ -783,5 +783,6 @@
 	"disputes_body": "You have {total}, but the lists say: {places}.",
 	"disputes_not_in": "Not in {name}",
 	"disputes_only_in": "Only {count} in {name}",
-	"disputes_own_all": "I have {count}"
+	"disputes_own_all": "I have {count}",
+	"new_version_refresh": "New version, tap to refresh"
 }

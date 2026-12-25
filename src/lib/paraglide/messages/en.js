@@ -6013,3 +6013,11 @@ export const disputes_only_in = (params) => `Only ${params.count} in ${params.na
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const disputes_own_all = (params) => `I have ${params.count}`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const new_version_refresh = () => `New version, tap to refresh`

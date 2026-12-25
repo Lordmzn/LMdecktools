@@ -9,6 +9,7 @@
 	import FolderNotice from '$lib/components/FolderNotice.svelte';
 	import ClashesNotice from '$lib/components/ClashesNotice.svelte';
 	import FirstRunCopyNudge from '$lib/components/FirstRunCopyNudge.svelte';
+	import NewVersionNotice from '$lib/components/NewVersionNotice.svelte';
 	import { i18n } from '$lib/i18n';
 	import { ParaglideJS } from '@inlang/paraglide-sveltekit';
 	import {
@@ -203,6 +204,8 @@
 	/>
 
 	<FirstRunCopyNudge onsave={handleSaveCopy} />
+
+	<NewVersionNotice />
 
 	<MergePreviewModal
 		bind:show={showMergePreview}
