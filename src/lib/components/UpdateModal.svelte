@@ -4,6 +4,7 @@
 	 * file. The download starts only once its size has been shown and accepted.
 	 */
 	import { onMount } from 'svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import { updateBackend, type UpdateCheck, type UpdateError } from '$lib/desktop/backend';
 	import { formatBytes } from '$lib/image-cache';
 	import { DESKTOP_RELEASES } from '$lib/site';
@@ -58,19 +59,24 @@
 	onMount(check);
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && !busy && onclose()} />
+{#snippet buttons()}
+	<button onclick={onclose} class="btn btn-quiet">{m.common_close()}</button>
+	{#if step === 'checked' && result?.update}
+		<button onclick={update} class="btn btn-primary">{m.update_install()}</button>
+	{:else if step === 'checked' && failure}
+		<button onclick={check} class="btn btn-subtle">{m.update_again()}</button>
+	{/if}
+{/snippet}
 
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-	<div
-		class="panel w-full max-w-md space-y-4 rounded-xl p-6 text-sm shadow-2xl"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="update-title"
-		tabindex="-1"
-		data-testid="update-modal"
-	>
-		<h2 id="update-title" class="text-xl font-bold text-slate-100">{m.update_title()}</h2>
-
+<Modal
+	footer={busy ? undefined : buttons}
+	title={m.update_title()}
+	size="max-w-md"
+	testid="update-modal"
+	{busy}
+	{onclose}
+>
+	<div class="space-y-4 text-sm">
 		{#if failure}
 			<p
 				class="border-danger-edge bg-danger-surface text-danger rounded-lg border p-3"
@@ -126,16 +132,5 @@
 				<p>{m.update_none({ version: result.current })}</p>
 			{/if}
 		</div>
-
-		{#if !busy}
-			<div class="flex flex-wrap justify-end gap-2">
-				<button onclick={onclose} class="btn btn-quiet">{m.common_close()}</button>
-				{#if step === 'checked' && result?.update}
-					<button onclick={update} class="btn btn-primary">{m.update_install()}</button>
-				{:else if step === 'checked' && failure}
-					<button onclick={check} class="btn btn-subtle">{m.update_again()}</button>
-				{/if}
-			</div>
-		{/if}
 	</div>
-</div>
+</Modal>

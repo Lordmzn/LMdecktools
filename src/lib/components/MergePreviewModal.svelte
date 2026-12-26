@@ -6,6 +6,7 @@
 	 * throw a blocking dialog at someone mid-edit — and its Merge button opens
 	 * this. Counts are card *copies*, and the collection always leads the list.
 	 */
+	import Modal from '$lib/components/Modal.svelte';
 	import type { MergePreview } from '$lib/store.svelte';
 	import type { CardsDelta } from '$lib/merge';
 	import * as m from '$lib/paraglide/messages';
@@ -81,99 +82,73 @@
 	let showsCollection = $derived(
 		preview !== null && (preview.collection.added > 0 || preview.collection.removed > 0)
 	);
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (show && event.key === 'Escape') oncancel();
-	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
 {#if show}
-	<!-- The backdrop is decoration; Escape is handled on the window, so dismissing
-	     it never depends on being able to click it. -->
-	<div
-		class="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-		onclick={(e) => {
-			// Only the backdrop itself dismisses; a click inside the panel bubbles
-			// here too, and stopping it on the panel would need a handler there.
-			if (e.target === e.currentTarget) oncancel();
-		}}
-		role="presentation"
-	>
-		<div
-			class="panel w-full max-w-lg rounded-xl p-6 shadow-2xl"
-			role="dialog"
-			aria-modal="true"
-			aria-label={m.merge_preview_aria()}
-			tabindex="-1"
-		>
-			<h3 class="mb-3 text-lg font-bold text-slate-100">{m.merge_preview_title()}</h3>
+	<Modal title={m.merge_preview_title()} label={m.merge_preview_aria()} onclose={oncancel}>
+		{#if loading}
+			<p class="py-6 text-center text-sm text-slate-400">{m.merge_preview_loading()}</p>
+		{:else if error}
+			<p class="text-danger mb-5 text-sm" data-testid="merge-preview-error">{error}</p>
+		{:else if preview && !hasChanges}
+			<p class="mb-5 text-sm text-slate-400" data-testid="merge-preview-unchanged">
+				{m.merge_preview_unchanged()}
+			</p>
+		{:else if preview}
+			<p class="mb-4 text-sm text-slate-400">
+				{m.merge_preview_intro({ name: fileName })}
+			</p>
 
-			{#if loading}
-				<p class="py-6 text-center text-sm text-slate-400">{m.merge_preview_loading()}</p>
-			{:else if error}
-				<p class="text-danger mb-5 text-sm" data-testid="merge-preview-error">{error}</p>
-			{:else if preview && !hasChanges}
-				<p class="mb-5 text-sm text-slate-400" data-testid="merge-preview-unchanged">
-					{m.merge_preview_unchanged()}
-				</p>
-			{:else if preview}
-				<p class="mb-4 text-sm text-slate-400">
-					{m.merge_preview_intro({ name: fileName })}
-				</p>
+			<ul
+				class="mb-4 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800/50 p-3"
+				data-testid="merge-preview-items"
+			>
+				{#if showsCollection}
+					<li class="flex items-baseline justify-between gap-3 text-sm">
+						<span class="font-medium text-slate-100">{m.merge_preview_collection()}</span>
+						<span class="text-success text-right text-xs whitespace-nowrap">
+							{describeDelta(preview.collection)}
+						</span>
+					</li>
+				{/if}
+				{#each preview.lists as detail (detail.name)}
+					<li class="flex items-baseline justify-between gap-3 text-sm">
+						<span class="truncate font-medium text-slate-100">{detail.name}</span>
+						<span
+							class="text-right text-xs whitespace-nowrap {detail.status === 'added'
+								? 'text-success'
+								: detail.status === 'removed'
+									? 'text-warning'
+									: 'text-slate-400'}"
+						>
+							{describeList(detail)}
+						</span>
+					</li>
+				{/each}
+			</ul>
 
-				<ul
-					class="mb-4 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-slate-700 bg-slate-800/50 p-3"
-					data-testid="merge-preview-items"
-				>
-					{#if showsCollection}
-						<li class="flex items-baseline justify-between gap-3 text-sm">
-							<span class="font-medium text-slate-100">{m.merge_preview_collection()}</span>
-							<span class="text-success text-right text-xs whitespace-nowrap">
-								{describeDelta(preview.collection)}
-							</span>
-						</li>
-					{/if}
-					{#each preview.lists as detail (detail.name)}
-						<li class="flex items-baseline justify-between gap-3 text-sm">
-							<span class="truncate font-medium text-slate-100">{detail.name}</span>
-							<span
-								class="text-right text-xs whitespace-nowrap {detail.status === 'added'
-									? 'text-success'
-									: detail.status === 'removed'
-										? 'text-warning'
-										: 'text-slate-400'}"
-							>
-								{describeList(detail)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-
-				<!-- Same bytes, two different operations (C4). A file from this
+			<!-- Same bytes, two different operations (C4). A file from this
 				     database's own lineage is a *merge* and can delete things; a
 				     stranger's file is a *union* and never can. The user is entitled
 				     to know which one they are about to run. -->
-				<p class="mb-5 text-xs text-slate-500" data-testid="merge-preview-operation">
-					{preview.operation === 'merge' ? m.merge_preview_op_merge() : m.merge_preview_op_union()}
-				</p>
-			{/if}
+			<p class="mb-5 text-xs text-slate-500" data-testid="merge-preview-operation">
+				{preview.operation === 'merge' ? m.merge_preview_op_merge() : m.merge_preview_op_union()}
+			</p>
+		{/if}
 
-			<div class="flex gap-3">
-				<button onclick={oncancel} class="btn btn-quiet flex-1">
-					{hasChanges ? m.common_cancel() : m.merge_preview_close()}
+		{#snippet footer()}
+			<button onclick={oncancel} class="btn btn-quiet">
+				{hasChanges ? m.common_cancel() : m.merge_preview_close()}
+			</button>
+			{#if hasChanges}
+				<button
+					onclick={onconfirm}
+					class="btn bg-warning-solid hover:bg-warning text-slate-950"
+					data-testid="merge-preview-confirm"
+				>
+					{m.merge_preview_confirm()}
 				</button>
-				{#if hasChanges}
-					<button
-						onclick={onconfirm}
-						class="btn bg-warning-solid hover:bg-warning flex-1 text-slate-950"
-						data-testid="merge-preview-confirm"
-					>
-						{m.merge_preview_confirm()}
-					</button>
-				{/if}
-			</div>
-		</div>
-	</div>
+			{/if}
+		{/snippet}
+	</Modal>
 {/if}

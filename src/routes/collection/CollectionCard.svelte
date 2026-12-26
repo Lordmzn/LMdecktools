@@ -1,6 +1,6 @@
 <script lang="ts">
+	import Modal from '$lib/components/Modal.svelte';
 	import CardArt from '$lib/components/CardArt.svelte';
-	import { cardFactsOf } from '$lib/store.svelte';
 	import ClashBadge from '$lib/components/ClashBadge.svelte';
 	import FoilBadge from '$lib/components/FoilBadge.svelte';
 	import { collectionKey } from '$lib/card-entry';
@@ -32,16 +32,6 @@
 		)
 	);
 	const allPlaced = $derived(placed >= card.quantity_owned);
-	// Art comes from the local facts cache, not from the saved record (#84).
-	const facts = $derived(cardFactsOf(card));
-	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
-	let flipped = $state(false);
-	const faceIndex = $derived(flipped ? 1 : 0);
-	const imageUrl = $derived(
-		facts.image_uris?.normal ??
-			facts.card_faces?.[faceIndex]?.image_uris?.normal ??
-			facts.card_faces?.[0]?.image_uris?.normal
-	);
 
 	let isEditing = $state(false);
 	let editQuantity = $derived(card.quantity_owned);
@@ -81,12 +71,7 @@
 >
 	<!-- Card Image -->
 	<div class="relative w-full overflow-hidden rounded-lg shadow-lg">
-		<CardArt
-			url={imageUrl}
-			name={card.name}
-			set={card.set}
-			collectorNumber={card.collector_number}
-		/>
+		<CardArt {card} />
 
 		<!-- Quantity Badge — redundant on touch, where the stepper below carries
 		     the same number as its own centre label. -->
@@ -98,33 +83,6 @@
 
 		{#if card.is_foil}<FoilBadge />{/if}
 		<ClashBadge list={null} entry={collectionKey(card)} />
-
-		<!-- Flip Button for DFCs -->
-		{#if isDFC}
-			<button
-				onclick={() => (flipped = !flipped)}
-				class="tap-target absolute top-2 left-2 rounded-full bg-slate-900/85 p-1.5 text-slate-100 shadow-lg backdrop-blur-sm transition hover:bg-orange-500 hover:text-slate-950"
-				aria-label={m.common_flip_card()}
-				title={m.common_flip_card()}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="18"
-					height="18"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-					<path d="M3 3v5h5" />
-					<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-					<path d="M16 16h5v5" />
-				</svg>
-			</button>
-		{/if}
 
 		<!-- Controls Overlay — a hover reveal on a mouse, a permanently visible
 		     stepper welded to the bottom of the art on touch. Same three buttons
@@ -219,43 +177,35 @@
 	<CardPrice {card} />
 </div>
 
-<!-- Edit Quantity Modal -->
 {#if isEditing}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={cancelEdit}
+	<Modal
+		title={m.card_edit_quantity_title()}
+		intro={card.name}
+		size="max-w-sm"
+		onclose={cancelEdit}
 	>
-		<div
-			class="panel w-full max-w-sm rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h3 class="mb-4 text-lg font-bold tracking-tight text-slate-50">
-				{m.card_edit_quantity_title()}
-			</h3>
-			<p class="mb-4 text-sm text-slate-400">{card.name}</p>
-
-			<div class="mb-6 flex items-center gap-3">
-				<label class="text-sm font-medium text-slate-300">{m.card_quantity_label()}</label>
-				<input type="number" bind:value={editQuantity} min={placed} class="field flex-1" />
-				<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
-					<input
-						type="checkbox"
-						bind:checked={editFoil}
-						disabled={allPlaced}
-						class="h-4 w-4 accent-orange-500"
-					/>
-					{m.card_foil()}
-				</label>
-			</div>
-
-			{#if placed > 0}
-				<p class="mb-6 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
-			{/if}
-
-			<div class="flex gap-3">
-				<button onclick={saveEdit} class="btn btn-primary flex-1">{m.common_save()}</button>
-				<button onclick={cancelEdit} class="btn btn-quiet flex-1">{m.common_cancel()}</button>
-			</div>
+		<div class="flex items-center gap-3">
+			<label class="flex flex-1 items-center gap-3 text-sm font-medium text-slate-300">
+				{m.card_quantity_label()}
+				<input type="number" bind:value={editQuantity} min={placed} class="field min-w-0 flex-1" />
+			</label>
+			<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
+				<input
+					type="checkbox"
+					bind:checked={editFoil}
+					disabled={allPlaced}
+					class="h-4 w-4 accent-orange-500"
+				/>
+				{m.card_foil()}
+			</label>
 		</div>
-	</div>
+
+		{#if placed > 0}
+			<p class="mt-4 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
+		{/if}
+		{#snippet footer()}
+			<button onclick={cancelEdit} class="btn btn-quiet">{m.common_cancel()}</button>
+			<button onclick={saveEdit} class="btn btn-primary">{m.common_save()}</button>
+		{/snippet}
+	</Modal>
 {/if}

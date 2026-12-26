@@ -4,6 +4,7 @@
 	is only where a found card goes, and that is `target` and `onAddCard`.
 -->
 <script lang="ts">
+	import QuickAdd from '$lib/components/QuickAdd.svelte';
 	import SearchBar from '$lib/components/SearchBar.svelte';
 	import SearchResults from '$lib/components/SearchResults.svelte';
 	import { logAppError, recordSearch } from '$lib/store.svelte';
@@ -13,8 +14,14 @@
 
 	let {
 		target = 'collection',
-		onAddCard
-	}: { target?: 'collection' | 'cardList'; onAddCard: (card: any) => void } = $props();
+		onAddCard,
+		onRemoveOne
+	}: {
+		target?: 'collection' | 'cardList';
+		/** Both say whether it worked. The page has told the user if it did not. */
+		onAddCard: (card: any, count?: number) => Promise<boolean>;
+		onRemoveOne: (card: any) => Promise<boolean>;
+	} = $props();
 
 	let isSearching = $state(false);
 	let result = $state.raw<SearchResult | null>(null);
@@ -64,6 +71,8 @@
 	});
 </script>
 
+<QuickAdd onAdd={onAddCard} {onRemoveOne} />
+
 <SearchBar {isSearching} onSearch={search} />
 
 <div aria-live="polite" class="space-y-1 text-sm" data-testid="search-status">
@@ -79,4 +88,9 @@
 	{/if}
 </div>
 
-<SearchResults {isSearching} results={result?.cards ?? []} {onAddCard} {target} />
+<SearchResults
+	{isSearching}
+	results={result?.cards ?? []}
+	onAddCard={(card: any) => onAddCard(card)}
+	{target}
+/>

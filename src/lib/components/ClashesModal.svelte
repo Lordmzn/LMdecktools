@@ -3,6 +3,7 @@
 	 * One question for each thing two devices changed differently (#123): what it
 	 * was, what each made of it, and for a count also both changes together.
 	 */
+	import Modal from '$lib/components/Modal.svelte';
 	import { answerClashWith, logAppError, settleDispute, store } from '$lib/store.svelte';
 	import type { ClashValue, OpenClash } from '$lib/store.svelte';
 	import type { Dispute } from '$lib/holdings';
@@ -89,8 +90,6 @@
 	}
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
-
 {#snippet option(clash: OpenClash, value: ClashValue, by: string)}
 	<button
 		onclick={() => answer(clash, value)}
@@ -102,88 +101,69 @@
 	</button>
 {/snippet}
 
-<div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-	onclick={(event) => event.target === event.currentTarget && onclose()}
-	role="presentation"
+<Modal
+	title={store.clashes.length === 0 && store.disputes.length > 0
+		? m.disputes_title()
+		: m.clashes_title()}
+	intro={m.clashes_intro()}
+	closeButton
+	{onclose}
 >
-	<div
-		class="panel flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl shadow-2xl"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="clashes-title"
-		tabindex="-1"
-	>
-		<div
-			class="flex items-start justify-between gap-3 border-b border-orange-500/[0.08] px-5 py-4 sm:px-6"
-		>
-			<div class="min-w-0">
-				<h2 id="clashes-title" class="text-xl font-bold text-slate-100">
-					{store.clashes.length === 0 && store.disputes.length > 0
-						? m.disputes_title()
-						: m.clashes_title()}
-				</h2>
-				<p class="text-sm text-slate-400">{m.clashes_intro()}</p>
-			</div>
-			<button onclick={onclose} class="btn btn-sm btn-quiet shrink-0">{m.common_close()}</button>
-		</div>
-
-		<ul class="min-h-0 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-			{#if failed}
-				<li class="text-danger text-sm" role="alert">{m.versions_failed()}</li>
-			{/if}
-			{#each store.clashes as clash (clash.path)}
-				{@const sum = sumOf(clash)}
-				<li data-testid="clash">
-					<p class="font-semibold text-slate-100">{titleOf(clash)}</p>
-					<p class="text-sm text-slate-400">
-						{[placeOf(clash), wasOf(clash)].filter(Boolean).join('. ')}
-					</p>
-					<div class="mt-2 flex flex-wrap gap-2">
-						{#each clash.options as { by, value } (value)}
-							{@render option(clash, value, deviceOf(by))}
-						{/each}
-						{#if clash.now !== undefined}
-							{@render option(clash, clash.now, m.clashes_now())}
-						{/if}
-						{#if sum !== null && sum !== clash.now}
-							{@render option(clash, sum, m.clashes_both())}
-						{/if}
-					</div>
-				</li>
-			{/each}
-			{#each store.disputes as dispute (dispute.key)}
-				{@const { card, total, placed, places } = dispute}
-				<li data-testid="dispute">
-					<p class="font-semibold text-slate-100">
-						{card.is_foil ? `${card.name} (${m.clashes_foil()})` : card.name}
-					</p>
-					<p class="text-sm text-slate-400">
-						{m.disputes_body({
-							total,
-							places: places.map(({ name, count }) => m.card_place({ count, name })).join(', ')
-						})}
-					</p>
-					<div class="mt-2 flex flex-wrap gap-2">
-						{#each places as { listId, name, count } (listId)}
-							<button
-								onclick={() => settle(dispute, listId)}
-								class="btn btn-subtle h-auto min-h-11 max-w-full"
-							>
-								{without(dispute, count) === 0
-									? m.disputes_not_in({ name })
-									: m.disputes_only_in({ name, count: without(dispute, count) })}
-							</button>
-						{/each}
-						<button onclick={() => settle(dispute, null)} class="btn btn-subtle h-auto min-h-11">
-							{m.disputes_own_all({ count: placed })}
+	<ul class="space-y-5">
+		{#if failed}
+			<li class="text-danger text-sm" role="alert">{m.versions_failed()}</li>
+		{/if}
+		{#each store.clashes as clash (clash.path)}
+			{@const sum = sumOf(clash)}
+			<li data-testid="clash">
+				<p class="font-semibold text-slate-100">{titleOf(clash)}</p>
+				<p class="text-sm text-slate-400">
+					{[placeOf(clash), wasOf(clash)].filter(Boolean).join('. ')}
+				</p>
+				<div class="mt-2 flex flex-wrap gap-2">
+					{#each clash.options as { by, value } (value)}
+						{@render option(clash, value, deviceOf(by))}
+					{/each}
+					{#if clash.now !== undefined}
+						{@render option(clash, clash.now, m.clashes_now())}
+					{/if}
+					{#if sum !== null && sum !== clash.now}
+						{@render option(clash, sum, m.clashes_both())}
+					{/if}
+				</div>
+			</li>
+		{/each}
+		{#each store.disputes as dispute (dispute.key)}
+			{@const { card, total, placed, places } = dispute}
+			<li data-testid="dispute">
+				<p class="font-semibold text-slate-100">
+					{card.is_foil ? `${card.name} (${m.clashes_foil()})` : card.name}
+				</p>
+				<p class="text-sm text-slate-400">
+					{m.disputes_body({
+						total,
+						places: places.map(({ name, count }) => m.card_place({ count, name })).join(', ')
+					})}
+				</p>
+				<div class="mt-2 flex flex-wrap gap-2">
+					{#each places as { listId, name, count } (listId)}
+						<button
+							onclick={() => settle(dispute, listId)}
+							class="btn btn-subtle h-auto min-h-11 max-w-full"
+						>
+							{without(dispute, count) === 0
+								? m.disputes_not_in({ name })
+								: m.disputes_only_in({ name, count: without(dispute, count) })}
 						</button>
-					</div>
-				</li>
-			{/each}
-			{#if store.clashes.length + store.disputes.length === 0}
-				<li class="text-sm text-slate-300">{m.clashes_done()}</li>
-			{/if}
-		</ul>
-	</div>
-</div>
+					{/each}
+					<button onclick={() => settle(dispute, null)} class="btn btn-subtle h-auto min-h-11">
+						{m.disputes_own_all({ count: placed })}
+					</button>
+				</div>
+			</li>
+		{/each}
+		{#if store.clashes.length + store.disputes.length === 0}
+			<li class="text-sm text-slate-300">{m.clashes_done()}</li>
+		{/if}
+	</ul>
+</Modal>

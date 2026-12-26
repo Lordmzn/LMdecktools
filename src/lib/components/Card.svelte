@@ -1,28 +1,17 @@
 <script lang="ts">
-	import { store, cardFactsOf } from '$lib/store.svelte';
+	import { store } from '$lib/store.svelte';
 	import CardArt from '$lib/components/CardArt.svelte';
+	import { comesInFoil, comesOnlyInFoil } from '$lib/card-entry';
 	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
 	let { card, add = () => null, showOwned = true, target = 'collection' } = $props();
-	// Images come from the card itself when it is a fresh search result, and from
-	// the local facts cache when it was loaded from the database (#84).
-	const facts = $derived(cardFactsOf(card));
-	const isDFC = $derived((facts.card_faces?.length ?? 0) > 1);
-	let flipped = $state(false);
-	const faceIndex = $derived(flipped ? 1 : 0);
-	const imageUrl = $derived(
-		facts.image_uris?.normal ??
-			facts.card_faces?.[faceIndex]?.image_uris?.normal ??
-			facts.card_faces?.[0]?.image_uris?.normal
-	);
 	let isAdding = $state(false);
 
 	// Scryfall lists the finishes a printing was made in. A foil is its own entry
 	// (#121), so it gets its own button — the only one, where no plain copy exists.
-	const finishes = $derived((card.finishes ?? []) as string[]);
-	const hasFoil = $derived(finishes.includes('foil') || finishes.includes('etched'));
-	const hasPlain = $derived(!hasFoil || finishes.includes('nonfoil'));
+	const hasFoil = $derived(comesInFoil(card));
+	const hasPlain = $derived(!comesOnlyInFoil(card));
 	let ownedQuantity = $derived(store.isCardOwned(card.id));
 
 	function handleAdd(is_foil: boolean) {
@@ -39,12 +28,7 @@
 >
 	<!-- Card Image -->
 	<div class="relative w-full overflow-hidden rounded-lg shadow-lg">
-		<CardArt
-			url={imageUrl}
-			name={card.name}
-			set={card.set}
-			collectorNumber={card.collector_number}
-		/>
+		<CardArt {card} />
 
 		<!-- Owned Badge -->
 		{#if showOwned && ownedQuantity > 0}
@@ -55,42 +39,16 @@
 			</div>
 		{/if}
 
-		<!-- Flip Button for DFCs -->
-		{#if isDFC}
-			<button
-				onclick={() => (flipped = !flipped)}
-				class="tap-target absolute top-2 left-2 rounded-full bg-slate-800/80 p-1.5 text-slate-100 shadow-lg transition hover:bg-slate-700"
-				aria-label={m.common_flip_card()}
-				title={m.common_flip_card()}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="18"
-					height="18"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-					<path d="M3 3v5h5" />
-					<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-					<path d="M16 16h5v5" />
-				</svg>
-			</button>
-		{/if}
-
 		<!-- Overlay on Hover — and a plain button under the art on touch, where
-		     "hover" is not an input a user has (#76). -->
+		     "hover" is not an input a user has (#76). It covers the flip button, so
+		     only its own buttons may take a click. -->
 		<div
-			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
+			class="touch:static touch:gap-px touch:bg-slate-900 touch:bg-none touch:p-0 touch:opacity-100 touch:pointer-events-auto pointer-events-none absolute inset-0 flex items-end justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 opacity-0 transition-all duration-300 group-hover:opacity-100"
 		>
 			<button
 				data-testid="card-add-btn"
 				onclick={() => handleAdd(!hasPlain)}
-				class="touch:h-11 touch:w-full touch:translate-y-0 touch:rounded-none touch:px-2 touch:text-[0.7rem] touch:shadow-none flex translate-y-4 transform items-center justify-center gap-2 rounded-lg bg-slate-100 px-4 py-2 font-semibold text-slate-900 shadow-lg transition-all group-hover:translate-y-0 hover:bg-white {isAdding
+				class="touch:h-11 touch:w-full touch:translate-y-0 touch:rounded-none touch:px-2 touch:text-[0.7rem] touch:shadow-none pointer-events-auto flex translate-y-4 transform items-center justify-center gap-2 rounded-lg bg-slate-100 px-4 py-2 font-semibold text-slate-900 shadow-lg transition-all group-hover:translate-y-0 hover:bg-white {isAdding
 					? 'scale-110'
 					: ''}"
 			>
@@ -122,7 +80,7 @@
 				<button
 					data-testid="card-add-foil-btn"
 					onclick={() => handleAdd(true)}
-					class="touch:h-11 touch:shrink-0 touch:translate-y-0 touch:rounded-none touch:px-3 touch:text-[0.7rem] touch:shadow-none translate-y-4 transform rounded-lg bg-slate-800 px-3 py-2 font-semibold text-slate-100 shadow-lg transition-all group-hover:translate-y-0 hover:bg-slate-700"
+					class="touch:h-11 touch:shrink-0 touch:translate-y-0 touch:rounded-none touch:px-3 touch:text-[0.7rem] touch:shadow-none pointer-events-auto translate-y-4 transform rounded-lg bg-slate-800 px-3 py-2 font-semibold text-slate-100 shadow-lg transition-all group-hover:translate-y-0 hover:bg-slate-700"
 					aria-label={m.card_add_foil_button()}
 					title={m.card_add_foil_button()}
 				>

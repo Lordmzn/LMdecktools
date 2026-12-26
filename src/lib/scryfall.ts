@@ -17,10 +17,10 @@ const SEARCH_URL = 'https://api.scryfall.com/cards/search';
 export type SearchMode = 'basic' | 'advanced';
 export type ManaColor = 'w' | 'u' | 'b' | 'r' | 'g';
 /** How the picked colours constrain the card: `=`, `>=` or `<=`. */
-export type ColorMode = 'exactly' | 'including' | 'atMost';
-export type PriceCurrency = 'eur' | 'usd';
+type ColorMode = 'exactly' | 'including' | 'atMost';
+type PriceCurrency = 'eur' | 'usd';
 /** `price` sorts by whichever currency is picked. */
-export type SortOrder = 'name' | 'cmc' | 'price' | 'released' | 'rarity' | 'edhrec';
+type SortOrder = 'name' | 'cmc' | 'price' | 'released' | 'rarity' | 'edhrec';
 
 /** Structured search terms. Every one is optional; an empty object is an empty query. */
 export interface QueryTerms {
@@ -178,4 +178,99 @@ export async function searchCards(
 	}
 
 	throw new Error(`Scryfall search failed with status ${response.status}`);
+}
+
+/** Names that fit what has been typed so far, nearest first (#19). */
+export async function suggestNames(text: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+	const response = await fetcher(
+		`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(text)}`
+	);
+	if (!response.ok) throw new Error(`Scryfall answered with status ${response.status}`);
+	return (await response.json()).data ?? [];
+}
+
+/**
+ * One card by its name, or null when no single card fits. `exact` is for a name
+ * that Scryfall gave us. Anything else may be misspelled or cut short.
+ */
+export async function findCard(
+	{ name, set, exact }: { name: string; set?: string; exact: boolean },
+	fetcher: typeof fetch = fetch
+): Promise<any | null> {
+	const query = new URLSearchParams({ [exact ? 'exact' : 'fuzzy']: name, ...(set ? { set } : {}) });
+	const response = await fetcher(`https://api.scryfall.com/cards/named?${query}`);
+	if (response.status === 404) return null;
+	if (!response.ok) throw new Error(`Scryfall answered with status ${response.status}`);
+	return response.json();
+}
+
+const COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
+/** The most cards one request may ask for. */
+const BATCH_SIZE = 75;
+/**
+ * Scryfall allows two of these requests a second and answers more with a 429. The
+ * same goes for a search and for one card by its name.
+ */
+export const BATCH_PAUSE_MS = 500;
+
+/** A card as `/cards/collection` is asked for it. */
+export type CardIdentifier =
+	| { id: string }
+	| { name: string }
+	| { set: string; collector_number: string };
+
+interface LookupResult {
+	/** What Scryfall found. A card it does not know is simply not here. */
+	cards: any[];
+	/** Cards nobody knows anything about, because their request failed. */
+	unanswered: CardIdentifier[];
+	/** Why the first failed request failed. */
+	error?: unknown;
+}
+
+/**
+ * Look cards up in batches (#138). "Scryfall does not know this card" and
+ * "Scryfall did not answer" are kept apart, because an import may go on after
+ * the first and must stop at the second.
+ *
+ * Never throws. Without `stopOnFailure` the remaining batches are still asked
+ * for, which is right only where a gap does no harm: a missing picture or price.
+ */
+export async function lookUpCards(
+	identifiers: CardIdentifier[],
+	options: {
+		onProgress?: (done: number, total: number) => void;
+		stopOnFailure?: boolean;
+	} = {}
+): Promise<LookupResult> {
+	const wanted = [
+		...new Map(identifiers.map((one) => [JSON.stringify(one).toLowerCase(), one])).values()
+	];
+	const total = Math.ceil(wanted.length / BATCH_SIZE);
+	const result: LookupResult = { cards: [], unanswered: [] };
+
+	for (let batch = 0; batch < total; batch++) {
+		if (batch > 0) await new Promise((resolve) => setTimeout(resolve, BATCH_PAUSE_MS));
+
+		const asked = wanted.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE);
+		try {
+			const response = await fetch(COLLECTION_URL, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ identifiers: asked })
+			});
+			if (!response.ok) throw new Error(`Scryfall answered with status ${response.status}`);
+			result.cards.push(...((await response.json()).data ?? []));
+		} catch (error) {
+			result.error ??= error;
+			if (options.stopOnFailure) {
+				result.unanswered.push(...wanted.slice(batch * BATCH_SIZE));
+				return result;
+			}
+			result.unanswered.push(...asked);
+		}
+		options.onProgress?.(batch + 1, total);
+	}
+
+	return result;
 }

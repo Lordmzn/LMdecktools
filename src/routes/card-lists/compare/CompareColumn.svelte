@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { ComparedCard } from '$lib/compare';
 	import CardArt from '$lib/components/CardArt.svelte';
-	import { cardFactsOf } from '$lib/store.svelte';
 	import { listKey } from '$lib/card-entry';
 	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -89,43 +88,9 @@
 		{/if}
 		<div class="space-y-2">
 			{#each cards as { card, quantityA, quantityB } (listKey(card) + card.name)}
-				<!-- Art comes from the local facts cache, not from the saved record (#84) -->
-				{@const facts = cardFactsOf(card)}
-				{@const faces = facts.card_faces ?? []}
-				{@const isDFC = faces.length > 1 && Boolean(faces[0]?.image_uris?.small)}
 				<div class="flex items-center gap-3 rounded-lg bg-black/30 p-2">
 					<!-- Thumbnail -->
-					{#if isDFC}
-						<button
-							onclick={(e: MouseEvent) => {
-								const img = (e.currentTarget as HTMLElement).querySelector('img');
-								if (!img) return;
-								const isFlipped = img.dataset.flipped === 'true';
-								const newFace = isFlipped ? 0 : 1;
-								const face = faces[newFace]?.image_uris?.small;
-								if (!face) return;
-								img.src = face;
-								img.dataset.flipped = String(!isFlipped);
-							}}
-							class="shrink-0 cursor-pointer"
-							aria-label={m.common_flip_card()}
-							title={m.common_flip_card()}
-						>
-							<img
-								src={faces[0].image_uris?.small}
-								alt={card.name}
-								data-flipped="false"
-								class="h-12 w-9 rounded object-cover"
-							/>
-						</button>
-					{:else}
-						<CardArt
-							thumb
-							url={facts.image_uris?.small ?? faces[0]?.image_uris?.small}
-							name={card.name}
-							set={card.set}
-						/>
-					{/if}
+					<CardArt {card} thumb />
 
 					<!-- Name -->
 					<span class="min-w-0 flex-1 truncate text-sm text-slate-200">

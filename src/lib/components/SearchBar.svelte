@@ -88,6 +88,13 @@
 		showHistory = true;
 	}
 
+	/** The first Escape closes the list, and only the next one the dialog around it. */
+	function closeHistoryOnEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !showHistory || history.length === 0) return;
+		event.preventDefault();
+		showHistory = false;
+	}
+
 	/** Run a past search again, exactly as it was sent. */
 	function repeat(past: string) {
 		allPrints = false;
@@ -156,7 +163,7 @@
 					placeholder={m.search_placeholder()}
 					aria-label={m.search_placeholder()}
 					onfocus={openHistory}
-					onkeydown={(e) => e.key === 'Escape' && (showHistory = false)}
+					onkeydown={closeHistoryOnEscape}
 					autocomplete="off"
 					class="field w-full"
 				/>
@@ -167,7 +174,7 @@
 					placeholder={m.search_advanced_placeholder()}
 					aria-label={m.search_mode_advanced()}
 					onfocus={openHistory}
-					onkeydown={(e) => e.key === 'Escape' && (showHistory = false)}
+					onkeydown={closeHistoryOnEscape}
 					autocomplete="off"
 					autocapitalize="off"
 					spellcheck="false"

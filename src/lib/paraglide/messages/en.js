@@ -887,6 +887,62 @@ export const search_edit_as_text = () => `Edit as text`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const quick_label = () => `Quick add`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_placeholder = () => `4 lightning bolt`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_hint = () => `Type a number and a name, then press Enter. Add a set code, such as (2xm), for a printing from that set. Scryfall suggests names as you type.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_keys_hint = () => `While the box is empty, ↑ and ↓ change how many copies of the last card you added.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_adding = () => `adding…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_not_found = () => `No single card fits this name.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_failed = () => `Scryfall did not answer, so this was not added.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const search_filter_type = () => `Card type (any of these)`
 
 
@@ -1351,6 +1407,14 @@ export const error_import_failed = () => `Import failed`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const error_import_lookup_failed = () => `Scryfall could not be reached, or did not answer. Nothing was imported and nothing was changed.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const error_failed_add_all_to_collection = () => `Failed to add cards to collection`
 
 
@@ -1746,6 +1810,22 @@ export const lists_importing = () => `Importing…`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const lists_import_submit = () => `Load List`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_partial = () => `The list was imported without the cards below. Correct their names and load it again to add them.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_nothing = () => `No card was recognized, so nothing was changed.`
 
 
 /**
@@ -2721,6 +2801,38 @@ export const db_copies_share_button = () => `Share…`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_linked = () => `Saves itself after every change, so it only ever holds the latest state.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_saved = () => `Stays as it was when you saved it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_save_body = () => `“Save a copy” writes everything to a new file that never changes, so you can go back to it if something goes wrong later.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_link_hint = () => `For a file that keeps saving itself, link one under File DB.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const db_share_error = () => `Could not open the share sheet.`
 
 
@@ -2905,14 +3017,6 @@ export const db_download_title = () => `Download copy`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_download_body = () => `Download a full copy of your database (collection + all card lists). A one-off snapshot — for a file that keeps saving itself, link one under File DB.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_download_started = () => `Download started.`
 
 
@@ -3041,7 +3145,7 @@ export const db_restore_button = () => `Restore from file`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_no_fs_access = () => `Auto-save to a linked file requires desktop Chrome or Edge 86+, or Chrome on Android 132+. Safari and Firefox have never supported it, so this browser has no File DB tab. Download and restore copies here instead.`
+export const db_no_fs_access = () => `Auto-save to a linked file requires desktop Chrome or Edge 86+, or Chrome on Android 132+. Safari and Firefox have never supported it, so this browser has no File DB tab. Save copies under Copies instead, and restore them here.`
 
 
 /**

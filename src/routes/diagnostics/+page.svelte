@@ -15,6 +15,7 @@
 		type ErrorCategory,
 		type ErrorEntry
 	} from '$lib/error-journal';
+	import Modal from '$lib/components/Modal.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { triggerDownload } from '$lib/download';
 	import * as m from '$lib/paraglide/messages';
@@ -271,49 +272,44 @@
 	</div>
 </div>
 
-<!-- Clear confirmation -->
 {#if showClearConfirm}
-	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-		<div class="panel w-full max-w-md rounded-xl p-6 shadow-xl">
-			<h2 class="text-xl font-bold text-slate-50">{m.diagnostics_clear_confirm_title()}</h2>
-			<p class="mt-2 text-sm text-slate-400">
-				{m.diagnostics_clear_confirm_body({ count: entries.length })}
-			</p>
-			<div class="mt-6 flex justify-end gap-2">
-				<button onclick={() => (showClearConfirm = false)} class="btn btn-quiet"
-					>{m.common_cancel()}</button
-				>
-				<button onclick={handleClear} class="btn btn-danger">{m.diagnostics_clear_all()}</button>
-			</div>
-		</div>
-	</div>
+	<Modal
+		title={m.diagnostics_clear_confirm_title()}
+		size="max-w-md"
+		onclose={() => (showClearConfirm = false)}
+	>
+		<p class="text-sm text-slate-400">
+			{m.diagnostics_clear_confirm_body({ count: entries.length })}
+		</p>
+		{#snippet footer()}
+			<button onclick={() => (showClearConfirm = false)} class="btn btn-quiet"
+				>{m.common_cancel()}</button
+			>
+			<button onclick={handleClear} class="btn btn-danger">{m.diagnostics_clear_all()}</button>
+		{/snippet}
+	</Modal>
 {/if}
 
 <!-- Report preview — the user sees exactly what would leave the device -->
 {#if showReportPreview}
-	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-		<div class="panel max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-xl shadow-xl">
-			<div class="border-b border-orange-500/[0.08] p-6">
-				<h2 class="text-xl font-bold text-slate-50">{m.diagnostics_report()}</h2>
-				<p class="mt-2 text-sm text-slate-400">
-					{m.diagnostics_report_body_prefix()}
-					<span class="font-mono">github.com</span>
-					{m.diagnostics_report_body_suffix()}
-				</p>
-			</div>
-
-			<div class="max-h-[calc(90vh-220px)] overflow-y-auto p-6">
-				<pre
-					class="overflow-x-auto rounded-lg bg-slate-950/80 p-4 font-mono text-xs whitespace-pre-wrap text-slate-300"
-					data-testid="report-preview">{formatEntriesAsMarkdown(selectedEntries)}</pre>
-			</div>
-
-			<div class="flex justify-end gap-2 border-t border-orange-500/[0.08] p-6">
-				<button onclick={() => (showReportPreview = false)} class="btn btn-quiet"
-					>{m.common_cancel()}</button
-				>
-				<button onclick={handleReport} class="btn btn-primary">{m.diagnostics_open_issue()}</button>
-			</div>
-		</div>
-	</div>
+	<Modal
+		title={m.diagnostics_report()}
+		size="max-w-3xl"
+		onclose={() => (showReportPreview = false)}
+	>
+		<p class="mb-4 text-sm text-slate-400">
+			{m.diagnostics_report_body_prefix()}
+			<span class="font-mono">github.com</span>
+			{m.diagnostics_report_body_suffix()}
+		</p>
+		<pre
+			class="overflow-x-auto rounded-lg bg-slate-950/80 p-4 font-mono text-xs whitespace-pre-wrap text-slate-300"
+			data-testid="report-preview">{formatEntriesAsMarkdown(selectedEntries)}</pre>
+		{#snippet footer()}
+			<button onclick={() => (showReportPreview = false)} class="btn btn-quiet"
+				>{m.common_cancel()}</button
+			>
+			<button onclick={handleReport} class="btn btn-primary">{m.diagnostics_open_issue()}</button>
+		{/snippet}
+	</Modal>
 {/if}

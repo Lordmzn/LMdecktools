@@ -49,7 +49,7 @@ The first working version of LM Deck Tools was a direct result of executing on t
 
 ## 4. Beyond the MVP
 
-Everything in this section is built. The web app is live; the desktop app has not been released yet (#125). What is still open is in the GitHub issues: buy links (#48), an optional native capture app (#19), and shrinking a document that has grown with its history, which has no issue and is a design in `durability-convergence-transport.md` C4.
+Everything in this section is built. The web app is live; the desktop app has not been released yet (#125). What is still open is in the GitHub issues: buy links (#48), and shrinking a document that has grown with its history, which has no issue and is a design in `durability-convergence-transport.md` C4.
 
 ### 4.1 First additions
 
@@ -164,7 +164,7 @@ Absolute Privacy is a claim about *where data goes*, so the set of hosts this ap
 
 | Host | When | What is sent |
 | --- | --- | --- |
-| `api.scryfall.com` | Card search, resolving an import, and "Update prices". Also by itself, when a stored card has no picture or type on this device: after loading, after a sync, or after an import | The search text, or the names or IDs of the cards being looked up |
+| `api.scryfall.com` | Card search, name suggestions while typing in Quick add (#19), resolving an import, and "Update prices". Also by itself, when a stored card has no picture or type on this device: after loading, after a sync, or after an import | The search text, what is typed in Quick add, or the names or IDs of the cards being looked up |
 | `cards.scryfall.io` | Whenever a card's picture is shown for the first time (cached thereafter) | The image URL |
 | `archidekt.com/api` | Only when the user pastes an Archidekt deck URL and confirms the import | The deck ID in that URL |
 | `github.com` | Only when the user selects entries on /diagnostics and confirms "Open GitHub issue" | The selected error entries, shown verbatim in a preview first — a new tab opens on GitHub's issue form, which the user can still edit or abandon |

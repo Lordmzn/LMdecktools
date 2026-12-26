@@ -57,3 +57,13 @@ export function parseEntryKey(key: string): CardIdentity {
 	else if (codes.includes('c')) identity.section = 'commander';
 	return identity;
 }
+
+/** Whether a card fresh from Scryfall was printed in foil. */
+export function comesInFoil(card: { finishes?: string[] }): boolean {
+	return Boolean(card.finishes?.some((finish) => finish === 'foil' || finish === 'etched'));
+}
+
+/** Whether a foil copy is the only kind there is. */
+export function comesOnlyInFoil(card: { finishes?: string[] }): boolean {
+	return comesInFoil(card) && !card.finishes!.includes('nonfoil');
+}

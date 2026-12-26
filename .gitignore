@@ -13,6 +13,9 @@ node_modules
 .DS_Store
 Thumbs.db
 
+# Editor
+*.sublime-workspace
+
 # Env
 .env
 .env.*

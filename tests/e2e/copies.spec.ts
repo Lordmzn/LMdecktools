@@ -55,6 +55,8 @@ test.describe('Copy registry (#90)', () => {
 
 		await expect(page.getByTestId('copies-count')).toHaveText('2 copies');
 		await expect(page.getByTestId('copies-warning')).not.toBeVisible();
+		// And it says what this kind of copy does, next to one that saves itself (#65).
+		await expect(page.getByTestId('copy-export')).toContainText('Stays as it was');
 
 		// The header chip reflects it too, and drops the warning styling.
 		const chip = page.getByTestId('copy-counter');

@@ -887,6 +887,62 @@ export const search_edit_as_text = () => `Modifica come testo`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const quick_label = () => `Aggiunta rapida`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_placeholder = () => `4 lightning bolt`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_hint = () => `Scrivi un numero e un nome, poi premi Invio. Aggiungi il codice di un set, come (2xm), per una stampa di quel set. Scryfall suggerisce i nomi mentre scrivi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_keys_hint = () => `Quando la casella è vuota, ↑ e ↓ cambiano il numero di copie dell'ultima carta aggiunta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_adding = () => `aggiunta in corso…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_not_found = () => `Nessuna carta corrisponde da sola a questo nome.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_failed = () => `Scryfall non ha risposto, quindi non è stata aggiunta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const search_filter_type = () => `Tipo di carta (uno qualsiasi)`
 
 
@@ -1351,6 +1407,14 @@ export const error_import_failed = () => `Importazione fallita`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const error_import_lookup_failed = () => `Scryfall non è raggiungibile o non ha risposto. Non è stato importato né modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const error_failed_add_all_to_collection = () => `Impossibile aggiungere le carte alla collezione`
 
 
@@ -1746,6 +1810,22 @@ export const lists_importing = () => `Importazione…`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const lists_import_submit = () => `Carica lista`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_partial = () => `La lista è stata importata senza le carte qui sotto. Correggi i nomi e caricala di nuovo per aggiungerle.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_nothing = () => `Nessuna carta è stata riconosciuta, quindi non è cambiato nulla.`
 
 
 /**
@@ -2721,6 +2801,38 @@ export const db_copies_share_button = () => `Condividi…`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_linked = () => `Si salva da sé dopo ogni modifica, quindi contiene solo l'ultimo stato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_saved = () => `Resta com'era quando l'hai salvata.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_save_body = () => `“Salva una copia” scrive tutto in un nuovo file che non cambia più, così puoi tornarci se in seguito qualcosa va storto.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_link_hint = () => `Per un file che continua a salvarsi da sé, collegane uno in DB su file.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const db_share_error = () => `Impossibile aprire il foglio di condivisione.`
 
 
@@ -2905,14 +3017,6 @@ export const db_download_title = () => `Scarica una copia`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_download_body = () => `Scarica una copia completa del tuo database (collezione + tutte le liste di carte). È un'istantanea singola — per un file che continua a salvarsi da sé, collegane uno da DB su file.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_download_started = () => `Download avviato.`
 
 
@@ -3041,7 +3145,7 @@ export const db_restore_button = () => `Ripristina da file`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_no_fs_access = () => `Il salvataggio automatico su un file collegato richiede Chrome o Edge 86+ su desktop, oppure Chrome su Android 132+. Safari e Firefox non l'hanno mai supportato, quindi questo browser non ha la scheda DB su file. Scarica e ripristina le copie da qui.`
+export const db_no_fs_access = () => `Il salvataggio automatico su un file collegato richiede Chrome o Edge 86+ su desktop, oppure Chrome su Android 132+. Safari e Firefox non l'hanno mai supportato, quindi questo browser non ha la scheda DB su file. Salva le copie da Copie e ripristinale da qui.`
 
 
 /**

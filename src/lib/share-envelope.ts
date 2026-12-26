@@ -14,7 +14,7 @@
  * only, the same reason `export-format.ts` is pure functions over arrays.
  */
 
-export interface ShareEnvelope {
+interface ShareEnvelope {
 	app: string;
 	schema_version: string;
 	guid: string;

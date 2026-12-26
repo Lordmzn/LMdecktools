@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildQuery, isPlainText, searchCards, SearchSyntaxError } from '../scryfall';
+import {
+	buildQuery,
+	findCard,
+	isPlainText,
+	searchCards,
+	SearchSyntaxError,
+	suggestNames
+} from '../scryfall';
 
 function answering(status: number, body: unknown) {
 	return vi.fn(
@@ -135,5 +142,27 @@ describe('searchCards', () => {
 		const failure = searchCards('bolt', down);
 		await expect(failure).rejects.toThrow('503');
 		await expect(failure).rejects.not.toBeInstanceOf(SearchSyntaxError);
+	});
+});
+
+describe('quick add lookups (#19)', () => {
+	it('asks for names that fit, and says when Scryfall did not answer', async () => {
+		const fetcher = answering(200, { data: ['Lightning Bolt'] });
+		expect(await suggestNames('li & bo', fetcher)).toEqual(['Lightning Bolt']);
+		expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('q=li%20%26%20bo'));
+		await expect(suggestNames('bolt', answering(503, {}))).rejects.toThrow('503');
+	});
+
+	it('finds one card, exactly or roughly, in a set or in any', async () => {
+		const fetcher = answering(200, { id: 'bolt' });
+		await findCard({ name: 'Lightning Bolt', exact: true }, fetcher);
+		expect(fetcher).toHaveBeenLastCalledWith(expect.stringMatching(/\?exact=Lightning\+Bolt$/));
+
+		const inSet = answering(200, { id: 'bolt' });
+		await findCard({ name: 'bolt', set: '2xm', exact: false }, inSet);
+		expect(inSet).toHaveBeenLastCalledWith(expect.stringMatching(/\?fuzzy=bolt&set=2xm$/));
+
+		expect(await findCard({ name: 'li', exact: false }, answering(404, {}))).toBeNull();
+		await expect(findCard({ name: 'li', exact: false }, answering(500, {}))).rejects.toThrow('500');
 	});
 });

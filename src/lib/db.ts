@@ -79,11 +79,6 @@ export function useStorageFactory(f: IDBFactory): void {
 	factory = f;
 }
 
-/** The factory in force, for callers that need to open a database of their own. */
-export function storageFactory(): IDBFactory | undefined {
-	return factory;
-}
-
 /**
  * Whether a named IndexedDB database exists.
  *

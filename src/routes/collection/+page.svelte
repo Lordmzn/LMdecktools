@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CollectionCard from './CollectionCard.svelte';
 	import {
@@ -9,28 +10,14 @@
 		updateCollectionQuantity,
 		setCollectionFinish,
 		cardSetLabel,
-		logAppError
+		reportFailure
 	} from '$lib/store.svelte';
-	import type { ErrorCategory } from '$lib/error-journal';
 	import VersionLine from '$lib/components/VersionLine.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { collectionKey } from '$lib/card-entry';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
+	import { scrollPages } from '$lib/scroll-pages.svelte';
 	import * as m from '$lib/paraglide/messages';
-
-	/**
-	 * A read-only database rejects writes by design, so those failures are a
-	 * user-flow message rather than a defect — journaling them would bury the
-	 * real errors on /diagnostics.
-	 */
-	function reportFailure(
-		category: ErrorCategory,
-		error: unknown,
-		context: Record<string, unknown>
-	) {
-		if (store.isReadOnly) return;
-		logAppError(category, error, context);
-	}
 
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
@@ -44,9 +31,6 @@
 	let shownPlace = $derived(
 		place === UNSORTED || store.physicalLists.some((list) => list.id === place) ? place : ''
 	);
-	const PAGE_SIZE = 50;
-	let visibleCount = $state(PAGE_SIZE);
-	let sentinelEl = $state<HTMLDivElement | null>(null);
 
 	// Filtered and sorted collection
 	let filteredCollection = $derived(
@@ -71,39 +55,22 @@
 			: []
 	);
 
-	let visibleCollection = $derived(filteredCollection.slice(0, visibleCount));
-	let hasMore = $derived(visibleCount < filteredCollection.length);
-
-	// Reset visible count when filter/sort changes
-	$effect(() => {
-		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy, shownPlace];
-		visibleCount = PAGE_SIZE;
-	});
-
-	// Infinite scroll via IntersectionObserver
-	$effect(() => {
-		if (!sentinelEl) return;
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting && hasMore) {
-					visibleCount += PAGE_SIZE;
-				}
-			},
-			{ rootMargin: '200px' }
-		);
-		observer.observe(sentinelEl);
-		return () => observer.disconnect();
-	});
+	const pages = scrollPages(
+		() => filteredCollection.length,
+		() => [filterText, sortBy, shownPlace]
+	);
+	let visibleCollection = $derived(filteredCollection.slice(0, pages.shown));
 
 	// Add card to collection
-	async function addCard(card: any) {
+	async function addCard(card: any, count = 1): Promise<boolean> {
 		try {
-			await addToCollection(card, 1);
+			await addToCollection(card, count);
 			notify(m.collection_notify_added({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'addToCollection', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_add_card(), 'error');
+			return false;
 		}
 	}
 
@@ -119,13 +86,15 @@
 	}
 
 	// Remove one from collection
-	async function handleRemoveOne(card: any) {
+	async function handleRemoveOne(card: any): Promise<boolean> {
 		try {
 			await removeFromCollection(card, 1);
 			notify(m.collection_notify_removed_single({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'removeFromCollection', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_remove_card(), 'error');
+			return false;
 		}
 	}
 
@@ -175,46 +144,15 @@
 
 <NotificationToast bind:show={showNotification} message={notificationMessage} />
 
-<!-- Search Modal -->
 {#if showSearchModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showSearchModal = false)}
+	<Modal
+		title={m.collection_add_modal_title()}
+		size="max-w-4xl"
+		closeButton
+		onclose={() => (showSearchModal = false)}
 	>
-		<div
-			class="panel max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<div class="flex items-center justify-between border-b border-orange-500/[0.08] p-6">
-				<h2 class="text-2xl font-bold tracking-tight text-slate-50">
-					{m.collection_add_modal_title()}
-				</h2>
-				<button
-					onclick={() => (showSearchModal = false)}
-					class="tap-target rounded-lg p-2 text-slate-400 transition hover:bg-orange-500/[0.08] hover:text-orange-300"
-					aria-label={m.common_close()}
-					title={m.common_close()}
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<path d="M18 6 6 18" />
-						<path d="m6 6 12 12" />
-					</svg>
-				</button>
-			</div>
-
-			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<CardSearch onAddCard={addCard} />
-			</div>
-		</div>
-	</div>
+		<CardSearch onAddCard={addCard} onRemoveOne={handleRemoveOne} />
+	</Modal>
 {/if}
 
 <div class="mx-auto max-w-7xl p-4">
@@ -310,10 +248,10 @@
 					/>
 				{/each}
 			</div>
-			{#if hasMore}
-				<div bind:this={sentinelEl} class="flex justify-center py-8">
+			{#if pages.hasMore}
+				<div use:pages.sentinel class="flex justify-center py-8">
 					<p class="font-mono text-xs tracking-wider text-slate-400 uppercase">
-						{m.common_showing_of({ shown: visibleCount, total: filteredCollection.length })}
+						{m.common_showing_of({ shown: pages.shown, total: filteredCollection.length })}
 					</p>
 				</div>
 			{/if}

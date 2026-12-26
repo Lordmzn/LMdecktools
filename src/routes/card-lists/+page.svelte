@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CardListCard from './CardListCard.svelte';
 	import {
@@ -21,11 +22,11 @@
 		ownMissing,
 		setListPhysical,
 		cardSetLabel,
-		logAppError
+		LookupFailedError,
+		reportFailure
 	} from '$lib/store.svelte';
 	import { formatMissingCards } from '$lib/collection';
 	import { listsHolding } from '$lib/holdings';
-	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
 	import VersionLine from '$lib/components/VersionLine.svelte';
 	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
@@ -33,21 +34,8 @@
 	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
+	import { scrollPages } from '$lib/scroll-pages.svelte';
 	import * as m from '$lib/paraglide/messages';
-
-	/**
-	 * A read-only database rejects writes by design, so those failures are a
-	 * user-flow message rather than a defect — journaling them would bury the
-	 * real errors on /diagnostics.
-	 */
-	function reportFailure(
-		category: ErrorCategory,
-		error: unknown,
-		context: Record<string, unknown>
-	) {
-		if (store.isReadOnly) return;
-		logAppError(category, error, context);
-	}
 
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
@@ -60,20 +48,22 @@
 	let showDeleteConfirmModal = $state(false);
 	let showOwnAllModal = $state(false);
 	let importText = $state('');
+	let importError = $state('');
+	/** Names Scryfall does not know, after an import that brought in the rest (#138). */
+	let importNotFound = $state<string[]>([]);
 	let exportText = $state('');
 	let filterText = $state('');
 	let sortBy = $state('name');
-	const PAGE_SIZE = 50;
-	let visibleCount = $state(PAGE_SIZE);
-	let sentinelEl = $state<HTMLDivElement | null>(null);
 
-	async function handleAddCard(card: any) {
+	async function handleAddCard(card: any, count = 1): Promise<boolean> {
 		try {
-			await addCardToList(card);
+			await addCardToList(card, count);
 			notify(m.lists_notify_added_card({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'addCardToList', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_add_card(), 'error');
+			return false;
 		}
 	}
 
@@ -98,14 +88,16 @@
 		}
 	}
 
-	async function handleDecrementQuantity(card: any) {
+	async function handleDecrementQuantity(card: any): Promise<boolean> {
 		try {
 			await decrementListCard(card);
+			return true;
 		} catch {
 			notify(
 				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
 				'error'
 			);
+			return false;
 		}
 	}
 
@@ -153,23 +145,41 @@
 		isImporting = true;
 		importCurrent = 0;
 		importTotal = 0;
+		importError = '';
+		importNotFound = [];
 		try {
-			await importListFromText(importText, (current, total) => {
+			const { list, notFound } = await importListFromText(importText, (current, total) => {
 				importCurrent = current;
 				importTotal = total;
 			});
+			importNotFound = notFound;
+			if (!list) {
+				importError = m.lists_import_nothing();
+				return;
+			}
+			if (notFound.length > 0) return;
 			showImportModal = false;
 			importText = '';
 			notify(m.lists_notify_imported());
 		} catch (error) {
+			if (error instanceof LookupFailedError) {
+				importError = error.message;
+				return;
+			}
 			reportFailure('import', error, {
 				operation: 'importListFromText',
 				lines: importText.split('\n').length
 			});
-			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_import_failed(), 'error');
+			importError = store.isReadOnly ? m.common_read_only_hint() : m.error_import_failed();
 		} finally {
 			isImporting = false;
 		}
+	}
+
+	function openImport() {
+		importError = '';
+		importNotFound = [];
+		showImportModal = true;
 	}
 
 	function handleExport() {
@@ -250,11 +260,8 @@
 		try {
 			await updateListParams({ cardMatching: value });
 		} catch (e) {
-			if (store.isReadOnly) {
-				notify(m.common_read_only_hint(), 'error');
-			} else {
-				logAppError('indexeddb', e, { operation: 'updateListParams', cardMatching: value });
-			}
+			reportFailure('indexeddb', e, { operation: 'updateListParams', cardMatching: value });
+			if (store.isReadOnly) notify(m.common_read_only_hint(), 'error');
 		}
 	}
 
@@ -262,11 +269,8 @@
 		try {
 			await updateListParams({ languageMatching: value });
 		} catch (e) {
-			if (store.isReadOnly) {
-				notify(m.common_read_only_hint(), 'error');
-			} else {
-				logAppError('indexeddb', e, { operation: 'updateListParams', languageMatching: value });
-			}
+			reportFailure('indexeddb', e, { operation: 'updateListParams', languageMatching: value });
+			if (store.isReadOnly) notify(m.common_read_only_hint(), 'error');
 		}
 	}
 
@@ -332,229 +336,167 @@
 		);
 	}
 
-	let visibleListCards = $derived(filteredListCards.slice(0, visibleCount));
-	let hasMore = $derived(visibleCount < filteredListCards.length);
-
-	// Reset visible count when filter/sort changes
-	$effect(() => {
-		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy, showingMissing];
-		visibleCount = PAGE_SIZE;
-	});
-
-	// Infinite scroll via IntersectionObserver
-	$effect(() => {
-		if (!sentinelEl) return;
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting && hasMore) {
-					visibleCount += PAGE_SIZE;
-				}
-			},
-			{ rootMargin: '200px' }
-		);
-		observer.observe(sentinelEl);
-		return () => observer.disconnect();
-	});
+	const pages = scrollPages(
+		() => filteredListCards.length,
+		() => [filterText, sortBy, showingMissing]
+	);
+	let visibleListCards = $derived(filteredListCards.slice(0, pages.shown));
 </script>
 
 <PageMeta title={m.lists_meta_title()} description={m.lists_meta_description()} />
 
 <NotificationToast bind:show={showNotification} message={notificationMessage} />
 
-<!-- Add Cards Modal -->
 {#if showAddCardsModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showAddCardsModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.lists_add_cards_modal_title()}
+	<Modal
+		title={m.lists_add_cards_modal_title()}
+		size="max-w-4xl"
+		closeButton
+		onclose={() => (showAddCardsModal = false)}
 	>
-		<div
-			class="panel max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<div class="flex items-center justify-between border-b border-orange-500/[0.08] p-6">
-				<h2 class="text-2xl font-bold text-slate-100">{m.lists_add_cards_modal_title()}</h2>
-				<button
-					onclick={() => (showAddCardsModal = false)}
-					class="rounded-lg p-2 text-slate-400 transition hover:bg-orange-500/[0.08] hover:text-orange-300"
-					title={m.common_close()}
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<path d="M18 6 6 18" />
-						<path d="m6 6 12 12" />
-					</svg>
-				</button>
-			</div>
-			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<CardSearch target="cardList" onAddCard={handleAddCard} />
-			</div>
-		</div>
-	</div>
+		<CardSearch target="cardList" onAddCard={handleAddCard} onRemoveOne={handleDecrementQuantity} />
+	</Modal>
 {/if}
 
-<!-- Import Modal -->
 {#if showImportModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showImportModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.lists_import_modal_title()}
+	<Modal
+		title={m.lists_import_modal_title()}
+		busy={isImporting}
+		onclose={() => (showImportModal = false)}
 	>
-		<div
-			class="panel w-full max-w-lg rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.lists_import_modal_title()}</h2>
-			<p class="mb-3 text-sm text-slate-400">{m.lists_import_hint()}</p>
-			<VersionBeforeImport into="deck" held={store.uniqueCards} />
-			<textarea
-				bind:value={importText}
-				disabled={isImporting}
-				placeholder={m.lists_import_placeholder()}
-				class="field h-48 w-full font-mono disabled:opacity-50"
-			></textarea>
-			<div class="mt-4 flex justify-end gap-2">
-				<button
-					onclick={() => (showImportModal = false)}
-					disabled={isImporting}
-					class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
-				>
-					{m.common_cancel()}
-				</button>
-				<button
-					onclick={handleImport}
-					disabled={isImporting}
-					class="btn btn-primary disabled:cursor-not-allowed disabled:opacity-75"
-				>
-					{#if isImporting}
-						<svg
-							class="h-4 w-4 animate-spin"
-							xmlns="http://www.w3.org/2000/svg"
-							fill="none"
-							viewBox="0 0 24 24"
-						>
-							<circle
-								class="opacity-25"
-								cx="12"
-								cy="12"
-								r="10"
-								stroke="currentColor"
-								stroke-width="4"
-							/>
-							<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-						</svg>
-						{importTotal > 0
-							? m.lists_import_progress({ current: importCurrent, total: importTotal })
-							: m.lists_importing()}
-					{:else}
-						{m.lists_import_submit()}
-					{/if}
-				</button>
+		<p class="mb-3 text-sm text-slate-400">{m.lists_import_hint()}</p>
+		<VersionBeforeImport into="deck" held={store.uniqueCards} />
+		<textarea
+			bind:value={importText}
+			disabled={isImporting}
+			placeholder={m.lists_import_placeholder()}
+			class="field h-48 w-full font-mono disabled:opacity-50"
+		></textarea>
+		{#if importError}
+			<p
+				class="border-danger-edge bg-danger-surface text-danger mt-3 rounded-lg border p-3 text-sm"
+				role="alert"
+			>
+				{importError}
+			</p>
+		{/if}
+		{#if importNotFound.length > 0}
+			<div
+				class="border-warning-edge bg-warning-surface text-warning mt-3 rounded-lg border p-3 text-sm"
+				role="alert"
+				data-testid="import-not-found"
+			>
+				{#if !importError}<p>{m.lists_import_partial()}</p>{/if}
+				<p>
+					{importNotFound.length === 1
+						? m.db_import_not_found_one({ count: importNotFound.length })
+						: m.db_import_not_found_other({ count: importNotFound.length })}
+				</p>
+				<ul class="mt-1 max-h-24 list-inside list-disc overflow-y-auto">
+					{#each importNotFound as name (name)}
+						<li>{name}</li>
+					{/each}
+				</ul>
 			</div>
-		</div>
-	</div>
+		{/if}
+
+		{#snippet footer()}
+			<button
+				onclick={() => (showImportModal = false)}
+				disabled={isImporting}
+				class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
+			>
+				{m.common_cancel()}
+			</button>
+			<button
+				onclick={handleImport}
+				disabled={isImporting}
+				class="btn btn-primary disabled:cursor-not-allowed disabled:opacity-75"
+			>
+				{#if isImporting}
+					<svg
+						class="h-4 w-4 animate-spin"
+						xmlns="http://www.w3.org/2000/svg"
+						fill="none"
+						viewBox="0 0 24 24"
+					>
+						<circle
+							class="opacity-25"
+							cx="12"
+							cy="12"
+							r="10"
+							stroke="currentColor"
+							stroke-width="4"
+						/>
+						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+					</svg>
+					{importTotal > 0
+						? m.lists_import_progress({ current: importCurrent, total: importTotal })
+						: m.lists_importing()}
+				{:else}
+					{m.lists_import_submit()}
+				{/if}
+			</button>
+		{/snippet}
+	</Modal>
 {/if}
 
-<!-- Delete Confirmation Modal -->
 {#if showDeleteConfirmModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showDeleteConfirmModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.lists_delete_modal_aria()}
+	<Modal
+		title={m.lists_delete_modal_title()}
+		label={m.lists_delete_modal_aria()}
+		size="max-w-sm"
+		danger
+		onclose={() => (showDeleteConfirmModal = false)}
 	>
-		<div
-			class="panel w-full max-w-sm rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h2 class="text-danger mb-3 text-xl font-bold">{m.lists_delete_modal_title()}</h2>
-			<p class="mb-1 text-slate-300">
-				{m.lists_delete_confirm_prefix()}
-				<strong>{store.currentCardList?.name}</strong>?
-			</p>
-			{#if isPhysical}
-				<p class="mb-1 text-sm text-slate-300">{m.lists_delete_physical_note()}</p>
-			{/if}
-			<p class="mb-6 text-sm text-slate-400">{m.common_cannot_be_undone()}</p>
-			<div class="flex justify-end gap-2">
-				<button onclick={() => (showDeleteConfirmModal = false)} class="btn btn-quiet">
-					{m.common_cancel()}
-				</button>
-				<button onclick={handleDeleteList} class="btn btn-danger">{m.common_delete()}</button>
-			</div>
-		</div>
-	</div>
+		<p class="mb-1 text-slate-300">
+			{m.lists_delete_confirm_prefix()}
+			<strong>{store.currentCardList?.name}</strong>?
+		</p>
+		{#if isPhysical}
+			<p class="mb-1 text-sm text-slate-300">{m.lists_delete_physical_note()}</p>
+		{/if}
+		<p class="text-sm text-slate-400">{m.common_cannot_be_undone()}</p>
+		{#snippet footer()}
+			<button onclick={() => (showDeleteConfirmModal = false)} class="btn btn-quiet">
+				{m.common_cancel()}
+			</button>
+			<button onclick={handleDeleteList} class="btn btn-danger">{m.common_delete()}</button>
+		{/snippet}
+	</Modal>
 {/if}
 
 <!-- The user has everything that was missing (#20) -->
 {#if showOwnAllModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showOwnAllModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.lists_own_all_title()}
-	>
-		<div
-			class="panel w-full max-w-sm rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h2 class="mb-3 text-xl font-bold text-slate-100">{m.lists_own_all_title()}</h2>
-			<p class="mb-6 text-sm text-slate-300">{m.lists_own_all_body({ count: copiesMissing })}</p>
-			<div class="flex justify-end gap-2">
-				<button onclick={() => (showOwnAllModal = false)} class="btn btn-quiet">
-					{m.common_cancel()}
-				</button>
-				<button onclick={handleOwnAll} class="btn btn-primary">{m.lists_own_all()}</button>
-			</div>
-		</div>
-	</div>
+	<Modal title={m.lists_own_all_title()} size="max-w-sm" onclose={() => (showOwnAllModal = false)}>
+		<p class="text-sm text-slate-300">{m.lists_own_all_body({ count: copiesMissing })}</p>
+		{#snippet footer()}
+			<button onclick={() => (showOwnAllModal = false)} class="btn btn-quiet">
+				{m.common_cancel()}
+			</button>
+			<button onclick={handleOwnAll} class="btn btn-primary">{m.lists_own_all()}</button>
+		{/snippet}
+	</Modal>
 {/if}
 
-<!-- Export Modal -->
 {#if showExportModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showExportModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.lists_export_modal_title()}
-	>
-		<div
-			class="panel w-full max-w-lg rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.lists_export_modal_title()}</h2>
-			<pre
-				data-testid="export-text"
-				class="h-48 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
-			<div class="mt-4 flex justify-end gap-2">
-				<button
-					onclick={() =>
-						navigator.clipboard.writeText(exportText).then(() => notify(m.lists_notify_copied()))}
-					class="btn btn-quiet"
-				>
-					{m.common_copy()}
-				</button>
-				<button onclick={() => (showExportModal = false)} class="btn btn-primary"
-					>{m.common_close()}</button
-				>
-			</div>
-		</div>
-	</div>
+	<Modal title={m.lists_export_modal_title()} onclose={() => (showExportModal = false)}>
+		<pre
+			data-testid="export-text"
+			class="h-48 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
+		{#snippet footer()}
+			<button
+				onclick={() =>
+					navigator.clipboard.writeText(exportText).then(() => notify(m.lists_notify_copied()))}
+				class="btn btn-quiet"
+			>
+				{m.common_copy()}
+			</button>
+			<button onclick={() => (showExportModal = false)} class="btn btn-primary"
+				>{m.common_close()}</button
+			>
+		{/snippet}
+	</Modal>
 {/if}
 
 <div class="mx-auto max-w-7xl p-4">
@@ -767,7 +709,7 @@
 						{m.common_add_cards()}
 					</button>
 					<button
-						onclick={() => (showImportModal = true)}
+						onclick={openImport}
 						disabled={store.dbMode === 'none'}
 						class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
 					>
@@ -949,10 +891,10 @@
 						/>
 					{/each}
 				</div>
-				{#if hasMore}
-					<div bind:this={sentinelEl} class="flex justify-center py-8">
+				{#if pages.hasMore}
+					<div use:pages.sentinel class="flex justify-center py-8">
 						<p class="text-sm text-slate-500">
-							{m.common_showing_of({ shown: visibleCount, total: filteredListCards.length })}
+							{m.common_showing_of({ shown: pages.shown, total: filteredListCards.length })}
 						</p>
 					</div>
 				{/if}

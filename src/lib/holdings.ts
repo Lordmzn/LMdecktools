@@ -107,7 +107,7 @@ type Matching = Pick<CardList, 'cardMatching' | 'languageMatching'>;
 type Printing = Pick<Card, 'id' | 'name' | 'lang' | 'is_foil'>;
 
 /** Whether a copy of `held` will do where the list asks for `wanted`. */
-export function willDo(wanted: Printing, held: Printing, matching: Matching): boolean {
+function willDo(wanted: Printing, held: Printing, matching: Matching): boolean {
 	if (collectionKey(wanted) === collectionKey(held)) return true;
 	if (matching.languageMatching === 'strict' && (wanted.lang ?? '') !== (held.lang ?? '')) {
 		return false;

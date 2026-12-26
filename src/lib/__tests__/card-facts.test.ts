@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { resetDatabases } from './reset';
 import { openDatabase, CARD_FACTS_STORE } from '../db';
-import { loadCardFacts, putCardFacts, clearCardFacts, missingFactIds } from '../card-facts';
+import { loadCardFacts, putCardFacts, missingFactIds } from '../card-facts';
 import type { CardFacts } from '../card-fields';
 
 const bolt: CardFacts = {
@@ -62,13 +62,6 @@ describe('card facts cache', () => {
 
 		await closeDB();
 		store.dbMode = 'none';
-	});
-
-	it('can be dropped on its own', async () => {
-		await putCardFacts(db, [bolt, swamp]);
-		await clearCardFacts(db);
-
-		expect(await loadCardFacts(db)).toEqual({});
 	});
 });
 

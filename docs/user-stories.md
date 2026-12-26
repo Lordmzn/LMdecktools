@@ -44,6 +44,7 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
 - **[done]** As a user, I want a mistyped query to say what is wrong with it, so that I don't take it for an empty result. _(#79)_
 - **[done]** As a user, I want to search by type, rules text, colour and price without knowing Scryfall syntax, and to see the query that makes, so that I can learn it and continue by hand. _(#80)_
 - **[done]** As a user, I want my recent searches offered under the search box, and to forget one or all of them, so that I can refine a query without retyping it. _(#81)_
+- **[done]** As a user, I want to type in a whole deck without the mouse, with card names suggested and the quantity set from the keyboard, so that a long list goes in quickly. _(#19)_
 - **[done]** As a user, I want to turn over a double-faced card, so that I can read its other side.
 - **[done]** As a user, I want a link to Scryfall search syntax documentation, so that I can write advanced queries.
 

@@ -1,3 +1,5 @@
+import * as m from './paraglide/messages';
+import * as Y from 'yjs';
 import {
 	openDatabase,
 	checkLocalDatabase,
@@ -20,12 +22,10 @@ import {
 	removeSearch,
 	type SearchEntry
 } from './search-history';
-import type { SearchMode } from './scryfall';
+import { lookUpCards, type CardIdentifier, type SearchMode } from './scryfall';
 import { extractPrices, isPriceChoice, isPriceStale, type PriceChoice, type Prices } from './price';
-export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
-import * as m from './paraglide/messages';
 import { claimLeadership, type Leadership } from './leader';
 import {
 	answerClash,
@@ -46,30 +46,8 @@ import {
 } from './sync/devices';
 import { parseInvite } from './sync/invite';
 import { Links, forgetPeers, type PeerState, type PeerStatus } from './sync/links';
-export type { ClashValue, OpenClash } from './sync/clashes';
-export type { PeerStatus } from './sync/links';
-
-/** A line of the device list (#124). */
-export interface OtherDevice {
-	/** Its id in the document. Missing until the first sync. */
-	id?: string;
-	/** Only for a device this one is paired with. */
-	key?: string;
-	name: string;
-	/** Only for a device this one is paired with. The others are known from hearsay. */
-	state?: PeerState;
-	/** The last completed sync. */
-	seen?: number;
-	/** Something changed here after that. */
-	behind?: boolean;
-}
 import { FolderSync, type FileProblem } from './desktop/folder-sync';
-import {
-	formatCollectionFile,
-	formatDeckFile,
-	parseDeckFile,
-	type FileCard
-} from './desktop/deck-files';
+import type { FileCard } from './desktop/deck-files';
 import {
 	acquireMissing,
 	claimFromUnsorted,
@@ -91,38 +69,18 @@ import {
 	type Dispute,
 	type Place
 } from './holdings';
-import {
-	COLLECTION_TARGET,
-	contentChanges,
-	contentsOf,
-	decodeContents,
-	encodeContents,
-	newestFirst,
-	snapshotOf,
-	suggestVersion,
-	toCard,
-	type Contents,
-	type PartChange,
-	type Snapshot,
-	type SuggestionReason,
-	type Version
-} from './versions';
-export { COLLECTION_TARGET } from './versions';
-export type { CardChange, Contents, PartChange, Version } from './versions';
+import { decodeContents, encodeContents, type Version } from './versions';
 import {
 	beforeClose,
 	chooseFolder,
 	computerName,
 	folderBackend,
-	historyBackend,
 	keepInFolder,
 	onFolderChanged,
 	openFolder,
 	pairingBackend,
 	revealFolder
 } from './desktop/backend';
-export type { FileProblem } from './desktop/folder-sync';
-import * as Y from 'yjs';
 import type { IndexeddbPersistence } from 'y-indexeddb';
 import {
 	APP_NAME,
@@ -138,8 +96,6 @@ import {
 	isBlankDocument,
 	upgradeDocument,
 	addVersion as docAddVersion,
-	dropVersionContents as docDropVersionContents,
-	setVersionContents as docSetVersionContents,
 	readVersions as docReadVersions,
 	createList as docCreateList,
 	destroyPersistence,
@@ -150,11 +106,9 @@ import {
 	readList as docReadList,
 	readLists as docReadLists,
 	readMeta,
-	readPayload,
 	removeCollectionCard as docRemoveCollectionCard,
 	removeList as docRemoveList,
 	removeListCard as docRemoveListCard,
-	setListCardOwned as docSetListCardOwned,
 	seedDocument,
 	setCollectionQuantity as docSetCollectionQuantity,
 	updateFor,
@@ -163,7 +117,6 @@ import {
 	upsertListCard as docUpsertListCard,
 	type DocumentList
 } from './ydoc';
-
 import {
 	logError,
 	loadErrorJournal as dbLoadErrorJournal,
@@ -186,10 +139,7 @@ import {
 	type CardFactsIndex
 } from './card-facts';
 import { collectionKey, listKey, sectionOf, type Section } from './card-entry';
-import { diffProjections, mergeCardListSets, mergeCollections } from './merge';
-import type { CardsDelta, ListMergeDetail } from './merge';
 import { parsePlainText, type ParsedCard } from './import-parser';
-import { parseImportFile, assertRestorable, type ImportPayload } from './import-guard';
 import { buildShareEnvelope } from './share-envelope';
 import {
 	formatCollectionAsCSV,
@@ -206,40 +156,77 @@ import {
 	type OwnershipCheckParams,
 	type OwnershipCheckResult
 } from './collection';
-export type { OwnershipCheckParams, OwnershipCheckResult, CollectionIndex } from './collection';
+import { cancelDebouncedWrite, stopPolling, type LinkedFileStatus } from './linked-file';
 import {
-	isFileSystemAccessSupported,
-	pickAndLinkNewFile,
-	pickAndLinkExistingFile,
-	loadStoredHandle,
-	unlinkFile as unlinkFileHandle,
-	checkPermission,
-	requestPermission,
-	writeWithRetry,
-	enqueueWrite,
-	classifyWriteError,
-	describeWriteError,
-	readFileData,
-	readFileLastModified,
-	scheduleDebouncedWrite,
-	cancelDebouncedWrite,
-	startPolling,
-	stopPolling,
-	updateLastKnownModified,
-	type LinkedFileStatus
-} from './linked-file';
-export type { LinkedFileStatus } from './linked-file';
+	type VersionNotes,
+	leaveHistory,
+	saveVersionNotes,
+	followVersions,
+	collectVersions
+} from './versions-store.svelte';
+import { triggerAutoSave, initLinkedFile } from './linked-file-store';
+import { unionInto } from './import-store';
+export {
+	shownContents,
+	versionStatus,
+	saveVersion,
+	quietVersion,
+	openVersion,
+	restoreVersion,
+	versionToNewDeck
+} from './versions-store.svelte';
+export type { VersionStatus } from './versions-store.svelte';
+export {
+	saveNow,
+	finishSaving,
+	linkFile,
+	linkExistingFile,
+	unlinkFile,
+	changeFile,
+	retryWrite,
+	reconnectFile,
+	previewMergeFromFile,
+	mergeFromFile
+} from './linked-file-store';
+export { previewPayload, inspectImportFile, loadFromFile, importDatabase } from './import-store';
+export type { MergePreview } from './import-store';
+export type { ClashValue, OpenClash } from './sync/clashes';
+
+export { COLLECTION_TARGET } from './versions';
+export type { Contents, PartChange, Version } from './versions';
+export type { FileProblem } from './desktop/folder-sync';
+export type { OwnershipCheckParams } from './collection';
 export { isFileSystemAccessSupported } from './linked-file';
+
+/** A line of the device list (#124). */
+export interface OtherDevice {
+	/** Its id in the document. Missing until the first sync. */
+	id?: string;
+	/** Only for a device this one is paired with. */
+	key?: string;
+	name: string;
+	/** Only for a device this one is paired with. The others are known from hearsay. */
+	state?: PeerState;
+	/** The last completed sync. */
+	seen?: number;
+	/** Something changed here after that. */
+	behind?: boolean;
+}
 
 // Device-local database: the auto-load preference, the linked-file handle, the
 // document guid, the error journal, the card-facts cache. No user data (#47).
 let db: IDBDatabase | null = null;
 
 /** Ensure db is open, re-opening if needed (e.g. after HMR or race condition). */
-async function ensureDB(): Promise<IDBDatabase> {
+export async function ensureDB(): Promise<IDBDatabase> {
 	if (!db) {
 		db = await openDatabase();
 	}
+	return db;
+}
+
+/** The device-local database, or null while none is open. */
+export function currentDatabase(): IDBDatabase | null {
 	return db;
 }
 
@@ -264,9 +251,14 @@ let folderSync: FolderSync | null = null;
 let links: Links | null = null;
 
 /** The guid lives in device-local metadata; the lineage it names lives in the document. */
-const GUID_KEY = 'documentGuid';
+export const GUID_KEY = 'documentGuid';
 
-function requireDoc(): Y.Doc {
+/** Another tab has the linked file and the connections (C3), so this one leaves them alone. */
+export function isFollowerTab(): boolean {
+	return leadership !== null && !leadership.isLeader;
+}
+
+export function requireDoc(): Y.Doc {
 	if (!doc) throw new Error('No document is open.');
 	return doc;
 }
@@ -279,11 +271,11 @@ function requireDoc(): Y.Doc {
  * own stale projection would lose the write before it. The runes are for
  * rendering; the document is the authority.
  */
-function liveLists(): CardList[] {
+export function liveLists(): CardList[] {
 	return docReadLists(requireDoc()) as CardList[];
 }
 
-function liveCollection(): CollectionCard[] {
+export function liveCollection(): CollectionCard[] {
 	return docReadCollection(requireDoc());
 }
 
@@ -324,7 +316,7 @@ function projectDocument(): void {
  * `replaceWith` fills a document that takes the place of the stored one, whose
  * guid has been set in the metadata beforehand.
  */
-async function openDocument(options: {
+export async function openDocument(options: {
 	persist: boolean;
 	replaceWith?: (doc: Y.Doc) => void;
 }): Promise<Y.Doc> {
@@ -517,13 +509,13 @@ async function stopForNewerFormat(): Promise<void> {
  * an open IndexedDB connection, and a `deleteDatabase()` behind a live
  * connection blocks — silently, until something times out.
  */
-async function closeDocument(): Promise<void> {
+export async function closeDocument(): Promise<void> {
 	stopLinks();
 	stopWatchingFolder?.();
 	stopWatchingFolder = null;
 	await folderSync?.stop();
 	folderSync = null;
-	inHistory = null;
+	leaveHistory();
 	tabs?.disconnect();
 	tabs = null;
 	leadership?.release();
@@ -627,17 +619,23 @@ function recordHandEdits(
 }
 
 /** Cards for lines of a file that name one this device does not hold. */
-async function resolveFileCards(lines: FileCard[]) {
-	const { cards } = await resolveParsedCards(
-		lines.map((line) => ({
-			quantity: line.count,
-			name: line.name,
-			setCode: line.set,
-			collectorNumber: line.number,
-			scryfallId: line.id
-		}))
-	);
-	return cards.map((card) => card ?? null);
+export async function resolveFileCards(lines: FileCard[]) {
+	try {
+		const { cards } = await resolveParsedCards(
+			lines.map((line) => ({
+				quantity: line.count,
+				name: line.name,
+				setCode: line.set,
+				collectorNumber: line.number,
+				scryfallId: line.id
+			}))
+		);
+		return cards.map((card) => card ?? null);
+	} catch (error) {
+		// Offline, a line that has an id is still enough to go on with.
+		if (error instanceof LookupFailedError) return lines.map(() => null);
+		throw error;
+	}
 }
 
 /** Save what is not in the files yet. The window waits for this before it closes. */
@@ -865,326 +863,6 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 	await hydrateCardFacts();
 }
 
-// ==================== SAVED VERSIONS (#122) ====================
-
-/** What this device remembers about when to suggest a version. Never synced. */
-export interface VersionNotes {
-	/** The last "Not now". */
-	notNow?: { at: number; changed: number };
-	/** Another device changed something since the last version. */
-	changedElsewhere: boolean;
-	/** A deck knows when it was last edited; the collection does not. */
-	collectionEdited: number;
-	/** When anything here last changed, to tell which devices do not have it (#124). */
-	lastChange: number;
-}
-
-const VERSION_NOTES_KEY = 'versionNotes';
-/** The versions the desktop's history holds, or null in a browser. */
-let inHistory: Set<string> | null = null;
-let collecting: Promise<void> = Promise.resolve();
-
-async function saveVersionNotes(): Promise<void> {
-	if (db) await putMetadata(db, VERSION_NOTES_KEY, $state.snapshot(store.versionNotes));
-}
-
-async function followVersions(current: Y.Doc, _db: IDBDatabase): Promise<void> {
-	const stored = await getMetadata(_db, VERSION_NOTES_KEY);
-	store.versionNotes = {
-		changedElsewhere: false,
-		collectionEdited: 0,
-		lastChange: 0,
-		...((stored?.value as VersionNotes | undefined) ?? {})
-	};
-	current.getMap('collection').observeDeep(() => {
-		store.versionNotes.collectionEdited = Date.now();
-	});
-	for (const part of ['collection', 'card_lists', 'versions', 'clashes']) {
-		current.getMap(part).observeDeep(() => {
-			store.versionNotes.lastChange = Date.now();
-			void saveVersionNotes();
-		});
-	}
-	current.getMap('versions').observe(() => {
-		if (inHistory && docReadVersions(current).some(({ id }) => !inHistory!.has(id))) {
-			void collectVersions(current);
-		}
-	});
-}
-
-/** A version as the desktop's history keeps it: the text its files would have. */
-function versionFiles({ collection, decks }: Contents): Record<string, string> {
-	const cardsOf = (snapshot: Snapshot) =>
-		snapshot.cards.map((line) => ({
-			...toCard(line),
-			LM_quantity: line.count,
-			quantity_owned: line.count
-		}));
-	return {
-		'Collection.json': formatCollectionFile(cardsOf(collection)),
-		// By id rather than by name, so that renaming a deck does not split its history.
-		...Object.fromEntries(
-			decks.map((deck) => [
-				`Decks/${deck.id}.json`,
-				formatDeckFile({ ...deck, cards: cardsOf(deck) })
-			])
-		)
-	};
-}
-
-function contentsFromFiles(files: Record<string, string>): Contents {
-	const read = (text: string): Snapshot & { created_at: number } => {
-		const file = parseDeckFile(text);
-		return {
-			name: file.name ?? '',
-			cardMatching: file.cardMatching ?? 'generic',
-			languageMatching: file.languageMatching ?? 'any',
-			...(file.physical ? { physical: true } : {}),
-			created_at: file.created_at ?? 0,
-			cards: file.cards
-		};
-	};
-	const { 'Collection.json': collection, ...decks } = files;
-	return {
-		collection: collection ? read(collection) : snapshotOf([]),
-		decks: Object.entries(decks).map(([path, text]) => ({
-			...read(text),
-			id: path.slice('Decks/'.length, -'.json'.length)
-		}))
-	};
-}
-
-/**
- * Move versions saved anywhere into the desktop's history, and list in the
- * document the ones only the history knows. Their contents then leave the
- * document, except for the latest, which every device compares with.
- */
-function collectVersions(current: Y.Doc): Promise<void> {
-	collecting = collecting
-		.then(async () => {
-			const kept = await historyBackend.list();
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-			const held = new Set(kept.map(({ id }) => id));
-			for (const version of docReadVersions(current)) {
-				if (held.has(version.id) || !version.contents) continue;
-				await historyBackend.add(version, versionFiles(decodeContents(version.contents)));
-				held.add(version.id);
-			}
-			if (current !== doc) return;
-			inHistory = held;
-
-			const listed = new Set(docReadVersions(current).map(({ id }) => id));
-			for (const version of kept) {
-				if (!listed.has(version.id)) docAddVersion(current, version);
-			}
-
-			const [latest, ...older] = newestFirst(docReadVersions(current));
-			docDropVersionContents(
-				current,
-				older.filter(({ id, contents }) => contents !== undefined && held.has(id)).map((v) => v.id)
-			);
-			// After a rebuild from the files alone, the latest has to come back.
-			if (latest && !latest.contents && held.has(latest.id)) {
-				const contents = await openVersion(latest);
-				if (contents && current === doc) {
-					docSetVersionContents(current, latest.id, encodeContents(contents));
-				}
-			}
-		})
-		.catch((error) => logAppError('linked-file', error, { operation: 'collectVersions' }));
-	return collecting;
-}
-
-/** The decks and the collection as they are on screen. */
-export function shownContents(): Contents {
-	return contentsOf(store.collection, store.savedCardLists);
-}
-
-export interface VersionStatus {
-	last: Version | null;
-	/** What changed since the last version, part by part. */
-	parts: PartChange[];
-	/** How many cards that is. */
-	changed: number;
-	lastEdit: number;
-	suggestion: SuggestionReason | null;
-}
-
-/** Where things stand against the last version. Reads runes, so it can be derived. */
-export function versionStatus(now: number): VersionStatus {
-	const last = newestFirst(store.versions)[0] ?? null;
-	const lastEdit = Math.max(
-		store.versionNotes.collectionEdited,
-		...store.savedCardLists.map((list) => list.updated_at)
-	);
-	// A version from another device whose contents are not here yet says nothing
-	// about what changed.
-	if (last && !last.contents) return { last, parts: [], changed: 0, lastEdit, suggestion: null };
-
-	const parts = contentChanges(last ? decodeContents(last.contents!) : null, shownContents());
-	const changed = parts.reduce((sum, part) => sum + part.cards.length, 0);
-	const suggestion = suggestVersion({
-		changed,
-		lastEdit,
-		synced: store.versionNotes.changedElsewhere,
-		quiet: store.versionNotes.notNow,
-		now
-	});
-	return { last, parts, changed, lastEdit, suggestion };
-}
-
-/** Save the collection and every deck as they are now. */
-export async function saveVersion(name?: string): Promise<void> {
-	assertWritable();
-	const current = requireDoc();
-	const last = newestFirst(docReadVersions(current))[0];
-	docAddVersion(current, {
-		id: crypto.randomUUID(),
-		name: name?.trim() || undefined,
-		// Always the latest, even if another device's clock runs ahead of this one.
-		saved_at: Math.max(Date.now(), (last?.saved_at ?? 0) + 1),
-		contents: encodeContents(contentsOf(liveCollection(), liveLists()))
-	});
-	store.versionNotes.notNow = undefined;
-	store.versionNotes.changedElsewhere = false;
-	await saveVersionNotes();
-	if (inHistory) await collectVersions(current);
-}
-
-/** "Not now": say nothing more until as much changes again, or a week passes. */
-export async function quietVersion(changed: number): Promise<void> {
-	store.versionNotes.notNow = { at: Date.now(), changed };
-	await saveVersionNotes();
-}
-
-/** What a version held, or null when only another device has it. */
-export async function openVersion(version: Version): Promise<Contents | null> {
-	if (version.contents) return decodeContents(version.contents);
-	if (!inHistory?.has(version.id)) return null;
-	const files = await historyBackend.read(version.id);
-	return files && contentsFromFiles(files);
-}
-
-async function requireContents(version: Version): Promise<Contents> {
-	const contents = await openVersion(version);
-	if (!contents) throw new Error('That version is on another device.');
-	return contents;
-}
-
-/** How to store the lines of a version, once those not held here are looked up. */
-async function versionCards(lines: FileCard[]): Promise<(line: FileCard) => Card> {
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const known = new Map<string, object>(
-		[...liveCollection(), ...liveLists().flatMap((list) => list.cards)].map((c) => [c.id, c])
-	);
-	const missing = lines.filter((line) => !known.has(line.id!));
-	if (missing.length > 0) {
-		const found = await resolveFileCards(missing);
-		missing.forEach((line, i) => {
-			if (found[i]?.id === line.id) known.set(line.id!, found[i]);
-		});
-	}
-	return (line) => ({
-		...toStoredListCard({ ...known.get(line.id!), ...definedOnly(toCard(line)) }, line.count),
-		// Said even when there are none, or the deck would keep the copies it has now.
-		owned: line.owned ?? 0
-	});
-}
-
-function definedOnly<T extends object>(value: T): Partial<T> {
-	return Object.fromEntries(
-		Object.entries(value).filter(([key, v]) => v !== undefined || key === 'is_foil')
-	) as Partial<T>;
-}
-
-/**
- * Go back to a version: all of it, or with a `target` only one deck or the
- * collection. A deck deleted since comes back, and going back to all of it
- * removes the decks made since.
- *
- * Going back to one deck does not change how many cards there are: it takes the
- * copies it had from Unsorted, and those that are elsewhere now are missing (#20).
- */
-export async function restoreVersion(version: Version, target?: string): Promise<void> {
-	assertWritable();
-	const contents = await requireContents(version);
-	const now = contentsOf(liveCollection(), liveLists());
-	// What is already the same is left alone, or every device would hear about it.
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const differs = new Set(contentChanges(now, contents).map((part) => part.target));
-	const wants = (id: string) => differs.has(id) && (target === undefined || target === id);
-	const decks = contents.decks.filter(({ id }) => wants(id));
-	const collection = wants(COLLECTION_TARGET) ? contents.collection.cards : null;
-	const toStored = await versionCards([
-		...decks.flatMap(({ cards }) => cards),
-		...(collection ?? [])
-	]);
-
-	const current = requireDoc();
-	// In one transaction, so that no device ever sees half of it.
-	current.transact(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-		const present = new Set(docReadLists(current).map(({ id }) => id));
-		for (const deck of decks) {
-			const { physical = false, ...settings } = deck;
-			if (!present.has(deck.id)) docCreateList(current, deck.name, deck);
-			else {
-				docUpdateList(current, deck.id, settings);
-				if (Boolean(docReadList(current, deck.id)?.physical) !== physical) {
-					setPhysical(current, deck.id, physical);
-				}
-			}
-			writeListCards(current, deck.id, deck.cards.map(toStored));
-		}
-		if (target === undefined) {
-			for (const { id } of contents.decks) present.delete(id);
-			for (const id of present) docRemoveList(current, id);
-		}
-
-		if (target === undefined) {
-			// Everything goes back together, so each deck has what it had.
-			for (const deck of decks) {
-				for (const card of deck.cards.map(toStored)) {
-					docSetListCardOwned(current, deck.id, listKey(card), card.owned ?? 0);
-				}
-			}
-		}
-
-		if (!collection) return;
-		const cards = collection.map(toStored);
-		// The cards in a deck stay there, so the count cannot go below them (#20).
-		const placed = ownedInLists(docReadLists(current));
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-		const wanted = new Set(cards.map((card) => collectionKey(card)));
-		for (const card of docReadCollection(current)) {
-			const key = collectionKey(card);
-			if (wanted.has(key)) continue;
-			const left = Math.min(placed.get(key) ?? 0, card.quantity_owned);
-			if (left > 0) docSetCollectionQuantity(current, key, left);
-			else docRemoveCollectionCard(current, key);
-		}
-		for (const card of cards) {
-			const count = Math.max(card.LM_quantity, placed.get(collectionKey(card)) ?? 0);
-			docUpsertCollectionCard(current, card, count);
-		}
-	});
-	await Promise.resolve();
-}
-
-/** Turn a deck as a version had it into a deck of its own, and select it. */
-export async function versionToNewDeck(
-	version: Version,
-	target: string,
-	name: string
-): Promise<void> {
-	assertWritable();
-	const deck = (await requireContents(version)).decks.find(({ id }) => id === target);
-	if (!deck) throw new Error('That version does not have this deck.');
-	const toStored = await versionCards(deck.cards);
-	const { cardMatching, languageMatching } = deck;
-	await createListFromCards(name, deck.cards.map(toStored), { cardMatching, languageMatching });
-}
-
 /** The whole document, as the bytes a file or a peer receives (T0). */
 export function documentUpdate(): Uint8Array {
 	return updateFor(requireDoc());
@@ -1215,17 +893,9 @@ export function countCardsInLists(lists: { cards: { LM_quantity: number }[] }[])
 }
 
 // ==================== STORE ====================
-export type DBMode = 'none' | 'peek' | 'active';
+type DBMode = 'none' | 'peek' | 'active';
 
-export interface StoreInterface {
-	dbMode: DBMode;
-	dbLoaded: boolean; // derived: dbMode !== 'none' (backward compat)
-	isReadOnly: boolean; // derived: dbMode !== 'active'
-	savedCardLists: CardList[];
-	collection: CollectionCard[];
-}
-
-class Store implements StoreInterface {
+class Store {
 	// DB state
 	dbMode = $state<DBMode>('none');
 
@@ -1328,7 +998,6 @@ class Store implements StoreInterface {
 		return this.savedCardLists.find((list) => list.id === this.currentCardListId) ?? null;
 	}
 	listCards = $derived(this.currentCardList?.cards || []);
-	listNames = $derived(this.savedCardLists.map((list) => list.name));
 	totalCards = $derived(countCards(this.listCards));
 	uniqueCards = $derived(this.listCards.length);
 
@@ -1431,7 +1100,7 @@ class Store implements StoreInterface {
 // Export a single shared instance
 export const store = new Store();
 
-function assertWritable(): void {
+export function assertWritable(): void {
 	if (store.dbMode !== 'active') {
 		throw new Error('Database is read-only. Please select a database to enable writing.');
 	}
@@ -1471,7 +1140,10 @@ export function cardSetLabel(card: { id?: string; set?: string } | null | undefi
  * what is already cached. Never throws — this is a cache, and a failed cache
  * write is not a reason to fail the user's edit.
  */
-async function cacheCardFacts(cards: unknown[], target: IDBDatabase | null = db): Promise<void> {
+export async function cacheCardFacts(
+	cards: unknown[],
+	target: IDBDatabase | null = db
+): Promise<void> {
 	const fresh: CardFacts[] = [];
 
 	for (const card of cards) {
@@ -1544,9 +1216,9 @@ export async function refreshPrices(cards: { id?: string }[]): Promise<number> {
 	const due = stalePriceIds(cards);
 	if (due.length === 0) return 0;
 
-	const { found } = await fetchCardsByIds(due);
-	await cachePrices([...found.values()]);
-	return due.length - found.size;
+	const fetched = await fetchCardsByIds(due);
+	await cachePrices(fetched);
+	return due.length - fetched.length;
 }
 
 /** Choose the price to show. Kept for the next visit only if a database is open. */
@@ -1565,7 +1237,7 @@ async function loadPriceField(): Promise<void> {
 }
 
 /** Every card currently held, list cards and collection alike. */
-function allHeldCards(): { id?: string }[] {
+export function allHeldCards(): { id?: string }[] {
 	return [...store.collection, ...store.savedCardLists.flatMap((list) => list.cards)];
 }
 
@@ -1588,16 +1260,16 @@ export async function hydrateCardFacts(): Promise<void> {
 
 	hydrating = true;
 	try {
-		const { found } = await fetchCardsByIds(missing);
-		await cacheCardFacts([...found.values()]);
-		await cachePrices([...found.values()]);
+		const cards = await fetchCardsByIds(missing);
+		await cacheCardFacts(cards);
+		await cachePrices(cards);
 	} finally {
 		hydrating = false;
 	}
 }
 
 /** Read the cached facts for everything in this database into memory. */
-async function loadCardFactsIndex(): Promise<void> {
+export async function loadCardFactsIndex(): Promise<void> {
 	if (!db) return;
 
 	try {
@@ -1705,7 +1377,7 @@ export async function localDatabaseExists(): Promise<boolean> {
  * Try to auto-load the local database if the user previously connected it.
  * Called once on app startup from +layout.svelte.
  */
-export async function tryAutoLoadDB() {
+async function tryAutoLoadDB() {
 	if (store.dbMode !== 'none') return;
 
 	if (!(await localDatabaseExists())) return;
@@ -1807,7 +1479,11 @@ export function exportDB(): Uint8Array {
 // ==================== COPY REGISTRY (#90) ====================
 
 /** Upsert a copy's last-seen time, keyed to the current lineage. A no-op with no database open. */
-async function recordCopySeen(kind: CopyEntry['kind'], id: string, label: string): Promise<void> {
+export async function recordCopySeen(
+	kind: CopyEntry['kind'],
+	id: string,
+	label: string
+): Promise<void> {
 	const guid = documentGuid();
 	if (!db || !guid) return;
 	store.copyRegistryEntries = await recordCopy(db, guid, { id, kind, label, lastSeen: Date.now() });
@@ -1837,7 +1513,7 @@ function shareFilename(): string {
 }
 
 /** The `.json` share envelope (T2b) for the whole document, ready for `navigator.share`. */
-export function shareEnvelopeFile(): File {
+function shareEnvelopeFile(): File {
 	const json = buildShareEnvelope(new Uint8Array(exportDB()), {
 		app: APP_NAME,
 		guid: documentGuid() ?? '',
@@ -1907,6 +1583,19 @@ export function logAppError(
 	});
 }
 
+/**
+ * `logAppError()` for a write the user asked for. A read-only database rejects
+ * writes by design, so those failures are a message to the user rather than a
+ * defect, and logging them would bury the real errors on /diagnostics.
+ */
+export function reportFailure(
+	category: ErrorCategory,
+	error: unknown,
+	context: Record<string, unknown>
+): void {
+	if (!store.isReadOnly) logAppError(category, error, context);
+}
+
 /** Entries for the /diagnostics page, newest first. Empty when no DB is open. */
 export async function loadErrorJournal(): Promise<ErrorEntry[]> {
 	if (!db) return [];
@@ -1923,748 +1612,48 @@ export function isErrorJournalAvailable(): boolean {
 	return db !== null;
 }
 
-// ==================== LINKED FILE ====================
-
-let linkedHandle: FileSystemFileHandle | null = null;
-
-function applyWriteSuccess(timestamp: number): void {
-	store.linkedFileLastSaved = timestamp;
-	store.linkedFileError = null;
-	store.linkedFileWriting = false;
-
-	// The linked file is a copy too — it just refreshes itself instead of aging
-	// like an export (#90). Not awaited: nothing downstream depends on when the
-	// registry write lands.
-	if (store.linkedFileName) void recordCopySeen('linked-file', 'linked-file', store.linkedFileName);
-}
-
-function applyWriteError(error: unknown): void {
-	const kind = classifyWriteError(error);
-	logAppError('linked-file', error, { operation: 'write', kind, fileName: store.linkedFileName });
-
-	if (kind === 'permission') {
-		// Access was revoked rather than the write failing — reconnecting
-		// re-prompts for permission, which "Retry" cannot do.
-		store.linkedFileStatus = 'reconnect';
-		store.linkedFilePermissionDenied = false;
-		permissionRequested = false;
-		stopPolling();
-	} else {
-		store.linkedFileStatus = kind === 'not-found' ? 'not-found' : 'write-error';
-	}
-
-	store.linkedFileError = describeWriteError(error);
-	store.linkedFileWriting = false;
-}
-
-/** Serialized write of the current store state, with shared status handling. */
-function performWrite(handle: FileSystemFileHandle): Promise<void> {
-	store.linkedFileWriting = true;
-	return enqueueWrite(async () => {
-		try {
-			await writeWithRetry(handle, documentUpdate());
-			const ts = Date.now();
-			updateLastKnownModified(ts);
-			applyWriteSuccess(ts);
-		} catch (error) {
-			applyWriteError(error);
-		}
-	});
-}
+// ==================== SCRYFALL LOOKUPS ====================
 
 /**
- * Watch the file for changes made outside this app — leader only.
- *
- * A follower polling would re-read and re-apply what the leader has already
- * applied and broadcast, and would hold a second read of the file open on every
- * tick for nothing.
+ * An import could not be looked up, so nothing was changed (#138). The message is
+ * for the user; what went wrong is in the error journal.
  */
-function startPollingAsLeader(handle: FileSystemFileHandle): void {
-	if (leadership && !leadership.isLeader) return;
-	startPolling(handle, handleExternalChange);
-}
-
-function triggerAutoSave(): void {
-	if (store.linkedFileStatus !== 'active' || !linkedHandle) return;
-	// Only the leader writes the file (C3). A follower's edit still gets there:
-	// it reaches the leader over the tab channel, and the leader's own `update`
-	// handler schedules the write.
-	if (leadership && !leadership.isLeader) return;
-
-	store.linkedFileWriting = true;
-	scheduleDebouncedWrite(linkedHandle, () => documentUpdate(), applyWriteSuccess, applyWriteError);
-}
-
-export async function saveNow(): Promise<void> {
-	if (store.linkedFileStatus !== 'active' || !linkedHandle) return;
-
-	// Supersede any pending autosave; this write carries the same state.
-	cancelDebouncedWrite();
-	await performWrite(linkedHandle);
-}
-
-/**
- * Write out what the linked-file autosave is still holding back, before the page
- * reloads (#134). A failed write does not throw: the browser's own copy already
- * has the change.
- */
-export async function finishSaving(): Promise<void> {
-	if (store.linkedFileWriting) await saveNow();
-}
-
-async function handleExternalChange(): Promise<void> {
-	if (linkedHandle && (await refuseNewerFile(linkedHandle))) return;
-	store.linkedFileExternalChange = true;
-}
-
-/**
- * Stop using a linked file another device has moved to a newer format (#121).
- *
- * Saving over it would replace it with the older one, so the file is left as it
- * is and the status says why. An empty or unreadable file is not a newer one.
- */
-async function refuseNewerFile(handle: FileSystemFileHandle): Promise<boolean> {
-	try {
-		const { schema_version } = peekPayload(await readFileData(handle));
-		if ((schema_version ?? 0) <= DOC_SCHEMA_VERSION) return false;
-	} catch {
-		return false;
+export class LookupFailedError extends Error {
+	constructor() {
+		super(m.error_import_lookup_failed());
+		this.name = 'LookupFailedError';
 	}
-
-	cancelDebouncedWrite();
-	stopPolling();
-	store.linkedFileStatus = 'write-error';
-	store.linkedFileError = m.import_error_newer_format();
-	store.linkedFileWriting = false;
-	return true;
 }
 
-export async function initLinkedFile(): Promise<void> {
-	if (!db || !isFileSystemAccessSupported()) return;
-
-	const handle = await loadStoredHandle(db);
-	if (!handle) {
-		store.linkedFileStatus = 'none';
-		return;
-	}
-
-	linkedHandle = handle;
-	store.linkedFileName = handle.name;
-
-	try {
-		const perm = await checkPermission(handle);
-		if (perm === 'granted') {
-			if (await refuseNewerFile(handle)) return;
-			store.linkedFileStatus = 'active';
-			try {
-				const modified = await readFileLastModified(handle);
-				updateLastKnownModified(modified);
-			} catch {
-				// File may not exist yet — that's fine
-			}
-			startPollingAsLeader(handle);
-		} else {
-			store.linkedFileStatus = 'reconnect';
-		}
-	} catch (error) {
-		logAppError('linked-file', error, {
-			operation: 'initLinkedFile',
-			fileName: store.linkedFileName
+/** Fetch cards where a gap does no harm. What could not be fetched is journalled and left out. */
+async function fetchCardsByIds(ids: string[]): Promise<any[]> {
+	const { cards, unanswered, error } = await lookUpCards(ids.map((id) => ({ id })));
+	if (unanswered.length > 0) {
+		logAppError('scryfall-api', error, {
+			operation: 'fetchCardsByIds',
+			unanswered: unanswered.length
 		});
-		store.linkedFileStatus = 'not-found';
 	}
+	return cards;
 }
 
-export async function linkFile(): Promise<void> {
-	const _db = await ensureDB();
-
-	const deviceId = await getOrCreateDeviceId(_db);
-	const handle = await pickAndLinkNewFile(_db, deviceId);
-	linkedHandle = handle;
-	store.linkedFileName = handle.name;
-	store.linkedFileStatus = 'active';
-	store.linkedFileError = null;
-
-	// Write current state to the file immediately
-	await performWrite(handle);
-
-	startPollingAsLeader(handle);
-}
-
-/**
- * Bring an incoming payload into the document, by whichever of the two
- * operations its lineage calls for (C4).
- *
- * **Same guid** — the file is a replica of this database. Applying its update
- * is a true merge: concurrent edits reconcile, and deletions propagate, because
- * both sides share history and tombstones.
- *
- * **Different guid** — a friend's file, or one from a compacted lineage. Those
- * documents are not peers, so applying the update would adopt a stranger's
- * history wholesale. It goes through the explicit union in `merge.ts` instead,
- * written back as ordinary local edits.
- *
- * Same bytes, different results — which is why the UI has to say which one a
- * file is getting.
- */
-async function applyPayloadToDocument(data: Uint8Array): Promise<void> {
-	const current = requireDoc();
-	const incoming = peekPayload(data);
-	const format = incoming.schema_version ?? DOC_SCHEMA_VERSION;
-	if (format > DOC_SCHEMA_VERSION) throw new NewerFormatError(format);
-
-	if (incoming.guid && incoming.guid === documentGuid()) {
-		applyRemoteUpdate(current, data, 'file');
-		// An older replica brings its entries under their old keys (#121).
-		upgradeDocument(current, format);
-		await cacheCardFacts(allHeldCards(), db ?? undefined);
-		return;
-	}
-
-	const payload = readPayload(data);
-
-	// A file written before #84 still carries the card facts, and this is the
-	// last moment they exist — the document takes the whitelist only.
-	await cacheCardFacts(
-		[...payload.collection, ...payload.cardLists.flatMap((list) => list.cards)],
-		db ?? undefined
-	);
-
-	unionIntoDocument(payload.cardLists, payload.collection);
-}
-
-/**
- * The union path, written into the document as local edits.
- *
- * Nothing is ever removed here — that is the whole point of the union, and the
- * reason it survives the arrival of a real CRDT.
- */
-function unionIntoDocument(remoteLists: CardList[], remoteCollection: CollectionCard[]): void {
-	unionInto(requireDoc(), remoteLists, remoteCollection);
-}
-
-function unionInto(
-	current: Y.Doc,
-	remoteLists: CardList[],
-	remoteCollection: CollectionCard[]
-): void {
-	const localLists = docReadLists(current) as CardList[];
-	const lists = mergeCardListSets(localLists, remoteLists);
-	const collection = mergeCollections(docReadCollection(current), remoteCollection);
-
-	// One transaction: a union is one act, and the observer should rebuild once.
-	current.transact(() => {
-		for (const list of lists.changed) {
-			const existing = localLists.find((l) => l.name === list.name);
-			const listId =
-				existing?.id ??
-				docCreateList(current, list.name, { ...list, id: freeId(current, list, remoteLists) });
-			docUpdateList(current, listId, {
-				name: list.name,
-				cardMatching: list.cardMatching,
-				languageMatching: list.languageMatching,
-				physical: list.physical
-			});
-			for (const card of list.cards) {
-				docUpsertListCard(current, listId, card, card.LM_quantity);
-			}
-		}
-
-		for (const card of collection.changed) {
-			docUpsertCollectionCard(current, card, card.quantity_owned);
-		}
+/** Fetch cards for an import, which stops before changing anything if Scryfall does not answer. */
+async function fetchCardsToImport(
+	identifiers: CardIdentifier[],
+	onProgress?: (done: number, total: number) => void
+): Promise<any[]> {
+	const { cards, unanswered, error } = await lookUpCards(identifiers, {
+		onProgress,
+		stopOnFailure: true
 	});
-}
-
-/** A deck keeps its identity when it moves in, unless something else already has it. */
-function freeId(current: Y.Doc, list: CardList, from: CardList[]): string | undefined {
-	const id = from.find(({ name }) => name === list.name)?.id;
-	return typeof id === 'string' && !docReadList(current, id) ? id : undefined;
-}
-
-export async function linkExistingFile(): Promise<void> {
-	const _db = await ensureDB();
-
-	const handle = await pickAndLinkExistingFile(_db);
-	linkedHandle = handle;
-	store.linkedFileName = handle.name;
-	if (await refuseNewerFile(handle)) return;
-	store.linkedFileStatus = 'active';
-	store.linkedFileError = null;
-
-	// Read the existing file in, by whichever path its lineage calls for
-	try {
-		await applyPayloadToDocument(await readFileData(handle));
-	} catch {
-		// File may be empty — that's fine, we'll write to it on next save
+	if (unanswered.length > 0) {
+		logAppError('scryfall-api', error, {
+			operation: 'fetchCardsToImport',
+			unanswered: unanswered.length
+		});
+		throw new LookupFailedError();
 	}
-
-	const modified = await readFileLastModified(handle);
-	updateLastKnownModified(modified);
-	store.linkedFileLastSaved = modified;
-
-	startPollingAsLeader(handle);
-}
-
-export async function unlinkFile(): Promise<void> {
-	const _db = await ensureDB();
-
-	cancelDebouncedWrite();
-	stopPolling();
-	await unlinkFileHandle(_db);
-	linkedHandle = null;
-	store.linkedFileStatus = 'none';
-	store.linkedFileName = null;
-	store.linkedFileLastSaved = null;
-	store.linkedFileError = null;
-	store.linkedFileExternalChange = false;
-	store.linkedFileWriting = false;
-	store.linkedFilePermissionDenied = false;
-	permissionRequested = false;
-}
-
-export async function changeFile(): Promise<void> {
-	await unlinkFile();
-	await linkFile();
-}
-
-let permissionRequested = false;
-
-export async function retryWrite(): Promise<void> {
-	if (!linkedHandle || (await refuseNewerFile(linkedHandle))) return;
-	store.linkedFileStatus = 'active';
-	store.linkedFileError = null;
-	triggerAutoSave();
-}
-
-export async function reconnectFile(): Promise<void> {
-	if (!linkedHandle) return;
-
-	if (permissionRequested) {
-		// Already requested this session — don't re-prompt
-		return;
-	}
-
-	permissionRequested = true;
-	const granted = await requestPermission(linkedHandle);
-	if (granted) {
-		if (await refuseNewerFile(linkedHandle)) return;
-		store.linkedFileStatus = 'active';
-		store.linkedFileError = null;
-		store.linkedFilePermissionDenied = false;
-		try {
-			const modified = await readFileLastModified(linkedHandle);
-			updateLastKnownModified(modified);
-		} catch {
-			// File may not exist yet
-		}
-		startPollingAsLeader(linkedHandle);
-		// Retry the write that previously failed
-		triggerAutoSave();
-	} else {
-		store.linkedFilePermissionDenied = true;
-	}
-}
-
-/** What a merge would bring in, rendered by the preview modal before the user commits (#77). */
-export interface MergePreview {
-	/** The collection delta. Rendered first, ahead of every list. */
-	collection: CardsDelta;
-	/** One entry per list the merge would touch, in merge order. */
-	lists: ListMergeDetail[];
-	/** True when the file holds nothing the local document is missing. */
-	unchanged: boolean;
-	/**
-	 * Which of the two operations this file gets (C4). `merge` can remove things;
-	 * `union` never does. The user is entitled to know which — same bytes,
-	 * different results.
-	 */
-	operation: 'merge' | 'union';
-}
-
-/**
- * Show what the file would do, without doing it.
- *
- * Both paths are computed without touching the live document. The union is pure
- * arithmetic over two arrays. The merge is run against a **throwaway clone** of
- * the document — the only honest way to preview an operation whose result
- * depends on history and tombstones, and the only way to see the removals a
- * union could never produce.
- *
- * The commit path re-reads the file rather than reusing this result: it may have
- * changed again while the modal was open, and the newer state is the one worth
- * applying.
- */
-export async function previewMergeFromFile(): Promise<MergePreview | null> {
-	if (!linkedHandle || !doc) return null;
-
-	const fileData = await readFileData(linkedHandle);
-	return previewPayload(fileData);
-}
-
-/**
- * The preview for a payload from any transport — the linked file, an upload, a
- * sibling's file, a share envelope, a peer. Routed through `parseImportFile()`
- * rather than `peekPayload()`/`readPayload()` directly (#91, T2b): those two
- * assume the bytes are already a raw Yjs update, which stopped being true the
- * moment a `.json` share envelope could reach this function through the same
- * file inputs a `.ydelta` does. Format detection, validation and the T2b
- * envelope's own decode step all happen once, here, for every caller.
- */
-export function previewPayload(data: Uint8Array): MergePreview {
-	const current = requireDoc();
-	const before = { collection: liveCollection(), cardLists: liveLists() };
-
-	const payload = parseImportFile(data);
-
-	if (payload.format === 'document' && payload.guid && payload.guid === documentGuid()) {
-		const clone = new Y.Doc({ guid: current.guid });
-		applyRemoteUpdate(clone, updateFor(current), 'file');
-		applyRemoteUpdate(clone, payload.rawUpdate!, 'file');
-		upgradeDocument(clone, Number(payload.version ?? DOC_SCHEMA_VERSION));
-
-		const after = {
-			collection: docReadCollection(clone),
-			cardLists: docReadLists(clone) as CardList[]
-		};
-		const diff = diffProjections(before, after);
-		clone.destroy();
-
-		return {
-			collection: diff.collection,
-			lists: diff.lists,
-			unchanged:
-				diff.lists.length === 0 && diff.collection.added === 0 && diff.collection.removed === 0,
-			operation: 'merge'
-		};
-	}
-
-	const lists = mergeCardListSets(before.cardLists, payload.cardLists);
-	const collection = mergeCollections(before.collection, payload.collection);
-
-	return {
-		collection: collection.delta,
-		lists: lists.details,
-		unchanged: lists.details.length === 0 && collection.changed.length === 0,
-		operation: 'union'
-	};
-}
-
-export async function mergeFromFile(): Promise<void> {
-	if (!linkedHandle || !doc) return;
-
-	await applyPayloadToDocument(await readFileData(linkedHandle));
-
-	// Write the result back. The apply itself does not trigger an autosave —
-	// writing back what just arrived is how a merge loop starts — so the push is
-	// explicit here, through the same queue rather than racing it.
-	cancelDebouncedWrite();
-	await performWrite(linkedHandle);
-	store.linkedFileExternalChange = false;
-}
-
-/**
- * Read a restore file and validate it without touching the database, so the UI
- * can show what is about to be loaded — and refuse the file — before the user
- * commits to a destructive restore (#52). Throws `ImportValidationError`.
- */
-export async function inspectImportFile(file: File): Promise<ImportPayload> {
-	const data = new Uint8Array(await file.arrayBuffer());
-	const payload = parseImportFile(data);
-	assertRestorable(payload);
-	return payload;
-}
-
-/**
- * Restore from a file: adopt what it holds, in place of what is here.
- *
- * Destructive, and differently so than before. "Restore" no longer means clear
- * the stores and refill them — for a document it means **adopt the file's
- * lineage wholesale**, guid and all, so the restored database is a replica of
- * the one the file came from rather than a stranger holding the same values.
- * Anything else would leave every other device unable to sync with it.
- */
-export async function loadFromFile(
-	file: File,
-	onProgress?: (current: number, total: number) => void
-): Promise<{ imported: number; merged: number; errors: number }> {
-	const _db = await ensureDB();
-	const data = new Uint8Array(await file.arrayBuffer());
-
-	// Validated before anything is destroyed: a file that is not one of ours, or
-	// one that decodes to nothing, must not reach the point of clearing (#52).
-	const payload = parseImportFile(data);
-	assertRestorable(payload);
-
-	const result = await adoptPayload(_db, payload, onProgress);
-
-	store.dbMode = 'active';
-	await putMetadata(_db, 'autoLoadDB', true);
-	await loadCardFactsIndex();
-	void hydrateCardFacts();
-	triggerAutoSave();
-	return result;
-}
-
-/**
- * Replace the local lineage with the file's.
- *
- * A document payload is adopted whole — its guid becomes ours, which is what
- * makes the restored database a peer of every other replica of that document.
- * A plain-JSON payload has no lineage to adopt, so it seeds a fresh one.
- */
-async function adoptPayload(
-	_db: IDBDatabase,
-	payload: ImportPayload,
-	onProgress?: (current: number, total: number) => void
-): Promise<{ imported: number; merged: number; errors: number }> {
-	// The facts, before the whitelist drops them on the way into the document.
-	await cacheCardFacts(
-		[...payload.collection, ...payload.cardLists.flatMap((list) => list.cards)],
-		_db
-	);
-
-	await closeDocument();
-	await destroyPersistence();
-
-	const guid = payload.guid ?? crypto.randomUUID();
-	await putMetadata(_db, GUID_KEY, guid);
-	store.currentCardListId = null;
-
-	await openDocument({
-		persist: true,
-		replaceWith: (adopted) => {
-			if (payload.format === 'document') {
-				applyRemoteUpdate(adopted, payload.rawUpdate!, 'file');
-				upgradeDocument(adopted, Number(payload.version ?? DOC_SCHEMA_VERSION));
-			} else {
-				seedDocument(adopted, { collection: payload.collection, cardLists: payload.cardLists });
-			}
-		}
-	});
-
-	onProgress?.(payload.cardLists.length, payload.cardLists.length);
-	return { imported: payload.cardLists.length, merged: 0, errors: 0 };
-}
-
-/**
- * Import a payload without destroying anything — the additive path, used by the
- * DB modal's merge option. Same two-way classification as the linked file.
- */
-export async function importDatabase(
-	data: Uint8Array,
-	merge: boolean = true,
-	onProgress?: (current: number, total: number) => void
-): Promise<{ imported: number; merged: number; errors: number }> {
-	const _db = await ensureDB();
-	const payload = parseImportFile(data);
-	if (!merge) assertRestorable(payload);
-
-	if (!merge) return adoptPayload(_db, payload, onProgress);
-
-	const before = liveLists().length;
-
-	if (payload.format === 'document') {
-		await applyPayloadToDocument(payload.rawUpdate!);
-	} else {
-		await cacheCardFacts(
-			[...payload.collection, ...payload.cardLists.flatMap((list) => list.cards)],
-			_db
-		);
-		unionIntoDocument(payload.cardLists, payload.collection);
-	}
-
-	onProgress?.(payload.cardLists.length, payload.cardLists.length);
-
-	const added = Math.max(0, liveLists().length - before);
-	return { imported: added, merged: payload.cardLists.length - added, errors: 0 };
-}
-
-// ==================== SCRYFALL BATCH FETCH ====================
-
-const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
-const SCRYFALL_BATCH_SIZE = 75;
-/** Scryfall allows two of these requests a second and answers more with a 429. */
-const SCRYFALL_BATCH_PAUSE_MS = 500;
-
-/**
- * Batch-fetch cards by name using Scryfall's /cards/collection endpoint.
- * Deduplicates names (case-insensitive), chunks into batches of 75,
- * and returns a Map keyed by lowercase card name.
- */
-async function fetchCardsByName(
-	names: string[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<{ found: Map<string, any>; notFound: string[] }> {
-	// Deduplicate names (case-insensitive)
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const seen = new Set<string>();
-	const uniqueNames: string[] = [];
-	for (const name of names) {
-		const key = name.toLowerCase();
-		if (!seen.has(key)) {
-			seen.add(key);
-			uniqueNames.push(name);
-		}
-	}
-
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const notFound: string[] = [];
-	const totalBatches = Math.ceil(uniqueNames.length / SCRYFALL_BATCH_SIZE);
-	let completedBatches = 0;
-
-	// Process in chunks of 75
-	for (let i = 0; i < uniqueNames.length; i += SCRYFALL_BATCH_SIZE) {
-		const chunk = uniqueNames.slice(i, i + SCRYFALL_BATCH_SIZE);
-		const identifiers = chunk.map((name) => ({ name }));
-
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-
-			if (response.ok) {
-				const result = await response.json();
-				for (const card of result.data ?? []) {
-					found.set(card.name.toLowerCase(), card);
-					// A double-faced card is usually listed by its front face alone.
-					const front = card.name.split(' // ')[0].toLowerCase();
-					if (!found.has(front)) found.set(front, card);
-				}
-				for (const entry of result.not_found ?? []) {
-					notFound.push(entry.name);
-				}
-			} else {
-				// Treat all cards in this batch as not found
-				notFound.push(...chunk);
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByName',
-				batchSize: chunk.length
-			});
-			notFound.push(...chunk);
-		}
-
-		completedBatches++;
-		onProgress?.(completedBatches, totalBatches);
-	}
-
-	return { found, notFound };
-}
-
-/**
- * Batch-fetch cards by Scryfall ID using /cards/collection endpoint.
- * Returns a Map keyed by card ID.
- */
-async function fetchCardsByIds(
-	ids: string[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<{ found: Map<string, any>; notFound: string[] }> {
-	const uniqueIds = [...new Set(ids)];
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const notFound: string[] = [];
-	const totalBatches = Math.ceil(uniqueIds.length / SCRYFALL_BATCH_SIZE);
-	let completedBatches = 0;
-
-	for (let i = 0; i < uniqueIds.length; i += SCRYFALL_BATCH_SIZE) {
-		const chunk = uniqueIds.slice(i, i + SCRYFALL_BATCH_SIZE);
-		const identifiers = chunk.map((id) => ({ id }));
-
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-
-			if (response.ok) {
-				const result = await response.json();
-				for (const card of result.data ?? []) {
-					found.set(card.id, card);
-				}
-				for (const entry of result.not_found ?? []) {
-					notFound.push(entry.id);
-				}
-			} else {
-				notFound.push(...chunk);
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByIds',
-				batchSize: chunk.length
-			});
-			notFound.push(...chunk);
-		}
-
-		completedBatches++;
-		onProgress?.(completedBatches, totalBatches);
-	}
-
-	return { found, notFound };
-}
-
-/**
- * Batch-fetch exact printings by set code and collector number, keyed by
- * `byPrinting()`. One Scryfall does not know is simply absent: the caller falls
- * back to the name, so it is not a failure yet.
- */
-async function fetchCardsByPrinting(
-	entries: ParsedCard[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<Map<string, any>> {
-	const wanted = [
-		...new Map(
-			entries.map((e) => [
-				byPrinting(e.setCode!, e.collectorNumber!),
-				{ set: e.setCode!.toLowerCase(), collector_number: e.collectorNumber! }
-			])
-		).values()
-	];
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const totalBatches = Math.ceil(wanted.length / SCRYFALL_BATCH_SIZE);
-
-	for (let i = 0; i < wanted.length; i += SCRYFALL_BATCH_SIZE) {
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		const identifiers = wanted.slice(i, i + SCRYFALL_BATCH_SIZE);
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-			const result = response.ok ? await response.json() : { data: [] };
-			for (const card of result.data ?? []) {
-				if (card.set && card.collector_number) {
-					found.set(byPrinting(card.set, card.collector_number), card);
-				}
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByPrinting',
-				batchSize: identifiers.length
-			});
-		}
-		onProgress?.(i / SCRYFALL_BATCH_SIZE + 1, totalBatches);
-	}
-
-	return found;
+	return cards;
 }
 
 // ==================== SEARCH HISTORY (#81) ====================
@@ -2726,12 +1715,6 @@ export async function saveSearchMode(mode: SearchMode): Promise<void> {
 // — which is why none of these assigns to `store.*` or calls
 // `triggerAutoSave()` any more. Fourteen call sites collapsed into one
 // subscription; the document knows when it changed.
-
-/** Re-read the collection from the document. */
-export async function loadCollection() {
-	projectDocument();
-	return store.collection;
-}
 
 /** Add copies to the collection, on top of whatever is already owned. */
 export async function addToCollection(card: any, quantity: number = 1) {
@@ -2822,30 +1805,21 @@ export async function setCollectionFinish(card: any, is_foil: boolean) {
 	});
 }
 
-/**
- * Get quantity owned of a printing, whatever the finish
- */
-export function getOwnedQuantity(cardId: string) {
-	return store.isCardOwned(cardId);
-}
-
-/** Import pasted text into the collection. */
-export async function importCollectionFromText(
-	text: string,
-	onProgress?: (current: number, total: number) => void
-) {
-	const { success, failed } = await importCardsToCollection(parsePlainText(text).cards, onProgress);
-	return { success, failed };
-}
-
 /** A set code, as opposed to the full set name some CSV exports put in that column. */
 const SET_CODE = /^[a-z0-9]{2,6}$/i;
 
 const byPrinting = (set: string, number: string) => `${set}/${number}`.toLowerCase();
 
+/** An id as Scryfall writes it. Other sites put ids of their own in that column. */
+const SCRYFALL_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const hasScryfallId = (entry: ParsedCard) => SCRYFALL_ID.test(entry.scryfallId ?? '');
+
 /** Whether an entry names its exact printing by set and collector number. */
 function namesPrinting(entry: ParsedCard): boolean {
-	return Boolean(!entry.scryfallId && entry.collectorNumber && SET_CODE.test(entry.setCode ?? ''));
+	return Boolean(
+		!hasScryfallId(entry) && entry.collectorNumber && SET_CODE.test(entry.setCode ?? '')
+	);
 }
 
 /**
@@ -2854,46 +1828,72 @@ function namesPrinting(entry: ParsedCard): boolean {
  * back to the name, since the right card in another edition beats no card.
  *
  * Each result carries the entry's own finish, so it is ready to be stored (#121).
+ * Throws `LookupFailedError` when Scryfall does not answer (#138).
  */
 async function resolveParsedCards(
 	entries: ParsedCard[],
 	onProgress?: (current: number, total: number) => void
 ): Promise<{ cards: (any | undefined)[]; notFound: string[] }> {
-	const ids = entries.flatMap((e) => (e.scryfallId ? [e.scryfallId] : []));
-	const printings = entries.filter(namesPrinting);
+	const fetched: any[] = [];
+	const cards: (any | undefined)[] = entries.map(() => undefined);
 
-	const byIdResult =
-		ids.length > 0
-			? await fetchCardsByIds(ids, onProgress)
-			: { found: new Map<string, any>(), notFound: [] };
-	const printed =
-		printings.length > 0
-			? await fetchCardsByPrinting(printings, onProgress)
-			: new Map<string, any>();
+	/** Look up the entries still without a card, by whatever `ask` makes of them. */
+	async function pass(
+		ask: (entry: ParsedCard) => CardIdentifier | null,
+		keyOf: (identifier: any) => string,
+		keyOfCard: (card: any) => string | false
+	): Promise<void> {
+		const asked = entries.map((entry, i) => (cards[i] ? null : ask(entry)));
+		const identifiers = asked.filter((one) => one !== null);
+		if (identifiers.length === 0) return;
 
-	const lookUp = (entry: ParsedCard) =>
-		entry.scryfallId
-			? byIdResult.found.get(entry.scryfallId)
-			: namesPrinting(entry)
-				? printed.get(byPrinting(entry.setCode!, entry.collectorNumber!))
-				: undefined;
+		const answers = await fetchCardsToImport(identifiers, onProgress);
+		fetched.push(...answers);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const found = new Map<string, any>();
+		for (const card of answers) {
+			const key = keyOfCard(card);
+			if (key) found.set(key, card);
+		}
+		// A double-faced card is usually listed by its front face alone.
+		for (const card of answers) {
+			const front = card.name?.split(' // ')[0].toLowerCase();
+			if (!found.has(front)) found.set(front, card);
+		}
+		asked.forEach((one, i) => {
+			if (one) cards[i] = found.get(keyOf(one));
+		});
+	}
 
-	const names = entries.filter((e) => !e.scryfallId && !lookUp(e)).map((e) => e.name);
-	const byName =
-		names.length > 0
-			? await fetchCardsByName(names, onProgress)
-			: { found: new Map<string, any>(), notFound: [] };
+	await pass(
+		(entry) => (hasScryfallId(entry) ? { id: entry.scryfallId!.toLowerCase() } : null),
+		({ id }) => id,
+		({ id }) => id
+	);
+	await pass(
+		(entry) =>
+			namesPrinting(entry)
+				? { set: entry.setCode!.toLowerCase(), collector_number: entry.collectorNumber! }
+				: null,
+		(asked) => byPrinting(asked.set, asked.collector_number),
+		(card) =>
+			Boolean(card.set && card.collector_number) && byPrinting(card.set, card.collector_number)
+	);
+	await pass(
+		(entry) => (hasScryfallId(entry) ? null : { name: entry.name }),
+		({ name }) => name.toLowerCase(),
+		({ name }) => name.toLowerCase()
+	);
 
-	const fetched = [...byIdResult.found.values(), ...printed.values(), ...byName.found.values()];
 	await cacheCardFacts(fetched);
 	await cachePrices(fetched);
 
 	return {
-		cards: entries.map((entry) => {
-			const card = lookUp(entry) ?? byName.found.get(entry.name.toLowerCase());
-			return card && { ...card, is_foil: entry.foil ? true : undefined, section: entry.section };
-		}),
-		notFound: [...byIdResult.notFound, ...byName.notFound]
+		cards: entries.map(
+			({ foil, section }, i) =>
+				cards[i] && { ...cards[i], is_foil: foil ? true : undefined, section }
+		),
+		notFound: [...new Set(entries.filter((_, i) => !cards[i]).map(({ name }) => name))]
 	};
 }
 
@@ -2943,7 +1943,6 @@ export async function importCardsToCollection(
 		}
 	}
 
-	triggerAutoSave();
 	return { success, failed, notFound: resolved.notFound };
 }
 
@@ -3005,12 +2004,6 @@ export function exportCollectionPreview(
 
 // ==================== CARD LIST FUNCTIONS ====================
 
-/** Re-read the lists from the document. */
-export async function loadCardLists() {
-	projectDocument();
-	return store.savedCardLists;
-}
-
 /** A new, empty list, selected. Its UUID is stable for life (#47). */
 export async function createNewCardList() {
 	assertWritable();
@@ -3062,7 +2055,7 @@ export async function replaceListCards(listId: string, cards: Card[]): Promise<v
 	await Promise.resolve();
 }
 
-function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
+export function writeListCards(current: Y.Doc, listId: string, cards: Card[]): void {
 	// A list holds each entry once — one printing, finish and section. An import
 	// that names the same one on two lines means four copies plus three,
 	// not "three, and forget the four", so duplicates accumulate here rather
@@ -3202,7 +2195,7 @@ export async function settleDispute(key: string, notIn: string | null): Promise<
 }
 
 /** Add one copy of a card to the current list, creating a list if there is none. */
-export async function addCardToList(card: any) {
+export async function addCardToList(card: any, count = 1) {
 	assertWritable();
 
 	if (!store.currentCardList) await createNewCardList();
@@ -3218,10 +2211,10 @@ export async function addCardToList(card: any) {
 	if (list?.physical) {
 		const { quantity, owned } = copiesOf(existing);
 		// Out of Unsorted, or missing when there is none.
-		const more = { quantity: quantity + 1, owned: owned + 1 };
+		const more = { quantity: quantity + count, owned: owned + count };
 		setCopies(requireDoc(), listId, toStoredListCard(card), more);
 	} else {
-		docUpsertListCard(requireDoc(), listId, toStoredListCard(card), quantityOf(existing) + 1);
+		docUpsertListCard(requireDoc(), listId, toStoredListCard(card), quantityOf(existing) + count);
 	}
 	await Promise.resolve();
 }
@@ -3279,39 +2272,36 @@ export async function moveListCard(
 }
 
 /**
- * Import list from text.
- * Uses Scryfall's /cards/collection endpoint to batch-fetch cards (up to 75 per request).
+ * Replace the selected list with pasted text, or fill a new one if there is none.
+ * The names Scryfall does not know come back in `notFound`.
+ *
+ * Nothing is changed when Scryfall does not answer, nor when the text holds no card
+ * it knows: a typing mistake must not empty a deck (#138). A `# Name` line on its
+ * own renames the list and leaves its cards.
  */
 export async function importListFromText(
 	text: string,
 	onProgress?: (current: number, total: number) => void
-) {
+): Promise<{ list: CardList | null; notFound: string[] }> {
 	assertWritable();
 
-	// No list yet (fresh or list-less database): create one on demand
-	if (!store.currentCardList) await createNewCardList();
-
 	const { listName, cards: parsed } = parsePlainText(text);
-	const newName = listName ?? store.currentCardList?.name ?? 'Nuovo mazzo';
-
+	const into = store.currentCardListId;
 	const resolved = await resolveParsedCards(parsed, onProgress);
-	const newCards: Card[] = [];
-	parsed.forEach((entry, i) => {
-		if (resolved.cards[i]) {
-			newCards.push(toStoredListCard(resolved.cards[i], entry.quantity));
-		} else {
-			logAppError('scryfall-api', `Card not found: ${entry.name}`, {
-				operation: 'importListFromText',
-				cardName: entry.name
-			});
-		}
-	});
+	const newCards = parsed.flatMap((entry, i) =>
+		resolved.cards[i] ? [toStoredListCard(resolved.cards[i], entry.quantity)] : []
+	);
+	const nameOnly = parsed.length === 0 && listName !== null;
+	if (newCards.length === 0 && !nameOnly) return { list: null, notFound: resolved.notFound };
 
-	const listId = store.currentCardListId!;
-	docUpdateList(requireDoc(), listId, { name: newName });
-	await replaceListCards(listId, newCards);
+	// The selected list may have been deleted meanwhile, here or on another device.
+	const listId = liveLists().some((list) => list.id === into)
+		? into!
+		: (await createNewCardList()).id!;
+	if (listName) docUpdateList(requireDoc(), listId, { name: listName });
+	if (!nameOnly) await replaceListCards(listId, newCards);
 
-	return docReadList(requireDoc(), listId) as CardList;
+	return { list: docReadList(requireDoc(), listId) as CardList, notFound: resolved.notFound };
 }
 
 /**

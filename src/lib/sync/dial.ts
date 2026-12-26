@@ -57,7 +57,7 @@ export async function createDeviceKey(): Promise<DeviceKey> {
 }
 
 /** The computer's half of the exchange. */
-export function answerFor(offer: string, desktop: Desktop, ufrag: string): string {
+function answerFor(offer: string, desktop: Desktop, ufrag: string): string {
 	const mid = /a=mid:(\S+)/.exec(offer)?.[1] ?? '0';
 	const fingerprint = Array.from(decodeBase64Url(desktop.fingerprint), (byte) =>
 		byte.toString(16).padStart(2, '0').toUpperCase()

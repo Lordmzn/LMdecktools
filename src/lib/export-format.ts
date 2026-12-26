@@ -25,19 +25,6 @@ export interface ExportableCard {
 	lang?: string;
 }
 
-/** Field labels offered in the export UI. CSV uses them verbatim as column headers. */
-export const EXPORT_FIELDS = [
-	'Count',
-	'Name',
-	'Edition',
-	'Collector Number',
-	'Foil',
-	'Language',
-	'Scryfall ID'
-] as const;
-
-export type ExportField = (typeof EXPORT_FIELDS)[number];
-
 /** Column values for the CSV form: machine-readable, one value per field, never blank-by-convention. */
 const CSV_FIELD_MAP: Record<string, (c: ExportableCard) => string> = {
 	Count: (c) => String(c.quantity_owned ?? 0),

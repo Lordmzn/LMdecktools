@@ -501,13 +501,8 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | +------------------------------------------------------+ |
 |                                                          |
 | -------------------------------------------------------- |
-| +------------------------------------------------------+ |
-| | [download icon]                                      | |
-| | Download copy                                        | |
-| | Full DB (collection + all card lists). A one-off     | |
-| | snapshot; File DB keeps saving itself.               | |
-| | [Download .ydelta file]   (disabled when no DB active)  | |
-| +------------------------------------------------------+ |
+| (desktop app only: Download copy. A browser has it under |
+| Copies, next to the file that keeps saving itself.)      |
 | -------------------------------------------------------- |
 | +------------------------------------------------------+ |
 | | [restore icon]                                       | |
@@ -522,7 +517,8 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | Auto-save to a linked file requires desktop Chrome or    |
 | Edge 86+, or Chrome on Android 132+. Safari and Firefox  |
 | have never supported it, so this browser has no File DB  |
-| tab. Download and restore copies here instead.           |
+| tab. Save copies under Copies instead, and restore them  |
+| here.                                                    |
 | -------------------------------------------------------- |
 | +------------------------------------------------------+ |
 | | Read other devices' files                            | |
@@ -670,8 +666,12 @@ the other offers to keep it or delete it.
 | 3 copies                                                 |
 |   This device                              live          |
 |   my-decks.ydelta                          2 days ago    |
+|     Saves itself after every change, so it only ever     |
+|     holds the latest state.                              |
 |   lm-decktools-backup-2026-12-16.ydelta    9 days ago    |
+|     Stays as it was when you saved it.                   |
 | (copies put aside by the app itself, if there are any)   |
+| What "Save a copy" is for, and where to link a file (#65)|
 | [ Save a copy ]  [ Share… ]                              |
 ```
 
@@ -770,6 +770,11 @@ itself as a Mac.
 | Add Cards to Collection                            [X]   |
 |----------------------------------------------------------|
 |                                                          |
+| QUICK ADD                                                |
+| [4 lightning bolt                                      ] |
+| 1x xx               No single card fits this name.       |
+| 4x Lightning Bolt LEA                                    |
+|----------------------------------------------------------|
 | [Basic|Advanced]               [ ] Show all print versions |
 | [Search for cards...                       ] [Search]    |
 | [Filters (2) v] [Reset filters]                          |
@@ -786,6 +791,14 @@ itself as a Mac.
 |                                                          |
 +----------------------------------------------------------+
 ```
+
+**Quick add (#19).** The box has the focus when the dialog opens, except on a
+touch screen. `4 bolt` and Enter (or Shift+Enter) adds the suggestion that is
+marked, and the box is empty for the next card at once: what was typed waits in a
+queue, so Scryfall's answers never hold up the typing. ↑ and ↓ pick a suggestion,
+and with an empty box they change the count of the last card added. A set code in
+brackets asks for a printing from that set. Enter before any suggestion is shown
+lets Scryfall find the card, and nothing is added when more than one could fit.
 
 **Search modes (#80).** Basic composes the query from controls and shows it as
 it is built; Advanced is the same query typed by hand. "Edit as text" goes from
