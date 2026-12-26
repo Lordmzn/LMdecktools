@@ -87,7 +87,9 @@ Search has one home, `src/lib/scryfall.ts` (#79): `buildQuery()` composes and qu
 
 Search history (#81, `src/lib/search-history.ts`) is one row in `metadata`, not a store. Unlike the error journal it is the user's data: `clearDB()` erases it. It never enters the document or an export, and recording a search never opens a database.
 
-Live Scryfall API calls (`api.scryfall.com/cards/search`, `/cards/named`, and `/cards/collection` for batch lookups). No local card database.
+Live Scryfall API calls (`api.scryfall.com/cards/search`, and `/cards/collection` for batch lookups). No local card database.
+
+`lookUpCards()` in `scryfall.ts` is the only batch request, and it keeps "Scryfall does not know this card" apart from "Scryfall did not answer" (#138). An import stops at the second before it writes anything (`LookupFailedError`), and names the cards of the first. Never treat an unanswered card as an unknown one: that is how an import made offline emptied the deck.
 
 Deck **import** additionally contacts one third-party deck site on explicit user action (`src/lib/import-url.ts`): `archidekt.com/api`, exported as `URL_IMPORT_HOST` so the UI can disclose it next to the URL field before the fetch. The Moxfield fetch (`api2.moxfield.com`) was removed in #49 — it is an unofficial API, CORS-blocked in practice, so a pasted Moxfield URL now returns `moxfieldUrlMessage()` pointing at their file export instead (a function, not a constant, because the text is translated — see i18n). Any new external host must be disclosed in `docs/project-vision.md` §5.5 — the privacy claim depends on that list being exhaustive.
 
@@ -113,7 +115,7 @@ Rules that keep it that way:
 - **Never fetched by a page on its own.** `refreshPrices()` hangs off a button and asks only for cards a day old, which is how often Scryfall updates them.
 - **`cachePrices()` takes live Scryfall responses only.** An old backup can carry prices, and stamping those as new would show months-old numbers as today's.
 
-Scryfall allows two `/cards/collection` requests a second, hence `SCRYFALL_BATCH_PAUSE_MS` between batches.
+Scryfall allows two `/cards/collection` requests a second, hence `BATCH_PAUSE_MS` between batches in `scryfall.ts`.
 
 ### Collection Export
 

@@ -1351,6 +1351,14 @@ export const error_import_failed = () => `Import failed`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const error_import_lookup_failed = () => `Scryfall could not be reached, or did not answer. Nothing was imported and nothing was changed.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const error_failed_add_all_to_collection = () => `Failed to add cards to collection`
 
 
@@ -1746,6 +1754,22 @@ export const lists_importing = () => `Importing…`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const lists_import_submit = () => `Load List`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_partial = () => `The list was imported without the cards below. Correct their names and load it again to add them.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_nothing = () => `No card was recognized, so nothing was changed.`
 
 
 /**

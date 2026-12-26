@@ -175,6 +175,7 @@
 	"error_failed_delete_list": "Failed to delete list",
 	"error_failed_rename_list": "Failed to rename list",
 	"error_import_failed": "Import failed",
+	"error_import_lookup_failed": "Scryfall could not be reached, or did not answer. Nothing was imported and nothing was changed.",
 	"error_failed_add_all_to_collection": "Failed to add cards to collection",
 	"error_failed_add_card_to_collection": "Failed to add card to collection",
 
@@ -227,6 +228,8 @@
 	"lists_import_progress": "Importing… ({current}/{total})",
 	"lists_importing": "Importing…",
 	"lists_import_submit": "Load List",
+	"lists_import_partial": "The list was imported without the cards below. Correct their names and load it again to add them.",
+	"lists_import_nothing": "No card was recognized, so nothing was changed.",
 	"lists_delete_modal_title": "Delete List",
 	"lists_delete_modal_aria": "Confirm delete list",
 	"lists_delete_confirm_prefix": "Are you sure you want to delete",

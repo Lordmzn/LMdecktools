@@ -1351,6 +1351,14 @@ export const error_import_failed = () => `Importazione fallita`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const error_import_lookup_failed = () => `Scryfall non è raggiungibile o non ha risposto. Non è stato importato né modificato nulla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const error_failed_add_all_to_collection = () => `Impossibile aggiungere le carte alla collezione`
 
 
@@ -1746,6 +1754,22 @@ export const lists_importing = () => `Importazione…`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const lists_import_submit = () => `Carica lista`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_partial = () => `La lista è stata importata senza le carte qui sotto. Correggi i nomi e caricala di nuovo per aggiungerle.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const lists_import_nothing = () => `Nessuna carta è stata riconosciuta, quindi non è cambiato nulla.`
 
 
 /**

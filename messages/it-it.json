@@ -175,6 +175,7 @@
 	"error_failed_delete_list": "Impossibile eliminare la lista",
 	"error_failed_rename_list": "Impossibile rinominare la lista",
 	"error_import_failed": "Importazione fallita",
+	"error_import_lookup_failed": "Scryfall non è raggiungibile o non ha risposto. Non è stato importato né modificato nulla.",
 	"error_failed_add_all_to_collection": "Impossibile aggiungere le carte alla collezione",
 	"error_failed_add_card_to_collection": "Impossibile aggiungere la carta alla collezione",
 
@@ -227,6 +228,8 @@
 	"lists_import_progress": "Importazione… ({current}/{total})",
 	"lists_importing": "Importazione…",
 	"lists_import_submit": "Carica lista",
+	"lists_import_partial": "La lista è stata importata senza le carte qui sotto. Correggi i nomi e caricala di nuovo per aggiungerle.",
+	"lists_import_nothing": "Nessuna carta è stata riconosciuta, quindi non è cambiato nulla.",
 	"lists_delete_modal_title": "Elimina lista",
 	"lists_delete_modal_aria": "Conferma eliminazione della lista",
 	"lists_delete_confirm_prefix": "Vuoi davvero eliminare",

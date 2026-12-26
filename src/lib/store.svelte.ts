@@ -20,7 +20,7 @@ import {
 	removeSearch,
 	type SearchEntry
 } from './search-history';
-import type { SearchMode } from './scryfall';
+import { lookUpCards, type CardIdentifier, type SearchMode } from './scryfall';
 import { extractPrices, isPriceChoice, isPriceStale, type PriceChoice, type Prices } from './price';
 export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
@@ -628,16 +628,22 @@ function recordHandEdits(
 
 /** Cards for lines of a file that name one this device does not hold. */
 async function resolveFileCards(lines: FileCard[]) {
-	const { cards } = await resolveParsedCards(
-		lines.map((line) => ({
-			quantity: line.count,
-			name: line.name,
-			setCode: line.set,
-			collectorNumber: line.number,
-			scryfallId: line.id
-		}))
-	);
-	return cards.map((card) => card ?? null);
+	try {
+		const { cards } = await resolveParsedCards(
+			lines.map((line) => ({
+				quantity: line.count,
+				name: line.name,
+				setCode: line.set,
+				collectorNumber: line.number,
+				scryfallId: line.id
+			}))
+		);
+		return cards.map((card) => card ?? null);
+	} catch (error) {
+		// Offline, a line that has an id is still enough to go on with.
+		if (error instanceof LookupFailedError) return lines.map(() => null);
+		throw error;
+	}
 }
 
 /** Save what is not in the files yet. The window waits for this before it closes. */
@@ -1544,9 +1550,9 @@ export async function refreshPrices(cards: { id?: string }[]): Promise<number> {
 	const due = stalePriceIds(cards);
 	if (due.length === 0) return 0;
 
-	const { found } = await fetchCardsByIds(due);
-	await cachePrices([...found.values()]);
-	return due.length - found.size;
+	const fetched = await fetchCardsByIds(due);
+	await cachePrices(fetched);
+	return due.length - fetched.length;
 }
 
 /** Choose the price to show. Kept for the next visit only if a database is open. */
@@ -1588,9 +1594,9 @@ export async function hydrateCardFacts(): Promise<void> {
 
 	hydrating = true;
 	try {
-		const { found } = await fetchCardsByIds(missing);
-		await cacheCardFacts([...found.values()]);
-		await cachePrices([...found.values()]);
+		const cards = await fetchCardsByIds(missing);
+		await cacheCardFacts(cards);
+		await cachePrices(cards);
 	} finally {
 		hydrating = false;
 	}
@@ -2480,191 +2486,48 @@ export async function importDatabase(
 	return { imported: added, merged: payload.cardLists.length - added, errors: 0 };
 }
 
-// ==================== SCRYFALL BATCH FETCH ====================
-
-const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
-const SCRYFALL_BATCH_SIZE = 75;
-/** Scryfall allows two of these requests a second and answers more with a 429. */
-const SCRYFALL_BATCH_PAUSE_MS = 500;
+// ==================== SCRYFALL LOOKUPS ====================
 
 /**
- * Batch-fetch cards by name using Scryfall's /cards/collection endpoint.
- * Deduplicates names (case-insensitive), chunks into batches of 75,
- * and returns a Map keyed by lowercase card name.
+ * An import could not be looked up, so nothing was changed (#138). The message is
+ * for the user; what went wrong is in the error journal.
  */
-async function fetchCardsByName(
-	names: string[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<{ found: Map<string, any>; notFound: string[] }> {
-	// Deduplicate names (case-insensitive)
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const seen = new Set<string>();
-	const uniqueNames: string[] = [];
-	for (const name of names) {
-		const key = name.toLowerCase();
-		if (!seen.has(key)) {
-			seen.add(key);
-			uniqueNames.push(name);
-		}
+export class LookupFailedError extends Error {
+	constructor() {
+		super(m.error_import_lookup_failed());
+		this.name = 'LookupFailedError';
 	}
-
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const notFound: string[] = [];
-	const totalBatches = Math.ceil(uniqueNames.length / SCRYFALL_BATCH_SIZE);
-	let completedBatches = 0;
-
-	// Process in chunks of 75
-	for (let i = 0; i < uniqueNames.length; i += SCRYFALL_BATCH_SIZE) {
-		const chunk = uniqueNames.slice(i, i + SCRYFALL_BATCH_SIZE);
-		const identifiers = chunk.map((name) => ({ name }));
-
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-
-			if (response.ok) {
-				const result = await response.json();
-				for (const card of result.data ?? []) {
-					found.set(card.name.toLowerCase(), card);
-					// A double-faced card is usually listed by its front face alone.
-					const front = card.name.split(' // ')[0].toLowerCase();
-					if (!found.has(front)) found.set(front, card);
-				}
-				for (const entry of result.not_found ?? []) {
-					notFound.push(entry.name);
-				}
-			} else {
-				// Treat all cards in this batch as not found
-				notFound.push(...chunk);
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByName',
-				batchSize: chunk.length
-			});
-			notFound.push(...chunk);
-		}
-
-		completedBatches++;
-		onProgress?.(completedBatches, totalBatches);
-	}
-
-	return { found, notFound };
 }
 
-/**
- * Batch-fetch cards by Scryfall ID using /cards/collection endpoint.
- * Returns a Map keyed by card ID.
- */
-async function fetchCardsByIds(
-	ids: string[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<{ found: Map<string, any>; notFound: string[] }> {
-	const uniqueIds = [...new Set(ids)];
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const notFound: string[] = [];
-	const totalBatches = Math.ceil(uniqueIds.length / SCRYFALL_BATCH_SIZE);
-	let completedBatches = 0;
-
-	for (let i = 0; i < uniqueIds.length; i += SCRYFALL_BATCH_SIZE) {
-		const chunk = uniqueIds.slice(i, i + SCRYFALL_BATCH_SIZE);
-		const identifiers = chunk.map((id) => ({ id }));
-
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-
-			if (response.ok) {
-				const result = await response.json();
-				for (const card of result.data ?? []) {
-					found.set(card.id, card);
-				}
-				for (const entry of result.not_found ?? []) {
-					notFound.push(entry.id);
-				}
-			} else {
-				notFound.push(...chunk);
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByIds',
-				batchSize: chunk.length
-			});
-			notFound.push(...chunk);
-		}
-
-		completedBatches++;
-		onProgress?.(completedBatches, totalBatches);
+/** Fetch cards where a gap does no harm. What could not be fetched is journalled and left out. */
+async function fetchCardsByIds(ids: string[]): Promise<any[]> {
+	const { cards, unanswered, error } = await lookUpCards(ids.map((id) => ({ id })));
+	if (unanswered.length > 0) {
+		logAppError('scryfall-api', error, {
+			operation: 'fetchCardsByIds',
+			unanswered: unanswered.length
+		});
 	}
-
-	return { found, notFound };
+	return cards;
 }
 
-/**
- * Batch-fetch exact printings by set code and collector number, keyed by
- * `byPrinting()`. One Scryfall does not know is simply absent: the caller falls
- * back to the name, so it is not a failure yet.
- */
-async function fetchCardsByPrinting(
-	entries: ParsedCard[],
-	onProgress?: (fetched: number, total: number) => void
-): Promise<Map<string, any>> {
-	const wanted = [
-		...new Map(
-			entries.map((e) => [
-				byPrinting(e.setCode!, e.collectorNumber!),
-				{ set: e.setCode!.toLowerCase(), collector_number: e.collectorNumber! }
-			])
-		).values()
-	];
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
-	const found = new Map<string, any>();
-	const totalBatches = Math.ceil(wanted.length / SCRYFALL_BATCH_SIZE);
-
-	for (let i = 0; i < wanted.length; i += SCRYFALL_BATCH_SIZE) {
-		if (i > 0) {
-			await new Promise((resolve) => setTimeout(resolve, SCRYFALL_BATCH_PAUSE_MS));
-		}
-
-		const identifiers = wanted.slice(i, i + SCRYFALL_BATCH_SIZE);
-		try {
-			const response = await fetch(SCRYFALL_COLLECTION_URL, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ identifiers })
-			});
-			const result = response.ok ? await response.json() : { data: [] };
-			for (const card of result.data ?? []) {
-				if (card.set && card.collector_number) {
-					found.set(byPrinting(card.set, card.collector_number), card);
-				}
-			}
-		} catch (error) {
-			logAppError('scryfall-api', error, {
-				operation: 'fetchCardsByPrinting',
-				batchSize: identifiers.length
-			});
-		}
-		onProgress?.(i / SCRYFALL_BATCH_SIZE + 1, totalBatches);
+/** Fetch cards for an import, which stops before changing anything if Scryfall does not answer. */
+async function fetchCardsToImport(
+	identifiers: CardIdentifier[],
+	onProgress?: (done: number, total: number) => void
+): Promise<any[]> {
+	const { cards, unanswered, error } = await lookUpCards(identifiers, {
+		onProgress,
+		stopOnFailure: true
+	});
+	if (unanswered.length > 0) {
+		logAppError('scryfall-api', error, {
+			operation: 'fetchCardsToImport',
+			unanswered: unanswered.length
+		});
+		throw new LookupFailedError();
 	}
-
-	return found;
+	return cards;
 }
 
 // ==================== SEARCH HISTORY (#81) ====================
@@ -2843,9 +2706,16 @@ const SET_CODE = /^[a-z0-9]{2,6}$/i;
 
 const byPrinting = (set: string, number: string) => `${set}/${number}`.toLowerCase();
 
+/** An id as Scryfall writes it. Other sites put ids of their own in that column. */
+const SCRYFALL_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const hasScryfallId = (entry: ParsedCard) => SCRYFALL_ID.test(entry.scryfallId ?? '');
+
 /** Whether an entry names its exact printing by set and collector number. */
 function namesPrinting(entry: ParsedCard): boolean {
-	return Boolean(!entry.scryfallId && entry.collectorNumber && SET_CODE.test(entry.setCode ?? ''));
+	return Boolean(
+		!hasScryfallId(entry) && entry.collectorNumber && SET_CODE.test(entry.setCode ?? '')
+	);
 }
 
 /**
@@ -2854,46 +2724,72 @@ function namesPrinting(entry: ParsedCard): boolean {
  * back to the name, since the right card in another edition beats no card.
  *
  * Each result carries the entry's own finish, so it is ready to be stored (#121).
+ * Throws `LookupFailedError` when Scryfall does not answer (#138).
  */
 async function resolveParsedCards(
 	entries: ParsedCard[],
 	onProgress?: (current: number, total: number) => void
 ): Promise<{ cards: (any | undefined)[]; notFound: string[] }> {
-	const ids = entries.flatMap((e) => (e.scryfallId ? [e.scryfallId] : []));
-	const printings = entries.filter(namesPrinting);
+	const fetched: any[] = [];
+	const cards: (any | undefined)[] = entries.map(() => undefined);
 
-	const byIdResult =
-		ids.length > 0
-			? await fetchCardsByIds(ids, onProgress)
-			: { found: new Map<string, any>(), notFound: [] };
-	const printed =
-		printings.length > 0
-			? await fetchCardsByPrinting(printings, onProgress)
-			: new Map<string, any>();
+	/** Look up the entries still without a card, by whatever `ask` makes of them. */
+	async function pass(
+		ask: (entry: ParsedCard) => CardIdentifier | null,
+		keyOf: (identifier: any) => string,
+		keyOfCard: (card: any) => string | false
+	): Promise<void> {
+		const asked = entries.map((entry, i) => (cards[i] ? null : ask(entry)));
+		const identifiers = asked.filter((one) => one !== null);
+		if (identifiers.length === 0) return;
 
-	const lookUp = (entry: ParsedCard) =>
-		entry.scryfallId
-			? byIdResult.found.get(entry.scryfallId)
-			: namesPrinting(entry)
-				? printed.get(byPrinting(entry.setCode!, entry.collectorNumber!))
-				: undefined;
+		const answers = await fetchCardsToImport(identifiers, onProgress);
+		fetched.push(...answers);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch collection, not reactive state
+		const found = new Map<string, any>();
+		for (const card of answers) {
+			const key = keyOfCard(card);
+			if (key) found.set(key, card);
+		}
+		// A double-faced card is usually listed by its front face alone.
+		for (const card of answers) {
+			const front = card.name?.split(' // ')[0].toLowerCase();
+			if (!found.has(front)) found.set(front, card);
+		}
+		asked.forEach((one, i) => {
+			if (one) cards[i] = found.get(keyOf(one));
+		});
+	}
 
-	const names = entries.filter((e) => !e.scryfallId && !lookUp(e)).map((e) => e.name);
-	const byName =
-		names.length > 0
-			? await fetchCardsByName(names, onProgress)
-			: { found: new Map<string, any>(), notFound: [] };
+	await pass(
+		(entry) => (hasScryfallId(entry) ? { id: entry.scryfallId!.toLowerCase() } : null),
+		({ id }) => id,
+		({ id }) => id
+	);
+	await pass(
+		(entry) =>
+			namesPrinting(entry)
+				? { set: entry.setCode!.toLowerCase(), collector_number: entry.collectorNumber! }
+				: null,
+		(asked) => byPrinting(asked.set, asked.collector_number),
+		(card) =>
+			Boolean(card.set && card.collector_number) && byPrinting(card.set, card.collector_number)
+	);
+	await pass(
+		(entry) => (hasScryfallId(entry) ? null : { name: entry.name }),
+		({ name }) => name.toLowerCase(),
+		({ name }) => name.toLowerCase()
+	);
 
-	const fetched = [...byIdResult.found.values(), ...printed.values(), ...byName.found.values()];
 	await cacheCardFacts(fetched);
 	await cachePrices(fetched);
 
 	return {
-		cards: entries.map((entry) => {
-			const card = lookUp(entry) ?? byName.found.get(entry.name.toLowerCase());
-			return card && { ...card, is_foil: entry.foil ? true : undefined, section: entry.section };
-		}),
-		notFound: [...byIdResult.notFound, ...byName.notFound]
+		cards: entries.map(
+			({ foil, section }, i) =>
+				cards[i] && { ...cards[i], is_foil: foil ? true : undefined, section }
+		),
+		notFound: [...new Set(entries.filter((_, i) => !cards[i]).map(({ name }) => name))]
 	};
 }
 
@@ -3279,39 +3175,36 @@ export async function moveListCard(
 }
 
 /**
- * Import list from text.
- * Uses Scryfall's /cards/collection endpoint to batch-fetch cards (up to 75 per request).
+ * Replace the selected list with pasted text, or fill a new one if there is none.
+ * The names Scryfall does not know come back in `notFound`.
+ *
+ * Nothing is changed when Scryfall does not answer, nor when the text holds no card
+ * it knows: a typing mistake must not empty a deck (#138). A `# Name` line on its
+ * own renames the list and leaves its cards.
  */
 export async function importListFromText(
 	text: string,
 	onProgress?: (current: number, total: number) => void
-) {
+): Promise<{ list: CardList | null; notFound: string[] }> {
 	assertWritable();
 
-	// No list yet (fresh or list-less database): create one on demand
-	if (!store.currentCardList) await createNewCardList();
-
 	const { listName, cards: parsed } = parsePlainText(text);
-	const newName = listName ?? store.currentCardList?.name ?? 'Nuovo mazzo';
-
+	const into = store.currentCardListId;
 	const resolved = await resolveParsedCards(parsed, onProgress);
-	const newCards: Card[] = [];
-	parsed.forEach((entry, i) => {
-		if (resolved.cards[i]) {
-			newCards.push(toStoredListCard(resolved.cards[i], entry.quantity));
-		} else {
-			logAppError('scryfall-api', `Card not found: ${entry.name}`, {
-				operation: 'importListFromText',
-				cardName: entry.name
-			});
-		}
-	});
+	const newCards = parsed.flatMap((entry, i) =>
+		resolved.cards[i] ? [toStoredListCard(resolved.cards[i], entry.quantity)] : []
+	);
+	const nameOnly = parsed.length === 0 && listName !== null;
+	if (newCards.length === 0 && !nameOnly) return { list: null, notFound: resolved.notFound };
 
-	const listId = store.currentCardListId!;
-	docUpdateList(requireDoc(), listId, { name: newName });
-	await replaceListCards(listId, newCards);
+	// The selected list may have been deleted meanwhile, here or on another device.
+	const listId = liveLists().some((list) => list.id === into)
+		? into!
+		: (await createNewCardList()).id!;
+	if (listName) docUpdateList(requireDoc(), listId, { name: listName });
+	if (!nameOnly) await replaceListCards(listId, newCards);
 
-	return docReadList(requireDoc(), listId) as CardList;
+	return { list: docReadList(requireDoc(), listId) as CardList, notFound: resolved.notFound };
 }
 
 /**

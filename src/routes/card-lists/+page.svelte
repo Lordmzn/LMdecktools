@@ -21,6 +21,7 @@
 		ownMissing,
 		setListPhysical,
 		cardSetLabel,
+		LookupFailedError,
 		logAppError
 	} from '$lib/store.svelte';
 	import { formatMissingCards } from '$lib/collection';
@@ -60,6 +61,9 @@
 	let showDeleteConfirmModal = $state(false);
 	let showOwnAllModal = $state(false);
 	let importText = $state('');
+	let importError = $state('');
+	/** Names Scryfall does not know, after an import that brought in the rest (#138). */
+	let importNotFound = $state<string[]>([]);
 	let exportText = $state('');
 	let filterText = $state('');
 	let sortBy = $state('name');
@@ -153,23 +157,41 @@
 		isImporting = true;
 		importCurrent = 0;
 		importTotal = 0;
+		importError = '';
+		importNotFound = [];
 		try {
-			await importListFromText(importText, (current, total) => {
+			const { list, notFound } = await importListFromText(importText, (current, total) => {
 				importCurrent = current;
 				importTotal = total;
 			});
+			importNotFound = notFound;
+			if (!list) {
+				importError = m.lists_import_nothing();
+				return;
+			}
+			if (notFound.length > 0) return;
 			showImportModal = false;
 			importText = '';
 			notify(m.lists_notify_imported());
 		} catch (error) {
+			if (error instanceof LookupFailedError) {
+				importError = error.message;
+				return;
+			}
 			reportFailure('import', error, {
 				operation: 'importListFromText',
 				lines: importText.split('\n').length
 			});
-			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_import_failed(), 'error');
+			importError = store.isReadOnly ? m.common_read_only_hint() : m.error_import_failed();
 		} finally {
 			isImporting = false;
 		}
+	}
+
+	function openImport() {
+		importError = '';
+		importNotFound = [];
+		showImportModal = true;
 	}
 
 	function handleExport() {
@@ -425,6 +447,33 @@
 				placeholder={m.lists_import_placeholder()}
 				class="field h-48 w-full font-mono disabled:opacity-50"
 			></textarea>
+			{#if importError}
+				<p
+					class="border-danger-edge bg-danger-surface text-danger mt-3 rounded-lg border p-3 text-sm"
+					role="alert"
+				>
+					{importError}
+				</p>
+			{/if}
+			{#if importNotFound.length > 0}
+				<div
+					class="border-warning-edge bg-warning-surface text-warning mt-3 rounded-lg border p-3 text-sm"
+					role="alert"
+					data-testid="import-not-found"
+				>
+					{#if !importError}<p>{m.lists_import_partial()}</p>{/if}
+					<p>
+						{importNotFound.length === 1
+							? m.db_import_not_found_one({ count: importNotFound.length })
+							: m.db_import_not_found_other({ count: importNotFound.length })}
+					</p>
+					<ul class="mt-1 max-h-24 list-inside list-disc overflow-y-auto">
+						{#each importNotFound as name (name)}
+							<li>{name}</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 			<div class="mt-4 flex justify-end gap-2">
 				<button
 					onclick={() => (showImportModal = false)}
@@ -767,7 +816,7 @@
 						{m.common_add_cards()}
 					</button>
 					<button
-						onclick={() => (showImportModal = true)}
+						onclick={openImport}
 						disabled={store.dbMode === 'none'}
 						class="btn btn-quiet disabled:cursor-not-allowed disabled:opacity-50"
 					>
