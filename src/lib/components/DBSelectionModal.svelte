@@ -973,7 +973,9 @@
 							<div class="flex-1">
 								<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_download_title()}</h3>
 								<p class="mb-4 text-sm text-slate-400">
-									{store.folder ? m.folder_download_body() : m.db_download_body()}
+									{store.folder || !fsAccessSupported
+										? m.folder_download_body()
+										: m.db_download_body()}
 								</p>
 								{#if exportBackupSuccess}
 									<div
@@ -996,7 +998,7 @@
 					<!-- Separator -->
 					<div class="my-4 border-t border-orange-500/[0.08]"></div>
 
-					<!-- Restore from file (Firefox fallback) -->
+					<!-- Restore from file, in every browser (#42) -->
 					<div
 						class="rounded-xl border border-orange-500/[0.08] p-5 transition-colors hover:border-orange-500/20"
 					>

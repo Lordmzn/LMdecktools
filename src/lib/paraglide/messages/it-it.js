@@ -343,7 +343,7 @@ export const footer_scryfall_api_terms = () => `termini d'uso dell'API`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const footer_privacy = () => `Questa app funziona interamente nel tuo browser. Nessun dato personale viene raccolto, trasmesso o conservato su alcun server. Tutti i dati (mazzi, collezione, immagini in cache) sono salvati localmente tramite IndexedDB e la Cache API. Non usiamo cookie. Non c'è alcun sistema di analytics.`
+export const footer_privacy = () => `Questa app funziona interamente sul tuo dispositivo, dove restano salvati i mazzi, la collezione e le immagini delle carte. Noi non li riceviamo mai: non c'è alcun server, account o sistema di analytics. Dati e immagini delle carte arrivano da Scryfall. L'unico cookie ricorda la lingua.`
 
 
 /**
@@ -375,7 +375,7 @@ export const home_meta_title = () => `LM Deck Tools — Traccia la tua rotta`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_meta_description = () => `Gestisci le tue liste di carte e la tua collezione di Magic: The Gathering. Ogni asse dei tuoi dati resta a bordo del tuo dispositivo — niente account, niente server, niente intermediari.`
+export const home_meta_description = () => `Gestisci le tue liste di carte e la tua collezione di Magic: The Gathering. Ogni asse dei tuoi dati resta a bordo dei tuoi dispositivi — niente account, niente server, niente intermediari.`
 
 
 /**
@@ -407,7 +407,7 @@ export const home_hero_title_line2 = () => `Rotta`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_hero_subtitle = () => `Gestisci le tue liste di carte e la tua collezione di Magic: The Gathering. Ogni asse dei tuoi dati resta a bordo del tuo dispositivo — niente account, niente server, niente intermediari.`
+export const home_hero_subtitle = () => `Gestisci le tue liste di carte e la tua collezione di Magic: The Gathering. Ogni asse dei tuoi dati resta a bordo dei tuoi dispositivi — niente account, niente server, niente intermediari.`
 
 
 /**
@@ -503,7 +503,7 @@ export const home_feature_portability_title = () => `Importa & Esporta`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_feature_portability_body = () => `Muovi i dati come vuoi. Testo semplice in entrata, testo semplice in uscita. Passa le liste alla ciurma o metti da parte una copia — il tuo tesoro, le tue regole.`
+export const home_feature_portability_body = () => `Muovi i dati come vuoi. Mazzi e collezione in testo semplice, la collezione anche in CSV, oppure tutto in una copia completa — il tuo tesoro, le tue regole.`
 
 
 /**
@@ -583,7 +583,7 @@ export const home_step4_title = () => `Condividi senza vincoli`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_step4_body = () => `Esporta in testo semplice per condividere, scambiare o mettere al sicuro i tuoi dati.`
+export const home_step4_body = () => `Esporta in testo semplice per condividere o scambiare, e salva una copia completa come backup.`
 
 
 /**
@@ -615,7 +615,7 @@ export const home_compact_lead_strong = () => `trasparenza in ogni manovra, ness
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const home_article_1_title = () => `I tuoi dati non lasciano mai il tuo dispositivo.`
+export const home_article_1_title = () => `I tuoi dati restano sui tuoi dispositivi.`
 
 
 /**
@@ -687,7 +687,7 @@ export const collection_meta_title = () => `La mia collezione · LM Deck Tools`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const collection_meta_description = () => `Registra ogni carta di Magic: The Gathering che possiedi, cercane di nuove su Scryfall e tieni in ordine le quantità. La tua stiva resta sul tuo dispositivo.`
+export const collection_meta_description = () => `Registra ogni carta di Magic: The Gathering che possiedi, cercane di nuove su Scryfall e tieni in ordine le quantità. La tua stiva resta sui tuoi dispositivi.`
 
 
 /**
@@ -1599,7 +1599,7 @@ export const lists_meta_title = () => `Liste di carte · LM Deck Tools`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const lists_meta_description = () => `Costruisci, importa ed esporta mazzi e liste di carte di Magic: The Gathering. Ogni rotta che tracci resta nel tuo browser — niente account, niente server.`
+export const lists_meta_description = () => `Costruisci, importa ed esporta mazzi e liste di carte di Magic: The Gathering. Ogni rotta che tracci resta sui tuoi dispositivi — niente account, niente server.`
 
 
 /**
@@ -1978,14 +1978,6 @@ export const merge_preview_error = () => `Non è stato possibile leggere il file
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const merge_preview_unchanged = () => `Questo file non contiene nulla che manchi al tuo database. Non c'è niente da unire.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
-export const merge_preview_additive = () => `Non verrà rimosso nulla. Le carte che hai e che il file non ha restano dove sono.`
 
 
 /**
@@ -2969,7 +2961,7 @@ export const db_restore_replaces = () => `sostituisce`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_restore_body_suffix = () => `tutto quello che è archiviato ora — per unire un file a ciò che hai già, collegalo invece da DB su file.`
+export const db_restore_body_suffix = () => `tutto quello che è archiviato ora — per aggiungere un file a ciò che hai già, usa invece «Leggi i file di altri dispositivi» qui sotto.`
 
 
 /**
@@ -3876,7 +3868,7 @@ export const db_create_confirm_strong = () => `cancella per sempre`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_create_confirm_suffix = () => `tutti i tuoi dati attuali — liste di carte, collezione e impostazioni.`
+export const db_create_confirm_suffix = () => `tutto quello che è archiviato qui — liste di carte, collezione, versioni salvate, cronologia delle ricerche e dispositivi collegati.`
 
 
 /**
@@ -4148,7 +4140,7 @@ export const error_not_found_title = () => `Questo porto non è sulla mappa`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const error_not_found_body = () => `L'indirizzo che hai seguito non porta da nessuna parte in questa app. Non hai perso nulla: le tue liste e la tua collezione sono al sicuro nel browser.`
+export const error_not_found_body = () => `L'indirizzo che hai seguito non porta da nessuna parte in questa app. Non hai perso nulla: le tue liste e la tua collezione sono sul tuo dispositivo, intatte.`
 
 
 /**
@@ -4164,7 +4156,7 @@ export const error_generic_title = () => `Siamo finiti in secca`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const error_generic_body = () => `L'app ha incontrato un errore da cui non è riuscita a riprendersi. Le tue liste e la tua collezione sono salvate nel browser e non sono state toccate.`
+export const error_generic_body = () => `L'app ha incontrato un errore da cui non è riuscita a riprendersi. Le tue liste e la tua collezione sono salvate sul tuo dispositivo e non sono state toccate.`
 
 
 /**
@@ -4309,6 +4301,14 @@ export const format_newer_title = () => `L'app va aggiornata`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const format_newer_body = () => `I mazzi e la collezione sono stati salvati da una versione più recente. Sono intatti. Ricarica per ottenerla.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const format_newer_body_desktop = () => `I mazzi e la collezione sono stati salvati da una versione più recente. Sono intatti. La trovi con «Controlla aggiornamenti» in fondo alla pagina.`
 
 
 /**
@@ -5636,7 +5636,7 @@ export const desktop_point_sync = () => `Si sincronizza con il telefono sulla tu
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const desktop_point_versions = () => `Conserva ogni versione di un mazzo che salvi.`
+export const desktop_point_versions = () => `Conserva ogni versione che salvi dei mazzi e della collezione.`
 
 
 /**

@@ -2,20 +2,32 @@
 
 ## Shared Layout
 
+The layout is the same in the website, the installed app and the desktop app. Where
+they differ, the text says so.
+
 ```
 +------------------------------------------------------------------+
 |  HEADER                                                          |
-|  [swords-pirate] [Home] [Collection] [Card Lists]  [3 copies] [DB]|
+|  (mark) LM Deck Tools  [Home] [Collection] [Card Lists]           |
+|                                        [3 copies] [Database v]   |
++------------------------------------------------------------------+
+|  NOTICES, when there are any: preview, files that cannot be read, |
+|  questions after a sync, a newer version                         |
 +------------------------------------------------------------------+
 |                                                                  |
 |                        PAGE CONTENT                              |
 |                                                                  |
 +------------------------------------------------------------------+
 |  FOOTER                                                          |
-|  (c) 2025 Lord M'zn       [GitHub] [Contribute]                  |
-|                            ♥ Support: [GitHub Sponsors] [Ko-fi]   |
+|  (c) 2025 Lord M'zn                                              |
+|  [Desktop app] [Diagnostics] [GitHub] [Contribute]               |
+|  [English | Italiano]   Card prices: [Hidden v]                  |
+|  Support: [GitHub Sponsors] [Ko-fi]                              |
+|  Privacy note, Scryfall and Wizards of the Coast disclaimers     |
 +------------------------------------------------------------------+
 ```
+
+In the desktop app the footer has "Check for updates" in place of "Desktop app".
 
 **Header states for DB button:**
 
@@ -25,8 +37,9 @@
 - DB open read-only ("peek" mode): brass button `[Database v]` — `--color-warning-solid`,
   deliberately **not** the orange primary, see [Feedback Colours](#feedback-colours)
 
-**Copy counter (planned).** Sits left of the DB button and opens the copies panel
-in the DB modal. It is the app's durability promise made visible, so it is
+**Copy counter (#90).** Sits left of the DB button and opens the copies panel
+in the DB modal. Once a device has synced it counts devices instead ("2 devices")
+and opens the Devices tab. It is the app's durability promise made visible, so it is
 persistent chrome rather than a notification — see `project-vision.md` §2,
 Principle 3.
 
@@ -47,13 +60,13 @@ Three rules it must follow:
   is "something is wrong", not "one of several equally-valid kinds". Dismissible
   for the session, never permanently silenceable.
 - **Age is part of the reading.** The panel lists each copy with when it was last
-  heard from; a copy untouched for 40 days reads as `40 days old`, not as a copy.
+  heard from; a copy untouched for 40 days says so.
 
 ```
-  Copies: 3
+  3 copies
     This device        live
-    MacBook            merged 2 days ago
-    collection.ydelta  exported 9 days ago
+    my-decks.ydelta    2 days ago
+    lm-decktools-backup-2026-12-16.ydelta  9 days ago
 ```
 
 ---
@@ -161,11 +174,7 @@ Every value above holds AA or better on all three surfaces (`#0a0c10`,
 `#0f1218`, `#1a1d26`) and on its own tint background. Contrast is not the
 constraint that decides anything here — hue distance from the brand is.
 
-The tokens are defined once in `src/app.css` under `@theme` and mirrored in the
-design-system skill at
-`.claude/skills/LM Deck Tools Design System/tokens/colors.css`, where `--info`
-and `--purple` survive as aliases into the categorical lane (both were single
-tokens doing categorical work under older names).
+The tokens are defined once, in `src/app.css` under `@theme`.
 
 Background and the two alternatives that were designed but not taken — a full
 retune of the alarm lane, and a maritime signal-flag palette — are in issue #40.
@@ -228,7 +237,7 @@ shows. The DB modal is a bounded flex column (`max-h-[calc(100dvh-2rem)]`,
 unbounded header, which is what used to push it past both ends of an iPhone SE.
 
 **Testing.** None of this is reachable from the default Playwright context.
-`tests/e2e/mobile.spec.ts` runs under the `mobile` project (iPhone 13,
+`tests/e2e/mobile.spec.ts` runs under the `mobile` project (Pixel 5,
 `hasTouch`) and opens with an assertion that the context really reports
 `(hover: none)` — without it every touch assertion in the file would pass
 vacuously.
@@ -239,40 +248,30 @@ vacuously.
 
 ```
 +------------------------------------------------------------------+
-|                                                                  |
-|               Welcome to LM Deck Tools                          |
-|     Build and manage your Magic: The Gathering                   |
-|              decks with ease                                     |
+|               No captain · No port · Your treasure               |
+|                    Chart Your Own Course                         |
+|     Manage your Magic: The Gathering card lists and collection.  |
+|     Every plank of data stays on your own devices...             |
 |                                                                  |
 |       [Manage Card Lists]      [Manage Collection]               |
 |                                                                  |
+|     Local-first · Zero tracking · Open format · No account       |
 +------------------------------------------------------------------+
-|                                                                  |
 |  +------------------+ +------------------+ +------------------+  |
-|  |    (chart icon)   | |   (grid icon)    | |  (download icon) |  |
-|  |   Card Lists      | | Track Collection | | Import & Export  |  |
-|  |                   | |                  | |                  |  |
-|  | Create and manage | | Keep track of    | | Easily import    |  |
-|  | named card lists, | | which cards you  | | and export your  |  |
-|  | check ownership.. | | own...           | | lists...         |  |
+|  | Card Lists       | | Track Your Hoard | | Import & Export  |  |
 |  +------------------+ +------------------+ +------------------+  |
-|                                                                  |
 +------------------------------------------------------------------+
-|                                                                  |
-|                    Getting Started                               |
-|                                                                  |
+|                          Set Sail                                |
+|                      Getting Started                             |
 |  +---------------------------+ +---------------------------+     |
-|  | (1) Add Cards to          | | (2) Create Card Lists     |     |
-|  |     Collection            | |     Create lists by       |     |
-|  |     Start by adding the   | |     searching for cards,  |     |
-|  |     cards you own...      | |     check ownership...    |     |
+|  | (1) Log Your Hoard        | | (2) Chart Card Lists      |     |
 |  +---------------------------+ +---------------------------+     |
+|  | (3) Track the Gap         | | (4) Share Freely          |     |
 |  +---------------------------+ +---------------------------+     |
-|  | (3) Track Ownership       | | (4) Import & Export       |     |
-|  |     See at a glance which | |     Use the import/export |     |
-|  |     lists are complete... | |     features to backup... |     |
-|  +---------------------------+ +---------------------------+     |
-|                                                                  |
++------------------------------------------------------------------+
+|                        The Compact                               |
+|   Four articles: your data stays on your own devices; no         |
+|   accounts, no tracking; open formats; transparent code.         |
 +------------------------------------------------------------------+
 ```
 
@@ -282,22 +281,24 @@ vacuously.
 
 ```
 +------------------------------------------------------------------+
-|                                                                  |
-|  +------------------------------------------------------------+  |
-|  | My Collection                                              |  |
-|  | 42 cards (18 unique)                                       |  |
-|  | [Filter cards...] [Sort by: Name v]  [+ Add Cards]         |  |
-|  |--------- --------------------------------------------------|  |
-|  |                                                            |  |
-|  | +----------+ +----------+ +----------+ +----------+        |  |
-|  | |  [img]   | |  [img]   | |  [img]   | |  [img]   |        |  |
-|  | |      3x  | |      1x  | |      2x  | |      4x  |        |  |
-|  | +----------+ +----------+ +----------+ +----------+        |  |
-|  |                                                            |  |
-|  +------------------------------------------------------------+  |
-|                                                                  |
+|  The Hold                                                        |
+|  My Collection                                                   |
+|  42 cards (18 unique)                                            |
+|  [Filter...] [Sort v] [Where the cards are v]      [+ Add Cards] |
+|  3 cards changed since “...”.  [Save a version] [Versions]        |
+|  (with a price chosen)  12 cards need a new price. [Update prices]|
+|------------------------------------------------------------------|
+|  +----------+ +----------+ +----------+ +----------+             |
+|  |  [img]   | |  [img]   | |  [img]   | |  [img]   |             |
+|  |      3x  | |      1x  | |      2x  | |      4x  |             |
+|  +----------+ +----------+ +----------+ +----------+             |
+|   Burn 2                                                         |
+|   Unsorted 1                                                     |
 +------------------------------------------------------------------+
 ```
+
+**Places (#20).** "Where the cards are" appears once there is a physical list. It
+filters by one list or by Unsorted, and each card then says where its copies are.
 
 **Collection card hover overlay:**
 
@@ -320,8 +321,8 @@ the search results, a printing made in foil has a second "Foil" button (#121).
 
 **Empty states:**
 
-- No DB: "No database selected. Click 'Choose DB' to get started."
-- DB loaded, no cards: "No cards in collection yet. Click 'Add Cards' to get started."
+- No DB: "No database selected" and "Click "Choose DB" to get started"
+- DB loaded, no cards: "Your hold is empty" and "Click "Add Cards" to start logging what you own"
 - Filter has no matches: "No cards match your filter."
 
 ---
@@ -330,28 +331,31 @@ the search results, a printing made in foil has a second "Foil" button (#121).
 
 ```
 +------------------------------------------------------------------+
-|                                                                  |
-|  +------------------------------------------------------------+  |
-|  | List:  [List name    v]  [Delete List]          [+ New List]  |  |
-|  +------------------------------------------------------------+  |
-|                                                                  |
-|  +------------------------------------------------------------+  |
-|  | List Title (editable)                                      |  |
-|  | N cards (N unique)                                         |  |
-|  | [Filter...] [Sort v] [Add all to collection] [+ Add] [Import] [Export] |  |
-|  | Card matching: [Generic]/[Specific]  Language: [Any]/[Strict]  ✓ Owned / ✗ Missing N |  |
-|  |--------- --------------------------------------------------|  |
-|  |                                                            |  |
-|  | +----------+ +----------+ +----------+ +----------+        |  |
-|  | |  [img]   | |  [img]   | |  [img]   | |  [img]   |        |  |
-|  | |      3x  | |      1x  | |      2x  | |      4x  |        |  |
-|  | | ✓ Owned  | | ✗ Missing| | ✓ Owned  | | ✗ Missing|        |  |
-|  | +----------+ +----------+ +----------+ +----------+        |  |
-|  |                                                            |  |
-|  +------------------------------------------------------------+  |
-|                                                                  |
+|  Lists: [Burn (physical) v] [Delete List] [Compare Lists] [+ New List] |
+|------------------------------------------------------------------|
+|  Current chart                                                   |
+|  List title (click to edit)                                      |
+|  N cards (N unique)                                              |
+|  [Filter...] [Sort v] [Add all to collection]                    |
+|                              [+ Add Cards] [Import] [Export]     |
+|  [ ] Physical  Card matching: [Generic|Specific]                 |
+|                Language: [Any|Strict]                            |
+|  ✗ Missing 3 cards  [ ] Show only missing  [Missing cards as text]|
+|  (physical) [Take 2 from Unsorted] [I own all of these]          |
+|  3 cards changed since “...”.  [Save a version] [Versions]        |
+|------------------------------------------------------------------|
+|  +----------+ +----------+ +----------+ +----------+             |
+|  |  [img]   | |  [img]   | |  [img]   | |  [img]   |             |
+|  |      3x  | |      1x  | |      2x  | |      4x  |             |
+|  | ✓ Owned  | | ✗ Missing| | ✓ Owned  | | ✗ Missing|             |
+|  +----------+ +----------+ +----------+ +----------+             |
 +------------------------------------------------------------------+
 ```
+
+**Physical lists (#20).** With "Physical" checked, the list is a real deck or box
+and each card has a count of the copies that are owned and in it. "Add all to
+collection" is not shown there, and "Take N from Unsorted" and "I own all of
+these" appear when copies are missing. `CLAUDE.md` has the rules.
 
 **Sections and foils (#121):** under each card, a section menu (Commander, Main
 deck, Sideboard) and a Foil toggle. Changing either moves the copies. Once a deck
@@ -367,7 +371,7 @@ uses more than the main section, the grid gets a heading with a count per sectio
 
 **Empty states:**
 
-- No cards in list: "No cards in list yet. Search and add cards from the left panel."
+- No cards in list: "No cards in list yet" and "Click "Add Cards" to get started"
 
 ---
 
@@ -442,6 +446,8 @@ without saving, or cancel.
 +------------------------------------------------------------------+
 ```
 
+**"New list from these"** under a column makes a new list out of its cards (#129).
+
 **"In Both" quantity format:** `quantityA / quantityB cardName`
 
 **Guard state:** If fewer than 2 lists exist, show message with link back to `/card-lists`.
@@ -455,11 +461,11 @@ or `--color-danger` here just because a column happens to be "missing" cards.
 
 ## DB Selection Modal
 
-Five-tab toolbar: **[In-browser DB]** **[File DB]** **[Cache]** **[Import]** **[Export]**
+Tabs in a browser: **[In-browser DB]** **[Devices]** **[Copies]** **[File DB]** **[Cache]** **[Import]** **[Export]**
 
-The **File DB** tab is not rendered at all where the File System Access API is missing (Firefox, and every browser on iOS/macOS Safari); the In-browser DB tab says why, next to the download/restore controls that replace it there.
+Tabs in the desktop app: **[Folder]** **[Devices]** **[Cache]** **[Import]** **[Export]**
 
-Planned tabs, from `docs/durability-convergence-transport.md`: **Copies** (the panel behind the header counter), described at the end of this section.
+The **File DB** tab is not rendered at all where the File System Access API is missing (Firefox, Safari, and every browser on iOS); the In-browser DB tab says why, next to the download/restore controls that replace it there.
 
 Auto-load: If the user has previously connected to the local DB, the app auto-loads it on startup (no modal needed). The preference is stored in IndexedDB metadata.
 
@@ -469,8 +475,8 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 |        Welcome to LM Deck Tools                         |
 |   Choose how to start your MTG collection                |
 |                                                          |
-| [In-browser DB] [File DB] [Cache] [Import] [Export]      |
-|                                     <- toolbar (5 tabs)  |
+| [In-browser DB] [Devices] [Copies] [File DB] [Cache]     |
+| [Import] [Export]                                        |
 |                                                          |
 | === IN-BROWSER DB TAB ===                                |
 |                                                          |
@@ -488,6 +494,10 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | | [check icon]                                         | |
 | | Local database active                                | |
 | |   Total lists: N   Total cards: N                    | |
+| +------------------------------------------------------+ |
+| | Browser storage                                      | |
+| |   Eviction protection: Granted / Not granted / Unknown | |
+| |   Space used: 3.8 MB of 2.1 GB                       | |
 | +------------------------------------------------------+ |
 |                                                          |
 | -------------------------------------------------------- |
@@ -515,6 +525,12 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | tab. Download and restore copies here instead.           |
 | -------------------------------------------------------- |
 | +------------------------------------------------------+ |
+| | Read other devices' files                            | |
+| | Adds one or more .ydelta files. Never overwrites.    | |
+| | [Choose files...]                                    | |
+| +------------------------------------------------------+ |
+| -------------------------------------------------------- |
+| +------------------------------------------------------+ |
 | | [+ icon]                                             | |
 | | Start from scratch                                   | |
 | | Create a new empty database.                         | |
@@ -530,7 +546,7 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | +------------------------------------------------------+ |
 | | [image icon]                                         | |
 | | Image Cache                                          | |
-| | Cached images: 317                                   | |
+| | Cached images: 412 images · 86.4 MB                  | |
 | | [Clear Image Cache]                                  | |
 | +------------------------------------------------------+ |
 |                                                          |
@@ -539,14 +555,14 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 |                                                          |
 | === EXPORT TAB === (disabled when no DB active)          |
 | +------------------------------------------------------+ |
-| | Export your collection as CSV.                       | |
+| | Format: [CSV] [Text]                                 | |
 | | Include Fields:                                      | |
 | | [x] Count  [x] Name  [x] Edition  [ ] Collector #   | |
 | | [ ] Foil   [ ] Language  [ ] Scryfall ID             | |
 | | +--------------------------------------------------+ | |
-| | | # My Collection                                  | | |
-| | | 3  Lightning Bolt  BRO                           | | |
-| | | 1  Counterspell    MH2                           | | |
+| | | Count,Name,Edition                               | | |
+| | | 3,Lightning Bolt,BRO                             | | |
+| | | 1,Counterspell,MH2                               | | |
 | | +--------------------------------------------------+ | |
 | | [Download File]  [Copy to Clipboard]                 | |
 | +------------------------------------------------------+ |
@@ -561,7 +577,7 @@ Replaces "In-browser DB". The File DB, Copies and browser storage parts are not
 shown, because the data is already in ordinary files.
 
 ```
-| [Folder] [Cache] [Import] [Export]                       |
+| [Folder] [Devices] [Cache] [Import] [Export]                       |
 |                                                          |
 | Your decks are files in this folder                      |
 | /Users/ada/Documents/LM Deck Tools                       |
@@ -642,51 +658,50 @@ itself shows both numbers ("3 / 4?"). [ Answer ] opens:
 A deck renamed twice offers both names. A deck deleted on one side and edited on
 the other offers to keep it or delete it.
 
-### Planned tabs
-
-All from `docs/durability-convergence-transport.md`. Nothing here is built.
+### Copies tab (#90, browser only)
 
 ```
-| === COPIES TAB ===                                       |
-|                                                          |
-| Copies: 3                                                |
+| (with one copy: a brass notice, not red)                 |
 | +------------------------------------------------------+ |
-| | This device            live                          | |
-| | MacBook (paired)       last heard from 2 days ago    | |
-| | collection.ydelta      exported 9 days ago           | |
+| | Your collection exists in one place. If this device  | |
+| | is lost, cleared, or the browser deletes it,         | |
+| | everything here goes with it.                        | |
 | +------------------------------------------------------+ |
-| [ Save a copy ]  [ Pair a device ]                       |
-|                                                          |
-| (one-copy state — brass surface, not red, not dismissible |
-|  beyond the session):                                    |
-| +------------------------------------------------------+ |
-| | Your collection exists in one place.  [ Save a copy ] | |
-| +------------------------------------------------------+ |
-|                                                          |
-| -------------------------------------------------------- |
-| Browser storage                                          |
-|   Persistent: granted / not granted                      |
-|   Using 84.2 MB of ~2.1 GB available                     |
-|                                                          |
+| 3 copies                                                 |
+|   This device                              live          |
+|   my-decks.ydelta                          2 days ago    |
+|   lm-decktools-backup-2026-12-16.ydelta    9 days ago    |
+| (copies put aside by the app itself, if there are any)   |
+| [ Save a copy ]  [ Share… ]                              |
 ```
 
-**Import preview must state the operation, not just the file.** Same bytes, two
+"Share…" is there only where the browser can share files. After an import that
+brings the collection to 50 different cards or more with only one copy, a small
+notice offers "Save a copy" or "Not now".
+
+### Import preview
+
+**It must state the operation, not just the file.** Same bytes, two
 different results, so the label carries the decision:
 
 ```
 | +------------------------------------------------------+ |
-| | app · version · exported_at · counts                 | |
-| | From this collection  ->  MERGE                      | |
-| |   Changes from the other device are applied.         | |
-| |   Removals there are removals here.                  | |
+| | Merge from file                                      | |
+| | This file is a copy of this database. Merging brings | |
+| | over everything that changed on the other device,    | |
+| | including anything deleted there.                    | |
 | |    - or -                                            | |
-| | From a different collection  ->  UNION               | |
-| |   Nothing is removed. Quantities keep the higher      | |
-| |   of the two. Lists are matched by name.             | |
+| | This file comes from a different database. Its lists | |
+| | and cards are added to yours, and nothing of yours   | |
+| | is removed.                                          | |
+| | (the changes, list by list and card by card)         | |
+| |                              [ Cancel ]  [ Merge ]   | |
 | +------------------------------------------------------+ |
 ```
 
-**Compaction** sits in the Cache tab next to "clear image cache", as a confirmed
+### Compaction (not built)
+
+It would sit in the Cache tab next to "clear image cache", as a confirmed
 destructive action with copy that says what it costs: it rebuilds the document
 from current values, which **breaks lineage** — every other device must re-seed
 from it as if it were a new database, and unsynced edits on those devices are
@@ -805,6 +820,7 @@ not be reached.
 | Lightning Bolt               |
 |                              |
 | Quantity: [ 3        ]       |
+| [ ] Foil                     |
 |                              |
 | [   Save   ]  [  Cancel  ]  |
 +------------------------------+

@@ -75,7 +75,7 @@ The v5 → v6 upgrade drops the `card_lists` and `collection` stores. It reads t
 
 An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in-memory database that dies with the tab. This is not a nicety. Storage on iOS is isolated per browser _and per Home Screen icon_ with nothing crossing between, so a collection typed into the Safari tab is invisible from the installed app — indistinguishable from data loss, and caused by following the install instructions in the wrong order. Prompt timing cannot fix it; the only fix is that the tab never writes.
 
-- **The seam is the factory, not the store.** `db.ts` holds a module-level `IDBFactory` (`useStorageFactory()`); preview mode swaps in `fake-indexeddb`'s, dynamically imported so only iOS visitors download it. Everything above runs unchanged — same `openDatabase()`, same v5 upgrade, same transactions. A hand-written preview store would be a second code path that drifts out of parity, which is exactly what the issue's risk note forbids.
+- **The seam is the factory, not the store.** `db.ts` holds a module-level `IDBFactory` (`useStorageFactory()`); preview mode swaps in `fake-indexeddb`'s, dynamically imported so only iOS visitors download it. Everything above runs unchanged — same `openDatabase()`, same upgrades, same transactions. A hand-written preview store would be a second code path that drifts out of parity, which is exactly what the issue's risk note forbids.
 - **Preview is impermanent, not read-only.** `dbMode` is `active`; `store.previewMode` drives the banner and nothing else. Never branch UI on it beyond that.
 - **`startSession()` in `store.svelte.ts` is the only startup call**, and it detects context _before_ anything can open IndexedDB. `tryAutoLoadDB()` stays exported but is no longer called from `+layout.svelte`.
 - The banner (`PreviewBanner.svelte`) is persistent and non-dismissible by design; `InstallSheet.svelte` carries the two facts detection cannot supply — add the icon **once** (a second icon is a third empty container), and open it from the icon, not the browser.
@@ -99,10 +99,10 @@ This is not a style preference. Records used to carry the whole Scryfall object,
 
 Rules that keep it that way:
 
-- **Never spread a Scryfall object into a stored record.** Go through `toStoredCollectionCard()` / `toStoredListCard()`; they also strip Svelte proxies, so no `JSON.parse(JSON.stringify(...))` round trip is needed. `db.ts` re-applies the whitelist at the write boundary and `exportWithMetadata()` writes it field by field, so a fat record cannot reach disk even if a caller regresses — but do not lean on that.
+- **Never spread a Scryfall object into a stored record.** Go through `toStoredCollectionCard()` / `toStoredListCard()`; they also strip Svelte proxies, so no `JSON.parse(JSON.stringify(...))` round trip is needed. `ydoc.ts` applies the whitelist again when it writes an entry, so a fat record cannot reach the document even if a caller regresses — but do not lean on that.
 - **Fields join the whitelist one at a time and never leave.** Under #47 each one costs ~30 B per card forever, in a document that moves in full on every sync.
 - **Read facts through `cardFactsOf(card)`** (`store.svelte.ts`), never `card.image_uris`: a card fresh from a search carries its own facts, a card from the database does not. `cardSetLabel()` is the same thing for filters and sorts. `CardArt.svelte` renders the art or the name-and-printing stand-in.
-- **The import path does _not_ strip.** `fromYCard()` keeps every field a file carries so `importDatabase()` / `mergeSnapshotIntoDB()` can harvest the facts of a pre-#84 backup on the way in; the write path is what drops them.
+- **The import path does _not_ strip.** `readPayload()` keeps every field a file carries so `importDatabase()` / `applyPayloadToDocument()` can harvest the facts of a pre-#84 backup on the way in; the write path is what drops them.
 - Missing facts are refetched by `hydrateCardFacts()` after every load — batched, paced, fire-and-forget. Until it returns, those cards render as name and quantity. That is the agreed cost, and why `name` / `set` / `collector_number` are in the record at all.
 
 ### Card Prices (#95)
@@ -141,7 +141,7 @@ Two things to know before touching any of it: **never reach for a raw Tailwind h
 
 ### Routing
 
-SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/desktop` (the desktop app's download page) and `/diagnostics`, both linked from the footer rather than the main nav.
+SvelteKit file-based routing. Current routes: `/` (home), `/collection`, `/card-lists`, `/card-lists/compare`, `/desktop` (the desktop app's download page) and `/diagnostics`, both linked from the footer rather than the main nav, and `/share-target`, which only Android's share sheet opens.
 
 `src/routes/+layout.ts` sets `prerender = true` (every route is prerendered to real HTML — this is not an SPA-fallback setup) and `trailingSlash = 'always'`. The trailing slash makes the static adapter emit `collection/index.html` instead of `collection.html`, so any plain static host serves every route without rewrite rules. Don't remove it without adding host-side rewrites — `/collection` 404s on a dumb file server otherwise.
 
@@ -170,7 +170,7 @@ Per-page metadata goes through `src/lib/components/PageMeta.svelte` — every ro
 
 ### i18n
 
-Paraglide configured with hooks in `hooks.server.ts` (handle) and `hooks.ts` (reroute). Translation catalogues are `messages/en.json` (source) and `messages/it-it.json`; the compiled runtime under `src/lib/paraglide/` is generated by the Vite plugin and **committed**, because `pnpm run check` and CI type-check without running a build.
+Paraglide configured with hooks in `hooks.server.ts` (handle) and `hooks.ts` (reroute). Translation catalogues are `messages/en.json` (source) and `messages/it-it.json`; the compiled runtime under `src/lib/paraglide/` is generated by the Vite plugin and **committed**, because `pnpm run check` and CI type-check without running a build. Compiling fetches the message plugins from `cdn.jsdelivr.net`: where that is blocked the build still succeeds and leaves the old texts in place ("No messages found - Skipping compilation").
 
 Every user-facing string goes through it (#39) — components import `* as m from '$lib/paraglide/messages'`. That includes the three lib modules whose messages surface in the UI (`import-guard.ts`, `import-url.ts`, `import-parser.ts`); anything they export that carries such a string must be a function, since a module-level constant would freeze whichever locale loaded first. What stays English on purpose: the CSV column _values_ in `csvFieldOptions` (they are the header the importer resolves, so a translated export must still re-import — #50), and the GitHub issue body built by `error-journal.ts` (it is addressed to the maintainer, not the user).
 
@@ -178,7 +178,7 @@ Key conventions: flat snake*case, prefixed by area (`home*`, `collection*`, `lis
 
 `src/lib/__tests__/messages.test.ts` is the guard: Paraglide compiles a _missing_ key into a function returning the key name, so an untranslated string ships as `db_restore_title` on the page instead of failing the build. The test asserts both catalogues carry the same keys with the same `{placeholders}`.
 
-Routing: English is served at `/`, Italian at `/it-it/`, and `LanguageSwitcher.svelte` (footer) is what makes the Italian tree reachable — its `hreflang` links are also what the prerender crawler follows, which is why all ten pages (5 routes × 2 locales) end up in `build/`. Drop the switcher and the Italian routes stop being prerendered. The links carry `data-sveltekit-reload` because a client-side navigation would keep the already-loaded language.
+Routing: English is served at `/`, Italian at `/it-it/`, and `LanguageSwitcher.svelte` (footer) is what makes the Italian tree reachable — its `hreflang` links are also what the prerender crawler follows, which is why all fourteen pages (7 routes × 2 locales) end up in `build/`. Drop the switcher and the Italian routes stop being prerendered. The links carry `data-sveltekit-reload` because a client-side navigation would keep the already-loaded language.
 
 ### Image Cache
 
@@ -333,9 +333,10 @@ Anything that reads a restore file must go through `parseImportFile()` / `assert
 
 ### Structure
 
-- `src/lib/__tests__/` — unit tests for lib modules (`ydoc.test.ts`, `db.test.ts`, `store*.test.ts`)
-- `src/lib/components/__tests__/` — component tests (placeholder, expand as needed)
-- `tests/e2e/` — Playwright E2E tests (`db-init.spec.ts`)
+- `src/lib/__tests__/` — unit tests for lib modules (`ydoc.test.ts`, `db.test.ts`, `store*.test.ts`); `src/lib/desktop/__tests__/` and `src/lib/sync/__tests__/` hold those of their folders
+- `src/lib/components/__tests__/` — component tests
+- `tests/e2e/` — Playwright E2E tests, one spec per area. Projects: Chromium, `mobile` (Pixel 5), `ios-browser` (iPhone 13) and `pwa` (the production build)
+- `src-tauri/src/` — Rust tests, next to the code they test
 - `src/tests/setup.ts` — test setup (imports `fake-indexeddb/auto` and `@testing-library/jest-dom/vitest`)
 
 ### Gotchas

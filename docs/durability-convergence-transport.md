@@ -1,7 +1,9 @@
 # Durability, convergence and transport
 
-**Status: proposed.** Companion to `docs/persistent-ydoc.md` (#47). Amends
-`project-vision.md` §4.2 (wrong, see D0) and closes §4.3 / #11.
+**Status: built.** Everything here has shipped except the desktop app's first
+release (#125) and the open questions in §7. Compaction was never built. It is kept as the record of why
+things are the way they are, so it argues in the tense it was written in. §6 says
+what was done where. Companion to `docs/persistent-ydoc.md` (#47).
 
 **Governing constraint: alpha, no active users.** No backward compatibility is
 owed. Schema changes are breaking changes and land as such. No dual-write, no
@@ -9,7 +11,7 @@ staged cutover, no legacy stores kept alive, no v1.0 snapshot support. This
 removes roughly half the work #47 scoped and reorders everything below: build on
 the final schema first, then build on top of it.
 
-> **Changed by [`desktop-app.md`](desktop-app.md):** the format changes once more (#121), then has to survive every update. M4 and M5 are replaced by the issues under #126.
+> **Changed by [`desktop-app.md`](desktop-app.md):** the format changed once more (#121), and from here on it has to survive every update. M4 and M5 are replaced by the issues under #126.
 
 ---
 
@@ -19,9 +21,9 @@ Three problems, previously fused, in strict dependency order.
 
 | | Question | Status |
 | --- | --- | --- |
-| **Durability** | Does the data exist next week? | Open |
-| **Convergence** | Do two replicas that both changed agree? | Designed in #47 |
-| **Transport** | How do bytes move between devices? | Open, tractable, plural |
+| **Durability** | Does the data exist next week? | Answered by counting copies (D1) and by installing (D3) |
+| **Convergence** | Do two replicas that both changed agree? | Built in #47, with questions for real clashes in #123 |
+| **Transport** | How do bytes move between devices? | Built: tabs, linked files, shared files (#91), and phone to desktop (#11) |
 
 "The most recent file" is a centralised concept: it presumes a total order over
 states, and a total order requires a coordinator. There is no coordinator. The
@@ -105,7 +107,7 @@ Copies: 1
 Your collection exists in one place.   [ Save a copy ]
 ```
 
-- **First-run gate.** After the first meaningful import — a decklist, 50 cards —
+- **First-run gate.** _(Built as a suggestion that can be dismissed, see M2.)_ After the first meaningful import — a decklist, 50 cards —
   require a second copy before the session ends. A file in Downloads counts. A
   paired device counts. A step, not a settings page.
 - **Count and age in the header.** A copy nobody refreshed in 40 days is reported
@@ -117,7 +119,8 @@ Your collection exists in one place.   [ Save a copy ]
 
 ### D2 — Request persistence everywhere anyway
 
-`navigator.storage.persist()` on every load. Free on Chromium, one prompt on
+_As built, the request is made when the database opens, and only if it was not
+granted before (M2)._ `navigator.storage.persist()` on every load. Free on Chromium, one prompt on
 Firefox, best-effort on WebKit where the grant does not survive a browser
 restart. Report `persisted()` and `estimate()` in the DB modal.
 
@@ -217,7 +220,7 @@ for disk. Measured floor: ~200 B/card, ~428 KB at 2,000 cards.
 The sizing is already done — `persistent-ydoc.md` § "How much the payload
 actually costs" measured 1,000 cards + 5 decks at **7.1 MB today against 320 KB
 whitelisted**, and 5,000 cards + 20 decks at **33.7 MB against 1.5 MB**, through
-the real `exportWithMetadata()`. That is 22× on the file, and under C0 the same
+the export function of the time. That is 22× on the file, and under C0 the same
 22× lands on every QR-bootstrapped first sync and every shared file. **#84 is
 therefore a prerequisite of M4, not an optimisation, and it ships before M1.**
 **Shipped** — the whitelist is `src/lib/card-fields.ts` and the facts live in the
@@ -477,7 +480,7 @@ working.
       — `src/lib/install-context.ts` (#87)
 - [x] iOS browser tab → install wall + in-memory preview mode (#87). Preview mode
       is an in-memory `IDBFactory` swapped in at `db.ts`, not a second store: the
-      same `openDatabase()`, the same v5 upgrade, the same transactions, over
+      same `openDatabase()`, the same upgrades, the same transactions, over
       memory that dies with the tab
 - **Exit:** nothing can be written to the iOS Safari container; no platform is
   promised a capability it lacks. **Met** — `install-wall.spec.ts` asserts
@@ -547,7 +550,9 @@ working.
       download sequences (backup, CSV export, diagnostics journal) consolidated
       into `src/lib/download.ts`; the backup download records itself as a copy
 - **Exit:** an installed iOS replica survives 14 days idle with data intact (Q1);
-  no user can reach a one-copy state without being told
+  no user can reach a one-copy state without being told. **Met** for the first
+  half by the trial in #94, which does not say whether `persist()` or installing
+  did it
 
 ### M3 — File and share transports
 - [x] T3 one-file-per-device layout on the `showSaveFilePicker` path — linked
@@ -577,7 +582,7 @@ working.
 
 ### M4 — Peer transport
 - [x] Phone to desktop app over the local network, no STUN configured (#11)
-- [x] QR decode with jsQR fallback; photo and paste for webcam-less devices
+- [x] QR decode with jsQR; photo and paste for webcam-less devices
 - [x] Pairing UI
 - Two browsers with no desktop app between them are not covered
 - **Exit:** phone and desktop converge over one scan with no external host
@@ -604,12 +609,12 @@ shipped, so that gate is open. M4 closes #11.
 
 | # | Question | Blocks | Resolution |
 | --- | --- | --- | --- |
-| Q1 | Does `persist()` measurably defeat the ITP timer on WebKit? | M2 exit | 14-day idle test on a real device, installed icon |
+| Q1 | Does `persist()` measurably defeat the ITP timer on WebKit? | M2 exit | **Partly answered (#94).** An installed icon still held its data after 118 days, with at least 39 days untouched as far as is remembered. Protection was granted, so this does not show what `persist()` adds by itself |
 | Q2 | Does an installed iOS replica survive *Clear History and Website Data*? | D4 ranking | Same test rig |
 | Q4 | Does `navigator.locks` behave on WebKit across an icon and a Safari tab? | C3 | Separate containers should not contend — confirm |
 | Q5 | Is Home Screen web app data included in iCloud device backup? | M2 copy semantics | If yes, an installed iOS replica counts as a stronger copy |
 | Q6 | Can third-party iOS browsers add to Home Screen? | M0 install wall | Determines whether the wall says "install" or "open in Safari" |
-| Q7 | Does the Kolibri LAN-serve model beat QWBP for phone↔anchor? | M5 | Prototype during M5; second origin is the cost |
+| Q7 | Does the Kolibri LAN-serve model beat QWBP for phone↔anchor? | M5 | **Answered: no.** It would be a second origin with its own empty storage and no secure context (S1) |
 | Q8 | Does the Android picker actually support T3 — create a new file, write it repeatedly, survive a session? | D0, T3, S1 | Device or Play-image emulator; DevTools device mode **cannot** answer it |
 
 Q3 — document weight with and without the whitelist — is struck: it was measured

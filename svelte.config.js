@@ -31,7 +31,7 @@ const config = {
 			// This is a BUILD-TIME constant: every internal link, asset URL and
 			// prerendered path carries it, so a build made with this set cannot
 			// be served from anywhere else. Keep in sync with BASE_PATH in
-			// src/lib/site.ts (site.test.ts fails if they drift).
+			// src/lib/site.ts (sitemap.test.ts fails if they drift).
 			base: '/decktools',
 
 			// Absolute base and asset paths. SvelteKit defaults this to `true`,

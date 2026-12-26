@@ -68,7 +68,7 @@ export const CARD_FACTS_STORE = 'card_facts';
  * cannot read.
  *
  * Swapping the factory rather than the layer above it means preview mode runs
- * the *same* code: same transactions, same v5 upgrade path, same cursors. There
+ * the *same* code: same transactions, same upgrade path, same cursors. There
  * is no second implementation to drift out of parity with this one.
  */
 let factory: IDBFactory | undefined =

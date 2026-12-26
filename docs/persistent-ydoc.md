@@ -1,20 +1,25 @@
 # Persistent Y.Doc as the source of truth
 
-Design for #47. **Status: proposed, and amended by
+Design for #47. **Status: built, and amended by
 `docs/durability-convergence-transport.md`** — read that first. It resolves the
 conditional this document ends on (Yjs is kept; full WebRTC #11 is the
 commitment) and it voids two sections outright: the alpha carries no
 backward-compatibility obligation, so **Migration** and **Staging** below are
 superseded by that document's M0–M5. Each is marked where it starts.
 
-Nothing here is implemented; this document exists so the decisions are made
-once, in the open, before a change this large starts. It settles the three open
+This was written before any of it was built, and is kept for its reasons and
+measurements. **"Today", "currently" and "the app does" mean the app before
+#47.** Names such as `exportWithMetadata()` and `src/lib/yjs-integration.ts`
+belong to that app and no longer exist. What the code does now is in `CLAUDE.md`,
+under "The Document". Of the decisions below, only compaction (Decision 3) has
+not been built.
+
+It settles the three open
 questions the RFC left (migration, quantity semantics, document growth) and
 names four more the RFC did not ask but that fall out of the same change.
 
-Blocks #11 (P2P QR sync). Supersedes nothing — `docs/project-vision.md` §2
-(Principle 3) and §4.3 describe the intended end state; this describes how to
-get there.
+It came before #11 (sync between a phone and the desktop app), which has since
+shipped on top of it.
 
 ## The gap
 
@@ -617,6 +622,8 @@ day one**, long before #11 ships. Whatever guarantees P2P sync will need, multi-
 needs first, and multi-tab is free to test.
 
 ## Decision 3 — growth is bounded by tombstones and replicas; compaction is explicit and breaks lineage
+
+> **Compaction is not built.** The rest of this decision holds.
 
 `Y.encodeStateAsUpdate()` encodes the full document state *including tombstones*
 for everything ever deleted. With Yjs's default `gc: true` the deleted content

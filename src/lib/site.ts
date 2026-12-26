@@ -15,7 +15,7 @@ export const SITE_URL = 'https://www.lordmzn.it';
  *
  * Duplicated rather than imported from `$app/paths` because this module is read
  * by the sitemap endpoint and by plain unit tests, neither of which has the
- * SvelteKit module graph. `site.test.ts` fails if the two ever disagree.
+ * SvelteKit module graph. `sitemap.test.ts` fails if the two ever disagree.
  *
  * In components, prefer `import { base } from '$app/paths'` — that is the value
  * SvelteKit itself resolves links against.
