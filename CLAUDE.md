@@ -87,6 +87,8 @@ An iOS browser tab gets **preview mode**: the whole UI, fully usable, over an in
 
 Search has one home, `src/lib/scryfall.ts` (#79): `buildQuery()` composes and quotes, `searchCards()` fetches and keeps "nothing matched", "Scryfall refused the query" (`SearchSyntaxError`) and "could not reach Scryfall" apart. `CardSearch.svelte` holds the state for both pages; don't add a third copy of the fetch. In the search box **the query string is the only thing sent** (#80): basic mode composes one from controls, advanced mode types it, and there is deliberately no way back from text to controls.
 
+**Quick add** (#19, `QuickAdd.svelte` with `src/lib/quick-add.ts`) adds a card by typing `4 bolt (2xm)`. Enter puts the entry in a queue and empties the box, so it never waits for the network; the queue also keeps `/cards/named` within Scryfall's two requests a second. Only a suggestion shown for exactly what is typed is taken as it is, anything else goes through Scryfall's own fuzzy match.
+
 Search history (#81, `src/lib/search-history.ts`) is one row in `metadata`, not a store. Unlike the error journal it is the user's data: `clearDB()` erases it. It never enters the document or an export, and recording a search never opens a database.
 
 Live Scryfall API calls (`api.scryfall.com/cards/search`, and `/cards/collection` for batch lookups). No local card database.

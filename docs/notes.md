@@ -2,7 +2,7 @@
 
 Kept as history, unedited below this line. Nothing here is a plan. The error hook
 was built (#18, #30), and so were the card list items (#12 to #17). "Strict
-assignment" became physical lists (#20), and "Shift+Enter" is #19. Primers and
+assignment" became physical lists (#20), and "Shift+Enter" became Quick add (#19). Primers and
 other social features are out of scope (see `user-stories.md`).
 
 ---

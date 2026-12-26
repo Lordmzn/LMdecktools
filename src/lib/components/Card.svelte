@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { store } from '$lib/store.svelte';
 	import CardArt from '$lib/components/CardArt.svelte';
+	import { comesInFoil, comesOnlyInFoil } from '$lib/card-entry';
 	import CardPrice from '$lib/components/CardPrice.svelte';
 	import * as m from '$lib/paraglide/messages';
 
@@ -9,9 +10,8 @@
 
 	// Scryfall lists the finishes a printing was made in. A foil is its own entry
 	// (#121), so it gets its own button — the only one, where no plain copy exists.
-	const finishes = $derived((card.finishes ?? []) as string[]);
-	const hasFoil = $derived(finishes.includes('foil') || finishes.includes('etched'));
-	const hasPlain = $derived(!hasFoil || finishes.includes('nonfoil'));
+	const hasFoil = $derived(comesInFoil(card));
+	const hasPlain = $derived(!comesOnlyInFoil(card));
 	let ownedQuantity = $derived(store.isCardOwned(card.id));
 
 	function handleAdd(is_foil: boolean) {

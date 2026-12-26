@@ -2195,7 +2195,7 @@ export async function settleDispute(key: string, notIn: string | null): Promise<
 }
 
 /** Add one copy of a card to the current list, creating a list if there is none. */
-export async function addCardToList(card: any) {
+export async function addCardToList(card: any, count = 1) {
 	assertWritable();
 
 	if (!store.currentCardList) await createNewCardList();
@@ -2211,10 +2211,10 @@ export async function addCardToList(card: any) {
 	if (list?.physical) {
 		const { quantity, owned } = copiesOf(existing);
 		// Out of Unsorted, or missing when there is none.
-		const more = { quantity: quantity + 1, owned: owned + 1 };
+		const more = { quantity: quantity + count, owned: owned + count };
 		setCopies(requireDoc(), listId, toStoredListCard(card), more);
 	} else {
-		docUpsertListCard(requireDoc(), listId, toStoredListCard(card), quantityOf(existing) + 1);
+		docUpsertListCard(requireDoc(), listId, toStoredListCard(card), quantityOf(existing) + count);
 	}
 	await Promise.resolve();
 }

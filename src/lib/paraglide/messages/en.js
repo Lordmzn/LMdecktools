@@ -887,6 +887,62 @@ export const search_edit_as_text = () => `Edit as text`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const quick_label = () => `Quick add`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_placeholder = () => `4 lightning bolt`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_hint = () => `Type a number and a name, then press Enter. Add a set code, such as (2xm), for a printing from that set. Scryfall suggests names as you type.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_keys_hint = () => `While the box is empty, ↑ and ↓ change how many copies of the last card you added.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_adding = () => `adding…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_not_found = () => `No single card fits this name.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_failed = () => `Scryfall did not answer, so this was not added.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const search_filter_type = () => `Card type (any of these)`
 
 

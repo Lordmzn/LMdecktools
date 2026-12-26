@@ -62,13 +62,15 @@
 	let visibleCollection = $derived(filteredCollection.slice(0, pages.shown));
 
 	// Add card to collection
-	async function addCard(card: any) {
+	async function addCard(card: any, count = 1): Promise<boolean> {
 		try {
-			await addToCollection(card, 1);
+			await addToCollection(card, count);
 			notify(m.collection_notify_added({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'addToCollection', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_add_card(), 'error');
+			return false;
 		}
 	}
 
@@ -84,13 +86,15 @@
 	}
 
 	// Remove one from collection
-	async function handleRemoveOne(card: any) {
+	async function handleRemoveOne(card: any): Promise<boolean> {
 		try {
 			await removeFromCollection(card, 1);
 			notify(m.collection_notify_removed_single({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'removeFromCollection', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_remove_card(), 'error');
+			return false;
 		}
 	}
 
@@ -147,7 +151,7 @@
 		closeButton
 		onclose={() => (showSearchModal = false)}
 	>
-		<CardSearch onAddCard={addCard} />
+		<CardSearch onAddCard={addCard} onRemoveOne={handleRemoveOne} />
 	</Modal>
 {/if}
 

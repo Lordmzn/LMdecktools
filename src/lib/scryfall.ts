@@ -180,11 +180,38 @@ export async function searchCards(
 	throw new Error(`Scryfall search failed with status ${response.status}`);
 }
 
+/** Names that fit what has been typed so far, nearest first (#19). */
+export async function suggestNames(text: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+	const response = await fetcher(
+		`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(text)}`
+	);
+	if (!response.ok) throw new Error(`Scryfall answered with status ${response.status}`);
+	return (await response.json()).data ?? [];
+}
+
+/**
+ * One card by its name, or null when no single card fits. `exact` is for a name
+ * that Scryfall gave us. Anything else may be misspelled or cut short.
+ */
+export async function findCard(
+	{ name, set, exact }: { name: string; set?: string; exact: boolean },
+	fetcher: typeof fetch = fetch
+): Promise<any | null> {
+	const query = new URLSearchParams({ [exact ? 'exact' : 'fuzzy']: name, ...(set ? { set } : {}) });
+	const response = await fetcher(`https://api.scryfall.com/cards/named?${query}`);
+	if (response.status === 404) return null;
+	if (!response.ok) throw new Error(`Scryfall answered with status ${response.status}`);
+	return response.json();
+}
+
 const COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
 /** The most cards one request may ask for. */
 const BATCH_SIZE = 75;
-/** Scryfall allows two of these requests a second and answers more with a 429. */
-const BATCH_PAUSE_MS = 500;
+/**
+ * Scryfall allows two of these requests a second and answers more with a 429. The
+ * same goes for a search and for one card by its name.
+ */
+export const BATCH_PAUSE_MS = 500;
 
 /** A card as `/cards/collection` is asked for it. */
 export type CardIdentifier =

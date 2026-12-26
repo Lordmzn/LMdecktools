@@ -55,13 +55,15 @@
 	let filterText = $state('');
 	let sortBy = $state('name');
 
-	async function handleAddCard(card: any) {
+	async function handleAddCard(card: any, count = 1): Promise<boolean> {
 		try {
-			await addCardToList(card);
+			await addCardToList(card, count);
 			notify(m.lists_notify_added_card({ name: card.name }));
+			return true;
 		} catch (error) {
 			reportFailure('indexeddb', error, { operation: 'addCardToList', cardName: card.name });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_add_card(), 'error');
+			return false;
 		}
 	}
 
@@ -86,14 +88,16 @@
 		}
 	}
 
-	async function handleDecrementQuantity(card: any) {
+	async function handleDecrementQuantity(card: any): Promise<boolean> {
 		try {
 			await decrementListCard(card);
+			return true;
 		} catch {
 			notify(
 				store.isReadOnly ? m.common_read_only_hint() : m.error_failed_update_quantity(),
 				'error'
 			);
+			return false;
 		}
 	}
 
@@ -350,7 +354,7 @@
 		closeButton
 		onclose={() => (showAddCardsModal = false)}
 	>
-		<CardSearch target="cardList" onAddCard={handleAddCard} />
+		<CardSearch target="cardList" onAddCard={handleAddCard} onRemoveOne={handleDecrementQuantity} />
 	</Modal>
 {/if}
 

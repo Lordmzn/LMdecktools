@@ -770,6 +770,11 @@ itself as a Mac.
 | Add Cards to Collection                            [X]   |
 |----------------------------------------------------------|
 |                                                          |
+| QUICK ADD                                                |
+| [4 lightning bolt                                      ] |
+| 1x xx               No single card fits this name.       |
+| 4x Lightning Bolt LEA                                    |
+|----------------------------------------------------------|
 | [Basic|Advanced]               [ ] Show all print versions |
 | [Search for cards...                       ] [Search]    |
 | [Filters (2) v] [Reset filters]                          |
@@ -786,6 +791,14 @@ itself as a Mac.
 |                                                          |
 +----------------------------------------------------------+
 ```
+
+**Quick add (#19).** The box has the focus when the dialog opens, except on a
+touch screen. `4 bolt` and Enter (or Shift+Enter) adds the suggestion that is
+marked, and the box is empty for the next card at once: what was typed waits in a
+queue, so Scryfall's answers never hold up the typing. ↑ and ↓ pick a suggestion,
+and with an empty box they change the count of the last card added. A set code in
+brackets asks for a printing from that set. Enter before any suggestion is shown
+lets Scryfall find the card, and nothing is added when more than one could fit.
 
 **Search modes (#80).** Basic composes the query from controls and shows it as
 it is built; Advanced is the same query typed by hand. "Edit as text" goes from

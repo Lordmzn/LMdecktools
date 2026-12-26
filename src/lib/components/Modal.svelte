@@ -57,6 +57,8 @@
 	const self = Symbol();
 	const layer = 50 + open.length * 10;
 	let panel: HTMLDivElement;
+	// Read before anything inside can take the focus for itself.
+	const before = typeof document === 'undefined' ? null : document.activeElement;
 
 	function close() {
 		if (!busy) onclose();
@@ -70,8 +72,7 @@
 
 	onMount(() => {
 		open.push(self);
-		const before = document.activeElement;
-		if (!panel.contains(before)) panel.focus({ preventScroll: true });
+		if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
 		return () => {
 			open.splice(open.indexOf(self), 1);
 			const now = document.activeElement;

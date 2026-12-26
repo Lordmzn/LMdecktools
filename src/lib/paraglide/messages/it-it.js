@@ -887,6 +887,62 @@ export const search_edit_as_text = () => `Modifica come testo`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const quick_label = () => `Aggiunta rapida`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_placeholder = () => `4 lightning bolt`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_hint = () => `Scrivi un numero e un nome, poi premi Invio. Aggiungi il codice di un set, come (2xm), per una stampa di quel set. Scryfall suggerisce i nomi mentre scrivi.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_keys_hint = () => `Quando la casella è vuota, ↑ e ↓ cambiano il numero di copie dell'ultima carta aggiunta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_adding = () => `aggiunta in corso…`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_not_found = () => `Nessuna carta corrisponde da sola a questo nome.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const quick_failed = () => `Scryfall non ha risposto, quindi non è stata aggiunta.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const search_filter_type = () => `Tipo di carta (uno qualsiasi)`
 
 
