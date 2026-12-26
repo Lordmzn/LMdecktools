@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { store, createListFromCards, logAppError } from '$lib/store.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import {
 		cardsForNewList,
@@ -79,33 +80,20 @@
 
 <NotificationToast bind:show={showNotification} message={notificationMessage} />
 
-<!-- Export Modal -->
 {#if showExportModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showExportModal = false)}
-		role="dialog"
-		aria-modal="true"
-		aria-label={m.compare_export_modal_title()}
-	>
-		<div
-			class="panel w-full max-w-lg rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h2 class="mb-4 text-xl font-bold text-slate-100">{m.compare_export_modal_title()}</h2>
-			<pre
-				data-testid="export-text"
-				class="h-64 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
-			<div class="mt-4 flex justify-end gap-2">
-				<button onclick={() => navigator.clipboard.writeText(exportText)} class="btn btn-quiet">
-					{m.common_copy()}
-				</button>
-				<button onclick={() => (showExportModal = false)} class="btn btn-primary"
-					>{m.common_close()}</button
-				>
-			</div>
-		</div>
-	</div>
+	<Modal title={m.compare_export_modal_title()} onclose={() => (showExportModal = false)}>
+		<pre
+			data-testid="export-text"
+			class="h-64 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
+		{#snippet footer()}
+			<button onclick={() => navigator.clipboard.writeText(exportText)} class="btn btn-quiet">
+				{m.common_copy()}
+			</button>
+			<button onclick={() => (showExportModal = false)} class="btn btn-primary"
+				>{m.common_close()}</button
+			>
+		{/snippet}
+	</Modal>
 {/if}
 
 <div class="mx-auto max-w-7xl p-4">

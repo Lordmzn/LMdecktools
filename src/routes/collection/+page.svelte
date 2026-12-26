@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CollectionCard from './CollectionCard.svelte';
 	import {
@@ -175,46 +176,15 @@
 
 <NotificationToast bind:show={showNotification} message={notificationMessage} />
 
-<!-- Search Modal -->
 {#if showSearchModal}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={() => (showSearchModal = false)}
+	<Modal
+		title={m.collection_add_modal_title()}
+		size="max-w-4xl"
+		closeButton
+		onclose={() => (showSearchModal = false)}
 	>
-		<div
-			class="panel max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<div class="flex items-center justify-between border-b border-orange-500/[0.08] p-6">
-				<h2 class="text-2xl font-bold tracking-tight text-slate-50">
-					{m.collection_add_modal_title()}
-				</h2>
-				<button
-					onclick={() => (showSearchModal = false)}
-					class="tap-target rounded-lg p-2 text-slate-400 transition hover:bg-orange-500/[0.08] hover:text-orange-300"
-					aria-label={m.common_close()}
-					title={m.common_close()}
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<path d="M18 6 6 18" />
-						<path d="m6 6 12 12" />
-					</svg>
-				</button>
-			</div>
-
-			<div class="max-h-[calc(90vh-80px)] space-y-4 overflow-y-auto p-6">
-				<CardSearch onAddCard={addCard} />
-			</div>
-		</div>
-	</div>
+		<CardSearch onAddCard={addCard} />
+	</Modal>
 {/if}
 
 <div class="mx-auto max-w-7xl p-4">

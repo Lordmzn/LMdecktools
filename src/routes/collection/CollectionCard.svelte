@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Modal from '$lib/components/Modal.svelte';
 	import CardArt from '$lib/components/CardArt.svelte';
 	import { cardFactsOf } from '$lib/store.svelte';
 	import ClashBadge from '$lib/components/ClashBadge.svelte';
@@ -219,43 +220,35 @@
 	<CardPrice {card} />
 </div>
 
-<!-- Edit Quantity Modal -->
 {#if isEditing}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		onclick={cancelEdit}
+	<Modal
+		title={m.card_edit_quantity_title()}
+		intro={card.name}
+		size="max-w-sm"
+		onclose={cancelEdit}
 	>
-		<div
-			class="panel w-full max-w-sm rounded-xl p-6 shadow-xl"
-			onclick={(e) => e.stopPropagation()}
-		>
-			<h3 class="mb-4 text-lg font-bold tracking-tight text-slate-50">
-				{m.card_edit_quantity_title()}
-			</h3>
-			<p class="mb-4 text-sm text-slate-400">{card.name}</p>
-
-			<div class="mb-6 flex items-center gap-3">
-				<label class="text-sm font-medium text-slate-300">{m.card_quantity_label()}</label>
-				<input type="number" bind:value={editQuantity} min={placed} class="field flex-1" />
-				<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
-					<input
-						type="checkbox"
-						bind:checked={editFoil}
-						disabled={allPlaced}
-						class="h-4 w-4 accent-orange-500"
-					/>
-					{m.card_foil()}
-				</label>
-			</div>
-
-			{#if placed > 0}
-				<p class="mb-6 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
-			{/if}
-
-			<div class="flex gap-3">
-				<button onclick={saveEdit} class="btn btn-primary flex-1">{m.common_save()}</button>
-				<button onclick={cancelEdit} class="btn btn-quiet flex-1">{m.common_cancel()}</button>
-			</div>
+		<div class="flex items-center gap-3">
+			<label class="flex flex-1 items-center gap-3 text-sm font-medium text-slate-300">
+				{m.card_quantity_label()}
+				<input type="number" bind:value={editQuantity} min={placed} class="field min-w-0 flex-1" />
+			</label>
+			<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-300">
+				<input
+					type="checkbox"
+					bind:checked={editFoil}
+					disabled={allPlaced}
+					class="h-4 w-4 accent-orange-500"
+				/>
+				{m.card_foil()}
+			</label>
 		</div>
-	</div>
+
+		{#if placed > 0}
+			<p class="mt-4 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
+		{/if}
+		{#snippet footer()}
+			<button onclick={cancelEdit} class="btn btn-quiet">{m.common_cancel()}</button>
+			<button onclick={saveEdit} class="btn btn-primary">{m.common_save()}</button>
+		{/snippet}
+	</Modal>
 {/if}

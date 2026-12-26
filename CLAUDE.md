@@ -135,6 +135,10 @@ Every write prunes to `MAX_ENTRIES` (100) and `MAX_AGE_DAYS` (30). The journal i
 
 Reporting goes through `buildGitHubIssueUrl()`, which pre-fills GitHub's issue form (body truncated to ~8000 chars). `github.com` is in the `docs/project-vision.md` §5.5 host table for that reason; the /diagnostics page shows the full body before opening the tab, so nothing leaves the device unseen.
 
+### Dialogs (#139)
+
+Every dialog window is `src/lib/components/Modal.svelte`: the backdrop, Escape, the title, the focus and the layer are its job, so nothing else writes `fixed inset-0`. Render it only while it is open. Something inside that uses Escape itself, such as the search history, calls `preventDefault()` and the dialog stays. `busy` is for work that must not be walked away from.
+
 ### Feedback Colours
 
 Non-chrome colour is tokenised in `src/app.css` under `@theme` and split into two lanes (#40) — an **alarm** lane (`--color-success` / `--color-warning` / `--color-danger`, each with `-surface` / `-edge` / `-solid`) and a **categorical** lane (`--color-cat-*`, six hues at matched OKLCH lightness for compare columns and diagnostics chips). The full rationale, the values, and the rules for picking a lane are in `docs/wireframes.md` § Feedback Colours.
