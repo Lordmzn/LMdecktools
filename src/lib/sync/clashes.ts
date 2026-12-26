@@ -39,7 +39,7 @@ import {
 /** A count, a deck's name, or a whole deck as `encodeSnapshot()` writes it. Null for gone. */
 export type ClashValue = number | string | null;
 
-export interface ClashOption {
+interface ClashOption {
 	/** The device that had it this way. */
 	by: string;
 	value: ClashValue;
@@ -49,7 +49,7 @@ export interface ClashOption {
 export type CountKind = 'count' | 'owned';
 
 /** What is asked. `list` is null for the collection. */
-export type ClashSubject =
+type ClashSubject =
 	| { kind: 'owned'; list: string; key: string }
 	| { kind: 'count'; list: string | null; key: string }
 	| { kind: 'name'; list: string }

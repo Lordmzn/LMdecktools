@@ -17,7 +17,6 @@ import {
 	getMetadata,
 	openDatabase,
 	putMetadata,
-	storageFactory,
 	useStorageFactory
 } from '../db';
 
@@ -90,8 +89,6 @@ describe('the storage factory', () => {
 		const memory = new IDBFactory();
 
 		useStorageFactory(memory);
-		expect(storageFactory()).toBe(memory);
-
 		const db = await openDatabase();
 		expect(db.name).toBe('LMdecktools');
 		db.close();

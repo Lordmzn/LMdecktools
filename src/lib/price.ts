@@ -9,7 +9,7 @@
  */
 
 /** Scryfall's own keys. `none` is the default and shows nothing. */
-export const PRICE_FIELDS = ['usd', 'usd_foil', 'usd_etched', 'eur', 'eur_foil', 'tix'] as const;
+const PRICE_FIELDS = ['usd', 'usd_foil', 'usd_etched', 'eur', 'eur_foil', 'tix'] as const;
 export type PriceField = (typeof PRICE_FIELDS)[number];
 export type PriceChoice = PriceField | 'none';
 

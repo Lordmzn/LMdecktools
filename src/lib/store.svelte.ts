@@ -22,7 +22,6 @@ import {
 } from './search-history';
 import { lookUpCards, type CardIdentifier, type SearchMode } from './scryfall';
 import { extractPrices, isPriceChoice, isPriceStale, type PriceChoice, type Prices } from './price';
-export type { CopyEntry } from './copy-registry';
 import { triggerDownload } from './download';
 import { connectTabs, type TabSync } from './tab-sync';
 import * as m from './paraglide/messages';
@@ -47,7 +46,6 @@ import {
 import { parseInvite } from './sync/invite';
 import { Links, forgetPeers, type PeerState, type PeerStatus } from './sync/links';
 export type { ClashValue, OpenClash } from './sync/clashes';
-export type { PeerStatus } from './sync/links';
 
 /** A line of the device list (#124). */
 export interface OtherDevice {
@@ -108,7 +106,7 @@ import {
 	type Version
 } from './versions';
 export { COLLECTION_TARGET } from './versions';
-export type { CardChange, Contents, PartChange, Version } from './versions';
+export type { Contents, PartChange, Version } from './versions';
 import {
 	beforeClose,
 	chooseFolder,
@@ -206,7 +204,7 @@ import {
 	type OwnershipCheckParams,
 	type OwnershipCheckResult
 } from './collection';
-export type { OwnershipCheckParams, OwnershipCheckResult, CollectionIndex } from './collection';
+export type { OwnershipCheckParams } from './collection';
 import {
 	isFileSystemAccessSupported,
 	pickAndLinkNewFile,
@@ -228,7 +226,6 @@ import {
 	updateLastKnownModified,
 	type LinkedFileStatus
 } from './linked-file';
-export type { LinkedFileStatus } from './linked-file';
 export { isFileSystemAccessSupported } from './linked-file';
 
 // Device-local database: the auto-load preference, the linked-file handle, the
@@ -874,7 +871,7 @@ async function adoptDocument(update: Uint8Array): Promise<void> {
 // ==================== SAVED VERSIONS (#122) ====================
 
 /** What this device remembers about when to suggest a version. Never synced. */
-export interface VersionNotes {
+interface VersionNotes {
 	/** The last "Not now". */
 	notNow?: { at: number; changed: number };
 	/** Another device changed something since the last version. */
@@ -1221,17 +1218,9 @@ export function countCardsInLists(lists: { cards: { LM_quantity: number }[] }[])
 }
 
 // ==================== STORE ====================
-export type DBMode = 'none' | 'peek' | 'active';
+type DBMode = 'none' | 'peek' | 'active';
 
-export interface StoreInterface {
-	dbMode: DBMode;
-	dbLoaded: boolean; // derived: dbMode !== 'none' (backward compat)
-	isReadOnly: boolean; // derived: dbMode !== 'active'
-	savedCardLists: CardList[];
-	collection: CollectionCard[];
-}
-
-class Store implements StoreInterface {
+class Store {
 	// DB state
 	dbMode = $state<DBMode>('none');
 
@@ -1334,7 +1323,6 @@ class Store implements StoreInterface {
 		return this.savedCardLists.find((list) => list.id === this.currentCardListId) ?? null;
 	}
 	listCards = $derived(this.currentCardList?.cards || []);
-	listNames = $derived(this.savedCardLists.map((list) => list.name));
 	totalCards = $derived(countCards(this.listCards));
 	uniqueCards = $derived(this.listCards.length);
 
@@ -1711,7 +1699,7 @@ export async function localDatabaseExists(): Promise<boolean> {
  * Try to auto-load the local database if the user previously connected it.
  * Called once on app startup from +layout.svelte.
  */
-export async function tryAutoLoadDB() {
+async function tryAutoLoadDB() {
 	if (store.dbMode !== 'none') return;
 
 	if (!(await localDatabaseExists())) return;
@@ -1843,7 +1831,7 @@ function shareFilename(): string {
 }
 
 /** The `.json` share envelope (T2b) for the whole document, ready for `navigator.share`. */
-export function shareEnvelopeFile(): File {
+function shareEnvelopeFile(): File {
 	const json = buildShareEnvelope(new Uint8Array(exportDB()), {
 		app: APP_NAME,
 		guid: documentGuid() ?? '',
@@ -2045,7 +2033,7 @@ async function refuseNewerFile(handle: FileSystemFileHandle): Promise<boolean> {
 	return true;
 }
 
-export async function initLinkedFile(): Promise<void> {
+async function initLinkedFile(): Promise<void> {
 	if (!db || !isFileSystemAccessSupported()) return;
 
 	const handle = await loadStoredHandle(db);
@@ -2590,12 +2578,6 @@ export async function saveSearchMode(mode: SearchMode): Promise<void> {
 // `triggerAutoSave()` any more. Fourteen call sites collapsed into one
 // subscription; the document knows when it changed.
 
-/** Re-read the collection from the document. */
-export async function loadCollection() {
-	projectDocument();
-	return store.collection;
-}
-
 /** Add copies to the collection, on top of whatever is already owned. */
 export async function addToCollection(card: any, quantity: number = 1) {
 	assertWritable();
@@ -2683,22 +2665,6 @@ export async function setCollectionFinish(card: any, is_foil: boolean) {
 		if (placed > 0) docSetCollectionQuantity(current, collectionKey(existing), placed);
 		else docRemoveCollectionCard(current, collectionKey(existing));
 	});
-}
-
-/**
- * Get quantity owned of a printing, whatever the finish
- */
-export function getOwnedQuantity(cardId: string) {
-	return store.isCardOwned(cardId);
-}
-
-/** Import pasted text into the collection. */
-export async function importCollectionFromText(
-	text: string,
-	onProgress?: (current: number, total: number) => void
-) {
-	const { success, failed } = await importCardsToCollection(parsePlainText(text).cards, onProgress);
-	return { success, failed };
 }
 
 /** A set code, as opposed to the full set name some CSV exports put in that column. */
@@ -2839,7 +2805,6 @@ export async function importCardsToCollection(
 		}
 	}
 
-	triggerAutoSave();
 	return { success, failed, notFound: resolved.notFound };
 }
 
@@ -2900,12 +2865,6 @@ export function exportCollectionPreview(
 }
 
 // ==================== CARD LIST FUNCTIONS ====================
-
-/** Re-read the lists from the document. */
-export async function loadCardLists() {
-	projectDocument();
-	return store.savedCardLists;
-}
 
 /** A new, empty list, selected. Its UUID is stable for life (#47). */
 export async function createNewCardList() {

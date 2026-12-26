@@ -84,21 +84,6 @@ export async function putCardFacts(db: IDBDatabase, facts: CardFacts[]): Promise
 	});
 }
 
-/** Drop the cache. Nothing is lost that Scryfall cannot return. */
-export async function clearCardFacts(db: IDBDatabase): Promise<void> {
-	if (!hasFactsStore(db)) return;
-
-	return new Promise((resolve, reject) => {
-		const transaction = db.transaction(CARD_FACTS_STORE, 'readwrite');
-		const request = transaction.objectStore(CARD_FACTS_STORE).clear();
-
-		request.onsuccess = () => resolve();
-		request.onerror = () => {
-			reject(new Error(`Failed to clear card facts: ${request.error?.message}`));
-		};
-	});
-}
-
 /**
  * The ids in `cards` that the index cannot draw — what a hydration pass has to
  * ask Scryfall for. Deduplicated, and in first-seen order so the first batch is

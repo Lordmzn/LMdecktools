@@ -26,7 +26,7 @@ const DEVICE_ID_KEY = 'deviceId';
 const COPY_REGISTRY_KEY = 'copyRegistry';
 
 /** `peer` is never written: synced devices are counted from the document instead (#124). */
-export type CopyKind = 'linked-file' | 'export' | 'peer';
+type CopyKind = 'linked-file' | 'export' | 'peer';
 
 export interface CopyEntry {
 	/** Stable per kind, so a repeated save updates one entry rather than growing an unbounded list. */

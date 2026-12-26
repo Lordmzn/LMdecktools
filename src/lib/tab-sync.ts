@@ -27,10 +27,10 @@ import { DOC_SCHEMA_VERSION, applyRemoteUpdate, stateVector, updateFor } from '.
  * Renamed once, when messages started stating their format (#121): a tab from
  * before that would apply a newer document without looking.
  */
-export const TAB_CHANNEL = 'lmdt-tabs';
+const TAB_CHANNEL = 'lmdt-tabs';
 
 /** Origin tag for anything that arrived from another tab. */
-export const BROADCAST_ORIGIN = 'broadcast';
+const BROADCAST_ORIGIN = 'broadcast';
 
 /**
  * Wire messages. Every one states its document format (#121): a deploy between

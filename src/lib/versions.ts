@@ -43,7 +43,7 @@ export interface Snapshot {
 	cards: FileCard[];
 }
 
-export interface DeckSnapshot extends Snapshot {
+interface DeckSnapshot extends Snapshot {
 	id: string;
 	created_at: number;
 }
@@ -333,8 +333,8 @@ export function newestFirst(versions: Version[]): Version[] {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Guesses, to adjust with use (`docs/desktop-app.md`). */
-export const SUGGEST_AFTER_DAYS = 7;
-export const SUGGEST_AFTER_CARDS = 30;
+const SUGGEST_AFTER_DAYS = 7;
+const SUGGEST_AFTER_CARDS = 30;
 
 export type SuggestionReason = 'synced' | 'many' | 'old';
 

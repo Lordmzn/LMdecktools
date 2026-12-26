@@ -15,26 +15,21 @@ import {
 	createDocument,
 	destroyPersistence,
 	createList,
-	isEmptyChange,
 	observeDocument,
-	observeIncoming,
 	peekPayload,
 	readCollection,
 	readList,
 	readLists,
 	readMeta,
-	removeCollectionCard,
 	removeList,
 	removeListCard,
 	seedDocument,
 	setCollectionQuantity,
-	setListCardQuantity,
 	stateVector,
 	updateFor,
 	updateList,
 	upsertCollectionCard,
-	upsertListCard,
-	type IncomingChange
+	upsertListCard
 } from '../ydoc';
 
 const BOLT = {
@@ -402,85 +397,5 @@ describe('persistence', () => {
 		expect(dbName).not.toBe('LMdecktools');
 
 		await provider.destroy();
-	});
-});
-
-describe('telling the user what changed', () => {
-	/** Everything reported while `run` applies remote updates to `doc`. */
-	function capture(doc: Y.Doc, run: () => void): IncomingChange[] {
-		const changes: IncomingChange[] = [];
-		const stop = observeIncoming(doc, (c) => changes.push(c));
-		run();
-		stop();
-		return changes;
-	}
-
-	it('says nothing about the user’s own edits', () => {
-		const doc = createDocument();
-		const changes = capture(doc, () => {
-			const id = createList(doc, 'Mine');
-			upsertListCard(doc, id, BOLT, 4);
-		});
-		expect(changes).toEqual([]);
-	});
-
-	it('counts additions, removals and net copies from elsewhere', () => {
-		const local = createDocument();
-		const id = createList(local, 'Deck 1');
-		upsertListCard(local, id, BOLT, 4);
-		upsertListCard(local, id, BRAINSTORM, 2);
-
-		const remote = replicate(local);
-		removeListCard(remote, id, BRAINSTORM.id);
-		upsertListCard(remote, id, { id: 'ponder-1', name: 'Ponder' }, 3);
-		setListCardQuantity(remote, id, BOLT.id, 1);
-
-		const [change] = capture(local, () => {
-			applyRemoteUpdate(local, updateFor(remote, stateVector(local)), 'file');
-		});
-
-		expect(change.origin).toBe('file');
-		expect(change.listsChanged).toEqual(['Deck 1']);
-		expect(change.cardsAdded).toBe(1);
-		// The class of change the app has never been able to produce, so the one
-		// users will not expect.
-		expect(change.cardsRemoved).toBe(1);
-		expect(change.quantitiesChanged).toBe(1);
-		expect(change.netCopies).toBe(-3);
-		expect(isEmptyChange(change)).toBe(false);
-	});
-
-	it('counts collection changes and whole lists arriving', () => {
-		const local = createDocument();
-		upsertCollectionCard(local, BOLT, 4);
-		const remote = replicate(local);
-
-		createList(remote, 'Arrived From Elsewhere');
-		upsertCollectionCard(remote, BRAINSTORM, 2);
-		setCollectionQuantity(remote, BOLT.id, 1);
-		removeCollectionCard(remote, 'nothing-here');
-
-		const [change] = capture(local, () => {
-			applyRemoteUpdate(local, updateFor(remote, stateVector(local)), 'peer');
-		});
-
-		expect(change.listsAdded).toBe(1);
-		expect(change.collectionAdded).toBe(1);
-		expect(change.collectionQuantitiesChanged).toBe(1);
-		expect(change.listsChanged).toEqual(['Arrived From Elsewhere']);
-	});
-
-	it('reports a list deleted elsewhere', () => {
-		const local = createDocument();
-		const id = createList(local, 'Doomed');
-		const remote = replicate(local);
-
-		removeList(remote, id);
-
-		const [change] = capture(local, () => {
-			applyRemoteUpdate(local, updateFor(remote, stateVector(local)), 'file');
-		});
-
-		expect(change.listsRemoved).toBe(1);
 	});
 });

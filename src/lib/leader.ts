@@ -17,7 +17,7 @@
  * stable per-device id that the file transport needs is a *filename*, not this.
  */
 
-export const LEADER_LOCK = 'lmdt-leader';
+const LEADER_LOCK = 'lmdt-leader';
 
 export interface Leadership {
 	/** True once this tab holds the lock. */

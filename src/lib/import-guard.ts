@@ -24,7 +24,7 @@ export const APP_NAME = 'LM Deck Tools';
  * rather than supported. `2` is the first document (#47), converted on the way in, and
  * the later ones follow `DOC_SCHEMA_VERSION`.
  */
-export const SUPPORTED_VERSIONS = Array.from(
+const SUPPORTED_VERSIONS = Array.from(
 	{ length: DOC_SCHEMA_VERSION - OLDEST_SCHEMA_VERSION + 1 },
 	(_, i) => String(OLDEST_SCHEMA_VERSION + i)
 );

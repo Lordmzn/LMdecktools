@@ -13,7 +13,7 @@ pnpm run dev          # Start dev server
 pnpm run build        # Production build (static adapter)
 pnpm run preview      # Serve production build
 pnpm run check        # Type-check (svelte-kit sync + svelte-check)
-pnpm run lint         # Prettier check + ESLint
+pnpm run lint         # Prettier check + ESLint + knip (exports and packages nothing uses)
 pnpm run format       # Prettier --write
 pnpm test             # Run unit/component tests (Vitest)
 pnpm test:watch       # Vitest in watch mode

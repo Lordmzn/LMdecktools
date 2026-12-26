@@ -17,10 +17,10 @@ const SEARCH_URL = 'https://api.scryfall.com/cards/search';
 export type SearchMode = 'basic' | 'advanced';
 export type ManaColor = 'w' | 'u' | 'b' | 'r' | 'g';
 /** How the picked colours constrain the card: `=`, `>=` or `<=`. */
-export type ColorMode = 'exactly' | 'including' | 'atMost';
-export type PriceCurrency = 'eur' | 'usd';
+type ColorMode = 'exactly' | 'including' | 'atMost';
+type PriceCurrency = 'eur' | 'usd';
 /** `price` sorts by whichever currency is picked. */
-export type SortOrder = 'name' | 'cmc' | 'price' | 'released' | 'rarity' | 'edhrec';
+type SortOrder = 'name' | 'cmc' | 'price' | 'released' | 'rarity' | 'edhrec';
 
 /** Structured search terms. Every one is optional; an empty object is an empty query. */
 export interface QueryTerms {

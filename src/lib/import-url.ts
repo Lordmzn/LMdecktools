@@ -17,7 +17,7 @@ export const URL_IMPORT_HOST = 'archidekt.com';
  * A function rather than a constant because the text is translated (#39) — a
  * module-level constant would freeze whichever locale happened to load first.
  */
-export const moxfieldUrlMessage = () => m.import_url_moxfield();
+const moxfieldUrlMessage = () => m.import_url_moxfield();
 
 function extractArchidektId(url: string): string {
 	const match = url.match(/archidekt\.com\/decks\/(\d+)/);

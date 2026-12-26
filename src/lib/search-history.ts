@@ -36,7 +36,7 @@ export function withSearch(
 	return [{ query: wanted, timestamp }, ...withoutSearch(entries, wanted)].slice(0, MAX_SEARCHES);
 }
 
-export function withoutSearch(entries: SearchEntry[], query: string): SearchEntry[] {
+function withoutSearch(entries: SearchEntry[], query: string): SearchEntry[] {
 	return entries.filter((entry) => entry.query !== query);
 }
 

@@ -57,12 +57,12 @@ export interface StoredCard {
 }
 
 /** The image sizes the UI actually renders. The other four Scryfall returns are dead weight. */
-export interface ImageFacts {
+interface ImageFacts {
 	small?: string;
 	normal?: string;
 }
 
-export interface CardFaceFacts {
+interface CardFaceFacts {
 	name?: string;
 	image_uris?: ImageFacts;
 }

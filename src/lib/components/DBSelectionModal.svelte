@@ -570,7 +570,6 @@
 
 	function closeModal() {
 		show = false;
-		setTimeout(() => null, 300); // Wait for animation
 	}
 </script>
 

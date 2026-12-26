@@ -27,7 +27,6 @@
    stock slate, which is bluer and lighter at the dark end. */
 @theme {
 	--font-sans: 'Outfit Variable', -apple-system, BlinkMacSystemFont, sans-serif;
-	--font-display: 'Outfit Variable', -apple-system, BlinkMacSystemFont, sans-serif;
 	--font-mono: 'Space Mono', ui-monospace, monospace;
 
 	--color-slate-50: #f4f5f7;
@@ -97,21 +96,16 @@
 	--color-cat-stone: #bec5cc;
 
 	--radius-card: 16px;
-	--radius-compact: 20px;
 
 	--shadow-card-hover: 0 12px 40px rgba(0, 0, 0, 0.25), 0 0 60px rgba(249, 115, 22, 0.05);
 	--shadow-accent: 0 2px 16px rgba(249, 115, 22, 0.3), 0 0 0 1px rgba(249, 115, 22, 0.1);
 	--shadow-accent-hover: 0 6px 28px rgba(249, 115, 22, 0.4);
-
-	--animate-compass-spin: compassSpin 200s linear infinite;
-	--animate-pulse-dot: pulseDot 2s ease-in-out infinite;
 }
 
 :root {
 	/* Hairline borders carry the brand colour at low opacity rather than
 	   a solid neutral grey. */
 	--border-subtle: rgba(249, 115, 22, 0.08);
-	--border-default: rgba(249, 115, 22, 0.15);
 	--border-strong: rgba(249, 115, 22, 0.3);
 }
 
