@@ -1901,6 +1901,19 @@ export function logAppError(
 	});
 }
 
+/**
+ * `logAppError()` for a write the user asked for. A read-only database rejects
+ * writes by design, so those failures are a message to the user rather than a
+ * defect, and logging them would bury the real errors on /diagnostics.
+ */
+export function reportFailure(
+	category: ErrorCategory,
+	error: unknown,
+	context: Record<string, unknown>
+): void {
+	if (!store.isReadOnly) logAppError(category, error, context);
+}
+
 /** Entries for the /diagnostics page, newest first. Empty when no DB is open. */
 export async function loadErrorJournal(): Promise<ErrorEntry[]> {
 	if (!db) return [];

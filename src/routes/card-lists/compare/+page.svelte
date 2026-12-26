@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { store, createListFromCards, logAppError } from '$lib/store.svelte';
+	import { store, createListFromCards, reportFailure } from '$lib/store.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import {
@@ -64,9 +64,7 @@
 			});
 			notify(m.compare_notify_list_created({ name }));
 		} catch (error) {
-			if (!store.isReadOnly) {
-				logAppError('indexeddb', error, { operation: 'createListFromCards', bucket });
-			}
+			reportFailure('indexeddb', error, { operation: 'createListFromCards', bucket });
 			notify(store.isReadOnly ? m.common_read_only_hint() : m.error_failed_create_list());
 		}
 	}

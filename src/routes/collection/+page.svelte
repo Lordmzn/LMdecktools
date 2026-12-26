@@ -10,28 +10,14 @@
 		updateCollectionQuantity,
 		setCollectionFinish,
 		cardSetLabel,
-		logAppError
+		reportFailure
 	} from '$lib/store.svelte';
-	import type { ErrorCategory } from '$lib/error-journal';
 	import VersionLine from '$lib/components/VersionLine.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { collectionKey } from '$lib/card-entry';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
+	import { scrollPages } from '$lib/scroll-pages.svelte';
 	import * as m from '$lib/paraglide/messages';
-
-	/**
-	 * A read-only database rejects writes by design, so those failures are a
-	 * user-flow message rather than a defect — journaling them would bury the
-	 * real errors on /diagnostics.
-	 */
-	function reportFailure(
-		category: ErrorCategory,
-		error: unknown,
-		context: Record<string, unknown>
-	) {
-		if (store.isReadOnly) return;
-		logAppError(category, error, context);
-	}
 
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
@@ -45,9 +31,6 @@
 	let shownPlace = $derived(
 		place === UNSORTED || store.physicalLists.some((list) => list.id === place) ? place : ''
 	);
-	const PAGE_SIZE = 50;
-	let visibleCount = $state(PAGE_SIZE);
-	let sentinelEl = $state<HTMLDivElement | null>(null);
 
 	// Filtered and sorted collection
 	let filteredCollection = $derived(
@@ -72,30 +55,11 @@
 			: []
 	);
 
-	let visibleCollection = $derived(filteredCollection.slice(0, visibleCount));
-	let hasMore = $derived(visibleCount < filteredCollection.length);
-
-	// Reset visible count when filter/sort changes
-	$effect(() => {
-		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy, shownPlace];
-		visibleCount = PAGE_SIZE;
-	});
-
-	// Infinite scroll via IntersectionObserver
-	$effect(() => {
-		if (!sentinelEl) return;
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting && hasMore) {
-					visibleCount += PAGE_SIZE;
-				}
-			},
-			{ rootMargin: '200px' }
-		);
-		observer.observe(sentinelEl);
-		return () => observer.disconnect();
-	});
+	const pages = scrollPages(
+		() => filteredCollection.length,
+		() => [filterText, sortBy, shownPlace]
+	);
+	let visibleCollection = $derived(filteredCollection.slice(0, pages.shown));
 
 	// Add card to collection
 	async function addCard(card: any) {
@@ -280,10 +244,10 @@
 					/>
 				{/each}
 			</div>
-			{#if hasMore}
-				<div bind:this={sentinelEl} class="flex justify-center py-8">
+			{#if pages.hasMore}
+				<div use:pages.sentinel class="flex justify-center py-8">
 					<p class="font-mono text-xs tracking-wider text-slate-400 uppercase">
-						{m.common_showing_of({ shown: visibleCount, total: filteredCollection.length })}
+						{m.common_showing_of({ shown: pages.shown, total: filteredCollection.length })}
 					</p>
 				</div>
 			{/if}

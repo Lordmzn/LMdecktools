@@ -23,11 +23,10 @@
 		setListPhysical,
 		cardSetLabel,
 		LookupFailedError,
-		logAppError
+		reportFailure
 	} from '$lib/store.svelte';
 	import { formatMissingCards } from '$lib/collection';
 	import { listsHolding } from '$lib/holdings';
-	import type { ErrorCategory } from '$lib/error-journal';
 	import { base } from '$app/paths';
 	import VersionLine from '$lib/components/VersionLine.svelte';
 	import VersionBeforeImport from '$lib/components/VersionBeforeImport.svelte';
@@ -35,21 +34,8 @@
 	import { SECTIONS, listKey, sectionOf, type Section } from '$lib/card-entry';
 	import { sectionName } from '$lib/section-name';
 	import PriceRefresh from '$lib/components/PriceRefresh.svelte';
+	import { scrollPages } from '$lib/scroll-pages.svelte';
 	import * as m from '$lib/paraglide/messages';
-
-	/**
-	 * A read-only database rejects writes by design, so those failures are a
-	 * user-flow message rather than a defect — journaling them would bury the
-	 * real errors on /diagnostics.
-	 */
-	function reportFailure(
-		category: ErrorCategory,
-		error: unknown,
-		context: Record<string, unknown>
-	) {
-		if (store.isReadOnly) return;
-		logAppError(category, error, context);
-	}
 
 	let showNotification = $state(false);
 	let notificationMessage = $state('');
@@ -68,9 +54,6 @@
 	let exportText = $state('');
 	let filterText = $state('');
 	let sortBy = $state('name');
-	const PAGE_SIZE = 50;
-	let visibleCount = $state(PAGE_SIZE);
-	let sentinelEl = $state<HTMLDivElement | null>(null);
 
 	async function handleAddCard(card: any) {
 		try {
@@ -273,11 +256,8 @@
 		try {
 			await updateListParams({ cardMatching: value });
 		} catch (e) {
-			if (store.isReadOnly) {
-				notify(m.common_read_only_hint(), 'error');
-			} else {
-				logAppError('indexeddb', e, { operation: 'updateListParams', cardMatching: value });
-			}
+			reportFailure('indexeddb', e, { operation: 'updateListParams', cardMatching: value });
+			if (store.isReadOnly) notify(m.common_read_only_hint(), 'error');
 		}
 	}
 
@@ -285,11 +265,8 @@
 		try {
 			await updateListParams({ languageMatching: value });
 		} catch (e) {
-			if (store.isReadOnly) {
-				notify(m.common_read_only_hint(), 'error');
-			} else {
-				logAppError('indexeddb', e, { operation: 'updateListParams', languageMatching: value });
-			}
+			reportFailure('indexeddb', e, { operation: 'updateListParams', languageMatching: value });
+			if (store.isReadOnly) notify(m.common_read_only_hint(), 'error');
 		}
 	}
 
@@ -355,30 +332,11 @@
 		);
 	}
 
-	let visibleListCards = $derived(filteredListCards.slice(0, visibleCount));
-	let hasMore = $derived(visibleCount < filteredListCards.length);
-
-	// Reset visible count when filter/sort changes
-	$effect(() => {
-		// Read both so the effect re-runs on either change
-		const _deps = [filterText, sortBy, showingMissing];
-		visibleCount = PAGE_SIZE;
-	});
-
-	// Infinite scroll via IntersectionObserver
-	$effect(() => {
-		if (!sentinelEl) return;
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting && hasMore) {
-					visibleCount += PAGE_SIZE;
-				}
-			},
-			{ rootMargin: '200px' }
-		);
-		observer.observe(sentinelEl);
-		return () => observer.disconnect();
-	});
+	const pages = scrollPages(
+		() => filteredListCards.length,
+		() => [filterText, sortBy, showingMissing]
+	);
+	let visibleListCards = $derived(filteredListCards.slice(0, pages.shown));
 </script>
 
 <PageMeta title={m.lists_meta_title()} description={m.lists_meta_description()} />
@@ -929,10 +887,10 @@
 						/>
 					{/each}
 				</div>
-				{#if hasMore}
-					<div bind:this={sentinelEl} class="flex justify-center py-8">
+				{#if pages.hasMore}
+					<div use:pages.sentinel class="flex justify-center py-8">
 						<p class="text-sm text-slate-500">
-							{m.common_showing_of({ shown: visibleCount, total: filteredListCards.length })}
+							{m.common_showing_of({ shown: pages.shown, total: filteredListCards.length })}
 						</p>
 					</div>
 				{/if}
