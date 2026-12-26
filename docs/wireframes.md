@@ -501,13 +501,8 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | +------------------------------------------------------+ |
 |                                                          |
 | -------------------------------------------------------- |
-| +------------------------------------------------------+ |
-| | [download icon]                                      | |
-| | Download copy                                        | |
-| | Full DB (collection + all card lists). A one-off     | |
-| | snapshot; File DB keeps saving itself.               | |
-| | [Download .ydelta file]   (disabled when no DB active)  | |
-| +------------------------------------------------------+ |
+| (desktop app only: Download copy. A browser has it under |
+| Copies, next to the file that keeps saving itself.)      |
 | -------------------------------------------------------- |
 | +------------------------------------------------------+ |
 | | [restore icon]                                       | |
@@ -522,7 +517,8 @@ Auto-load: If the user has previously connected to the local DB, the app auto-lo
 | Auto-save to a linked file requires desktop Chrome or    |
 | Edge 86+, or Chrome on Android 132+. Safari and Firefox  |
 | have never supported it, so this browser has no File DB  |
-| tab. Download and restore copies here instead.           |
+| tab. Save copies under Copies instead, and restore them  |
+| here.                                                    |
 | -------------------------------------------------------- |
 | +------------------------------------------------------+ |
 | | Read other devices' files                            | |
@@ -670,8 +666,12 @@ the other offers to keep it or delete it.
 | 3 copies                                                 |
 |   This device                              live          |
 |   my-decks.ydelta                          2 days ago    |
+|     Saves itself after every change, so it only ever     |
+|     holds the latest state.                              |
 |   lm-decktools-backup-2026-12-16.ydelta    9 days ago    |
+|     Stays as it was when you saved it.                   |
 | (copies put aside by the app itself, if there are any)   |
+| What "Save a copy" is for, and where to link a file (#65)|
 | [ Save a copy ]  [ Share… ]                              |
 ```
 

@@ -212,9 +212,10 @@ test.describe('Database Import', () => {
 		await restoreButton(page).click();
 		await expect(page.getByText(/Restored 1 list successfully/)).toBeVisible();
 
+		await page.getByRole('button', { name: 'Copies', exact: true }).click();
 		const download = await Promise.all([
 			page.waitForEvent('download'),
-			page.getByRole('button', { name: 'Download .ydelta file', exact: true }).click()
+			page.getByRole('button', { name: 'Save a copy', exact: true }).click()
 		]).then(([d]) => d);
 		const backupPath = await download.path();
 		expect(backupPath).toBeTruthy();

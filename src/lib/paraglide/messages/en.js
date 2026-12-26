@@ -2745,6 +2745,38 @@ export const db_copies_share_button = () => `Share…`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_linked = () => `Saves itself after every change, so it only ever holds the latest state.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_kind_saved = () => `Stays as it was when you saved it.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_save_body = () => `“Save a copy” writes everything to a new file that never changes, so you can go back to it if something goes wrong later.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const db_copies_link_hint = () => `For a file that keeps saving itself, link one under File DB.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const db_share_error = () => `Could not open the share sheet.`
 
 
@@ -2929,14 +2961,6 @@ export const db_download_title = () => `Download copy`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_download_body = () => `Download a full copy of your database (collection + all card lists). A one-off snapshot — for a file that keeps saving itself, link one under File DB.`
-
-
-/**
- * 
- * @returns {string}
- */
-/* @__NO_SIDE_EFFECTS__ */
 export const db_download_started = () => `Download started.`
 
 
@@ -3065,7 +3089,7 @@ export const db_restore_button = () => `Restore from file`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const db_no_fs_access = () => `Auto-save to a linked file requires desktop Chrome or Edge 86+, or Chrome on Android 132+. Safari and Firefox have never supported it, so this browser has no File DB tab. Download and restore copies here instead.`
+export const db_no_fs_access = () => `Auto-save to a linked file requires desktop Chrome or Edge 86+, or Chrome on Android 132+. Safari and Firefox have never supported it, so this browser has no File DB tab. Save copies under Copies instead, and restore them here.`
 
 
 /**

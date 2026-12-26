@@ -677,7 +677,7 @@
 					</button>
 				{/if}
 				<!-- Without the File System Access API there is no file DB to speak of;
-				     the In-browser DB section says so next to Download copy instead -->
+				     the In-browser DB section says so instead -->
 				{#if fsAccessSupported}
 					<button
 						onclick={() => toggleSection('link')}
@@ -913,53 +913,56 @@
 			<!-- Separator -->
 			<div class="my-4 border-t border-orange-500/[0.08]"></div>
 
-			<!-- Download copy (all browsers) -->
-			<div
-				class="rounded-xl border border-orange-500/[0.08] p-5 transition-colors hover:border-orange-500/20"
-			>
-				<div class="flex items-start gap-4">
-					<div
-						class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-orange-500/[0.12] bg-orange-500/10"
-					>
-						<svg
-							class="h-6 w-6 text-orange-400"
-							fill="none"
-							stroke="currentColor"
-							viewBox="0 0 24 24"
+			<!-- In a browser this is the Copies tab, next to the file that keeps itself up to
+			     date (#65). The desktop app has no such tab. -->
+			{#if store.folder}
+				<div
+					class="rounded-xl border border-orange-500/[0.08] p-5 transition-colors hover:border-orange-500/20"
+				>
+					<div class="flex items-start gap-4">
+						<div
+							class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border border-orange-500/[0.12] bg-orange-500/10"
 						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2"
-								d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-							></path>
-						</svg>
-					</div>
-					<div class="flex-1">
-						<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_download_title()}</h3>
-						<p class="mb-4 text-sm text-slate-400">
-							{store.folder || !fsAccessSupported ? m.folder_download_body() : m.db_download_body()}
-						</p>
-						{#if exportBackupSuccess}
-							<div
-								class="border-success-edge bg-success-surface text-success mb-3 rounded-lg border p-3 text-sm"
+							<svg
+								class="h-6 w-6 text-orange-400"
+								fill="none"
+								stroke="currentColor"
+								viewBox="0 0 24 24"
 							>
-								{m.db_download_started()}
-							</div>
-						{/if}
-						<button
-							onclick={handleExportBackup}
-							disabled={isExportingBackup || store.dbMode !== 'active'}
-							class="btn btn-subtle flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
-						>
-							{isExportingBackup ? m.db_download_preparing() : m.db_download_button()}
-						</button>
+								<path
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									stroke-width="2"
+									d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+								></path>
+							</svg>
+						</div>
+						<div class="flex-1">
+							<h3 class="mb-2 text-lg font-semibold text-slate-100">{m.db_download_title()}</h3>
+							<p class="mb-4 text-sm text-slate-400">
+								{m.folder_download_body()}
+							</p>
+							{#if exportBackupSuccess}
+								<div
+									class="border-success-edge bg-success-surface text-success mb-3 rounded-lg border p-3 text-sm"
+								>
+									{m.db_download_started()}
+								</div>
+							{/if}
+							<button
+								onclick={handleExportBackup}
+								disabled={isExportingBackup || store.dbMode !== 'active'}
+								class="btn btn-subtle flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								{isExportingBackup ? m.db_download_preparing() : m.db_download_button()}
+							</button>
+						</div>
 					</div>
 				</div>
-			</div>
 
-			<!-- Separator -->
-			<div class="my-4 border-t border-orange-500/[0.08]"></div>
+				<!-- Separator -->
+				<div class="my-4 border-t border-orange-500/[0.08]"></div>
+			{/if}
 
 			<!-- Restore from file, in every browser (#42) -->
 			<div
@@ -1227,9 +1230,16 @@
 							</li>
 						{/if}
 						{#each store.copyRegistryEntries as entry (entry.id)}
-							<li class="flex justify-between gap-4">
-								<span class="text-slate-200">{entry.label}</span>
-								<span class="text-slate-400">{timeAgo(entry.lastSeen, now)}</span>
+							<li class="flex justify-between gap-4" data-testid="copy-{entry.kind}">
+								<span class="min-w-0">
+									<span class="block break-words text-slate-200">{entry.label}</span>
+									<span class="block text-xs text-slate-400">
+										{entry.kind === 'linked-file'
+											? m.db_copies_kind_linked()
+											: m.db_copies_kind_saved()}
+									</span>
+								</span>
+								<span class="shrink-0 text-slate-400">{timeAgo(entry.lastSeen, now)}</span>
 							</li>
 						{:else}
 							{#if store.syncsWithDevices}
@@ -1277,6 +1287,13 @@
 						{shareError}
 					</div>
 				{/if}
+
+				<p class="text-sm text-slate-400">
+					{m.db_copies_save_body()}
+					{#if fsAccessSupported && store.linkedFileStatus === 'none'}
+						{m.db_copies_link_hint()}
+					{/if}
+				</p>
 
 				<div class="flex gap-2">
 					<button
