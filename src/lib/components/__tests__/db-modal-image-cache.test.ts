@@ -1,10 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * The image-cache indicator is measured on modal open, not once per page load
- * (#64). DBSelectionModal is mounted unconditionally by Header.svelte — only its
- * markup sits behind `{#if show}` — so an `onMount` measurement ran once per
- * hard reload and the indicator then sat frozen, permanently zero after a clear.
+ * The image-cache indicator is measured whenever its tab opens, not once per page
+ * load (#64). DBSelectionModal is mounted unconditionally by Header.svelte, so a
+ * measurement in its own `onMount` ran once per hard reload and the indicator
+ * then sat frozen, permanently zero after a clear.
  *
  * Only `$lib/image-cache` is mocked: the point is how often the component asks
  * it, so it has to be the real component driving a fake cache.
@@ -23,16 +23,11 @@ vi.mock('$lib/image-cache', () => ({
 
 const stats = vi.mocked(getImageCacheStats);
 
-/**
- * The Cache tab is not the default section, so open it to read the indicator.
- * `onMount` picks the default section asynchronously (it waits on
- * `localDatabaseExists`), so let that settle first or it overwrites the click.
- */
+/** The Cache tab is not the default section, so open it to read the indicator. */
 async function openCacheTab(queries: {
 	getByRole: (role: string, opts: object) => HTMLElement;
 	findByTestId: (id: string) => Promise<HTMLElement>;
 }) {
-	await waitFor(() => expect(stats).toHaveBeenCalled());
 	await fireEvent.click(queries.getByRole('button', { name: 'Cache' }));
 	await queries.findByTestId('image-cache-stats');
 }
@@ -53,29 +48,31 @@ afterEach(() => {
 });
 
 describe('image cache indicator', () => {
-	it('does not measure the cache while the modal is closed', async () => {
-		render(DBSelectionModal, { props: { show: false } });
+	it('does not measure the cache until its tab is open', async () => {
+		const { rerender } = render(DBSelectionModal, { props: { show: false } });
+		await rerender({ show: true });
 
-		// Mounting the header must not pay for a cache sizing pass
-		await waitFor(() => expect(stats).not.toHaveBeenCalled());
+		// Neither the header nor another tab must pay for a cache sizing pass
+		expect(stats).not.toHaveBeenCalled();
 	});
 
-	it('measures the cache when the modal opens', async () => {
+	it('measures the cache when the tab opens', async () => {
 		stats.mockResolvedValue({ count: 12, bytes: 3400 });
 		const { getByRole, getByTestId, findByTestId } = render(DBSelectionModal, {
 			props: { show: true }
 		});
 
-		await waitFor(() => expect(stats).toHaveBeenCalledTimes(1));
 		await openCacheTab({ getByRole, findByTestId });
-		expect(getByTestId('image-cache-stats')).toHaveTextContent('12 images');
+		await waitFor(() => expect(getByTestId('image-cache-stats')).toHaveTextContent('12 images'));
+		expect(stats).toHaveBeenCalledTimes(1);
 	});
 
 	it('re-measures on every open, so a refilled cache is picked up', async () => {
 		const { rerender, getByRole, getByTestId, findByTestId } = render(DBSelectionModal, {
 			props: { show: true }
 		});
-		await waitFor(() => expect(stats).toHaveBeenCalledTimes(1));
+		await openCacheTab({ getByRole, findByTestId });
+		expect(stats).toHaveBeenCalledTimes(1);
 
 		// Close, browse around (the cache refills), reopen
 		await rerender({ show: false });
@@ -84,7 +81,6 @@ describe('image cache indicator', () => {
 
 		// Before #64 this stayed at the page-load reading until a hard refresh
 		await waitFor(() => expect(stats).toHaveBeenCalledTimes(2));
-		await openCacheTab({ getByRole, findByTestId });
 		await waitFor(() => expect(getByTestId('image-cache-stats')).toHaveTextContent('7 images'));
 	});
 

@@ -50,6 +50,8 @@ Since #47 the runes are **projections of the document, not the source of truth**
 - **Mutators read the document, never the runes** (`liveLists()` / `liveCollection()` / `liveList()`). Between a write and the next microtask the runes are stale, and a mutator reading its own stale projection loses the write before it.
 - **Every exported mutator is `async` and settles with the runes rebuilt.** The observer's microtask is queued inside the transaction, so it runs before the caller's continuation. One contract, not two.
 
+The store is in four files, and components import all of it from `store.svelte.ts` (#143): `linked-file-store.ts` (the linked file), `import-store.ts` (bringing a file into the document) and `versions-store.svelte.ts` (saved versions) hold the rest. They and the store import each other, so none of them may use the store while the module loads, only inside functions.
+
 `currentCardList` and the `dbLoaded` / `isReadOnly` pair are plain getters rather than `$derived`, deliberately: a `$derived` read outside a reactive owner — which is every test in this repo — keeps returning a list that has just been deleted.
 
 ### Storage Layer
@@ -103,7 +105,7 @@ Rules that keep it that way:
 
 - **Never spread a Scryfall object into a stored record.** Go through `toStoredCollectionCard()` / `toStoredListCard()`; they also strip Svelte proxies, so no `JSON.parse(JSON.stringify(...))` round trip is needed. `ydoc.ts` applies the whitelist again when it writes an entry, so a fat record cannot reach the document even if a caller regresses — but do not lean on that.
 - **Fields join the whitelist one at a time and never leave.** Under #47 each one costs ~30 B per card forever, in a document that moves in full on every sync.
-- **Read facts through `cardFactsOf(card)`** (`store.svelte.ts`), never `card.image_uris`: a card fresh from a search carries its own facts, a card from the database does not. `cardSetLabel()` is the same thing for filters and sorts. `CardArt.svelte` renders the art or the name-and-printing stand-in.
+- **Read facts through `cardFactsOf(card)`** (`store.svelte.ts`), never `card.image_uris`: a card fresh from a search carries its own facts, a card from the database does not. `cardSetLabel()` is the same thing for filters and sorts. `CardArt.svelte` picks the picture, turns a double-faced card over, and renders the name-and-printing stand-in (#142).
 - **The import path does _not_ strip.** `readPayload()` keeps every field a file carries so `importDatabase()` / `applyPayloadToDocument()` can harvest the facts of a pre-#84 backup on the way in; the write path is what drops them.
 - Missing facts are refetched by `hydrateCardFacts()` after every load — batched, paced, fire-and-forget. Until it returns, those cards render as name and quantity. That is the agreed cost, and why `name` / `set` / `collector_number` are in the record at all.
 
@@ -127,7 +129,7 @@ CSV is RFC 4180 (header row, comma-delimited, CRLF, quotes doubled) and its colu
 
 `src/lib/error-journal.ts` records runtime errors in the `error_journal` store so the diagnostic context survives closing the console (#30). It must never import from `store.svelte.ts` — the dependency runs one way, which is what keeps it testable without a rune owner.
 
-Call sites use `logAppError(category, error, context?)` from `store.svelte.ts`: it echoes to `console.error`, then writes if a DB is open. It never throws, and it deliberately does **not** call `ensureDB()` — opening IndexedDB is the user's choice, and an error is no reason to create a database behind their back. Failures a read-only DB produces by design are not journalled (the `reportFailure` helpers in `collection/+page.svelte` and `card-lists/+page.svelte` skip them) — they are a user-flow message, not a defect.
+Call sites use `logAppError(category, error, context?)` from `store.svelte.ts`: it echoes to `console.error`, then writes if a DB is open. It never throws, and it deliberately does **not** call `ensureDB()` — opening IndexedDB is the user's choice, and an error is no reason to create a database behind their back. Failures a read-only DB produces by design are not journalled (`reportFailure()`, next to `logAppError()`, skips them) — they are a user-flow message, not a defect.
 
 Global capture: `hooks.client.ts` (`handleError`) plus a `window.onunhandledrejection` listener in `+layout.svelte`, since SvelteKit's hook never sees rejected promises nothing awaits.
 
@@ -138,6 +140,8 @@ Reporting goes through `buildGitHubIssueUrl()`, which pre-fills GitHub's issue f
 ### Dialogs (#139)
 
 Every dialog window is `src/lib/components/Modal.svelte`: the backdrop, Escape, the title, the focus and the layer are its job, so nothing else writes `fixed inset-0`. Render it only while it is open. Something inside that uses Escape itself, such as the search history, calls `preventDefault()` and the dialog stays. `busy` is for work that must not be walked away from.
+
+The database dialog is `DBSelectionModal.svelte` with one component per tab in `src/lib/components/database/`. A tab is destroyed when it is left, so work that has to outlive it, such as a running import, keeps its state in the component's module script.
 
 ### Feedback Colours
 
@@ -301,7 +305,7 @@ Collection.json
 
 ### Saved Versions (#122)
 
-`src/lib/versions.ts` is the pure half (encoding, changes part by part and card by card, when to suggest a version); the store functions are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
+`src/lib/versions.ts` is the pure half (encoding, changes part by part and card by card, when to suggest a version); the functions in `versions-store.svelte.ts` are `saveVersion()`, `openVersion()`, `restoreVersion()`, `versionToNewDeck()` and `versionStatus()`.
 
 - **A version holds everything**: the collection and every deck. Going back can be all of it, or one deck or the collection (`restoreVersion(version, target)`).
 - **The document lists every version, but carries the contents of only some**: the latest, which "changed since" compares with, and any that no desktop has taken over yet. A browser without a desktop therefore keeps them all, and a phone hands its own over by syncing.
