@@ -156,7 +156,7 @@ scripts/              # Desktop release script
 static/               # Icons, .htaccess, robots.txt
 tests/e2e/            # Playwright E2E tests
 messages/             # English and Italian translations
-docs/                 # Vision, user stories, wireframes, designs, deployment
+docs/                 # Vision, user stories, test matrix, wireframes, designs, deployment
 ```
 
 ## Routes

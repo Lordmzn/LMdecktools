@@ -365,6 +365,8 @@ Anything that reads a restore file must go through `parseImportFile()` / `assert
 
 ### Adding tests for new user stories
 
+`docs/user-stories.md` holds the stories with their conditions, each under a number such as `COL-4`. `docs/test-matrix.md` has one row per number: its tests, the real devices it was tried on, and what is missing. A new feature adds a story and a row, a bug adds the missing condition and its test, and a trial on a device updates the row. Numbers are never changed or reused, and a device trial is only written down when it happened.
+
 1. **Pure logic** (data transforms, calculations) → unit test in `src/lib/__tests__/`
 2. **Component behavior** (UI interactions, prop-driven rendering) → component test in `src/lib/components/__tests__/`
 3. **Full user flow** (multi-page, requires browser) → E2E test in `tests/e2e/`
