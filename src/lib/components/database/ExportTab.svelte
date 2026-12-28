@@ -17,6 +17,7 @@
 		exportCollectionToText,
 		store
 	} from '$lib/store.svelte';
+	import { copyText } from '$lib/clipboard';
 	import { triggerDownload } from '$lib/download';
 	import * as m from '$lib/paraglide/messages';
 
@@ -50,8 +51,10 @@
 			: exportCollectionToText(csvSelectedFields);
 	}
 
-	function handleCsvCopy() {
-		navigator.clipboard.writeText(buildFullExport());
+	let copied = $state<boolean | null>(null);
+
+	async function handleCsvCopy() {
+		copied = await copyText(buildFullExport());
 	}
 
 	function handleCsvDownload() {
@@ -156,4 +159,9 @@
 			{m.db_export_copy()}
 		</button>
 	</div>
+	{#if copied !== null}
+		<p class="text-sm {copied ? 'text-success' : 'text-danger'}" role="status">
+			{copied ? m.lists_notify_copied() : m.common_copy_failed()}
+		</p>
+	{/if}
 </div>

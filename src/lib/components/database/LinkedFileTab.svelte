@@ -6,16 +6,36 @@
 		changeFile,
 		linkExistingFile,
 		linkFile,
+		logAppError,
 		reconnectFile,
 		retryWrite,
 		saveNow,
 		store,
 		unlinkFile
 	} from '$lib/store.svelte';
+	import { describeWriteError } from '$lib/linked-file';
+	import { ImportValidationError } from '$lib/import-guard';
 	import { timeAgo } from '$lib/when';
 	import * as m from '$lib/paraglide/messages';
 
 	let { now }: { now: number } = $props();
+
+	/** Why the file that was picked could not be linked (#145). */
+	let refused = $state('');
+
+	async function link(pick: () => Promise<void>) {
+		refused = '';
+		try {
+			await pick();
+		} catch (error) {
+			// Closing the file window is not a failure.
+			if (error instanceof DOMException && error.name === 'AbortError') return;
+			if (!(error instanceof ImportValidationError)) {
+				logAppError('linked-file', error, { operation: 'link' });
+			}
+			refused = describeWriteError(error);
+		}
+	}
 
 	let lastSavedText = $derived(
 		store.linkedFileWriting
@@ -91,16 +111,24 @@
 				<p class="mb-3 text-sm text-slate-400">
 					{m.db_link_body()}
 				</p>
+				{#if refused}
+					<p
+						class="border-danger-edge bg-danger-surface text-danger mb-3 rounded-lg border p-3 text-sm"
+						role="alert"
+					>
+						{refused}
+					</p>
+				{/if}
 				<div class="flex gap-2">
 					<button
-						onclick={() => linkFile()}
+						onclick={() => link(linkFile)}
 						disabled={store.dbMode !== 'active'}
 						class="btn btn-subtle flex-1 disabled:cursor-not-allowed"
 					>
 						{m.db_link_new_file()}
 					</button>
 					<button
-						onclick={() => linkExistingFile()}
+						onclick={() => link(linkExistingFile)}
 						disabled={store.dbMode !== 'active'}
 						class="btn btn-subtle flex-1 disabled:cursor-not-allowed"
 					>
@@ -120,12 +148,12 @@
 				<div class="flex gap-2">
 					<button
 						onclick={() => saveNow()}
-						disabled={store.linkedFileWriting}
+						disabled={store.linkedFileWriting || store.linkedFileExternalChange}
 						class="btn btn-subtle flex-1 disabled:cursor-not-allowed"
 					>
 						{store.linkedFileWriting ? m.db_saving() : m.db_save_now()}
 					</button>
-					<button onclick={() => changeFile()} class="btn btn-subtle flex-1">
+					<button onclick={() => link(changeFile)} class="btn btn-subtle flex-1">
 						{m.db_change_file()}
 					</button>
 					<button onclick={() => unlinkFile()} class="btn btn-quiet flex-1">

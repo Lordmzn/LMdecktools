@@ -4,23 +4,22 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 
 | | Stories |
 | --- | --- |
-| ✅ **Yes**: automated tests check the main path and the failures that matter | 75 |
-| 🟡 **Partly**: tests check some of it, and the last column says what they leave out | 64 |
+| ✅ **Yes**: automated tests check the main path and the failures that matter | 79 |
+| 🟡 **Partly**: tests check some of it, and the last column says what they leave out | 63 |
 | ❌ **No**: no automated test | 14 |
-| 🐞 **Broken**: a condition of the story was tried and does not hold today | 3 |
+| 🐞 **Broken**: a condition of the story was tried and does not hold today | 0 |
 | – **Not built** yet, or not released | 1 |
 | **All stories** | **157** |
 | Of these, something was tried on a real device | 33 |
 
 ## The biggest gaps
 
-1. **Two bugs can lose or damage data.** LNK-7 and LNK-8 (#145): the linked file can be overwritten without a word. COL-4 (#146): saving an empty quantity breaks a card's count.
-2. **Nothing was ever tried on Android or on Windows**, neither the web app nor the desktop app.
-3. **Fixes made after the last trial were not tried again.** On the Mac: the quantity buttons, the red X, saving a version. On the iPhone: the badge over the tab and the copy warning.
-4. **Syncing after the first time.** One first sync between the iPhone and the Mac worked. Connecting again on another day, a clash and a deletion were never tried on real devices.
-5. **No automated test runs in Safari or Firefox** (USE-4). The tests called `mobile` and `ios-browser` are Chrome that presents itself as a phone.
-6. **Installers and updates** (DSK-7 to DSK-10) were never run.
-7. **The collection page's filter, sort and "Own: N"** (COL-6 to COL-8) have no test at all.
+1. **Nothing was ever tried on Android or on Windows**, neither the web app nor the desktop app.
+2. **Fixes made after the last trial were not tried again.** On the Mac: the quantity buttons, the red X, saving a version. On the iPhone: the badge over the tab and the copy warning.
+3. **Syncing after the first time.** One first sync between the iPhone and the Mac worked. Connecting again on another day, a clash and a deletion were never tried on real devices.
+4. **No automated test runs in Safari or Firefox** (USE-4). The tests called `mobile` and `ios-browser` are Chrome that presents itself as a phone.
+5. **Installers and updates** (DSK-7 to DSK-10) were never run.
+6. **The collection page's filter, sort and "Own: N"** (COL-6 to COL-8) have no test at all.
 
 ## How to read it
 
@@ -59,7 +58,7 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | **COL-1** Add a card from a search | ✅ Yes | `e2e/install-wall`, `store-card-facts` | – | – |
 | **COL-2** Add one copy with a click | ✅ Yes | `e2e/mobile`, `e2e/two-tabs` | Mac app: the mouse did nothing (fixed, not retried) | A retry on the Mac |
 | **COL-3** Take away one copy with a click | 🟡 Partly | `e2e/mobile`, `store.physical` | Mac app: the mouse did nothing (fixed, not retried) | Going from one copy to none on the collection page |
-| **COL-4** Type an exact quantity | 🐞 Broken | – | – | The whole "Edit quantity" window |
+| **COL-4** Type an exact quantity | ✅ Yes | `collection-card`, `store.physical` | – | – |
 | **COL-5** See the size of my collection | 🟡 Partly | `e2e/deck-builder`, `store-guards` | iPhone | The numbers on the collection page after a change |
 | **COL-6** Filter my collection | ❌ No | – | – | All of it |
 | **COL-7** Sort my collection | ❌ No | – | – | All of it |
@@ -100,7 +99,7 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | **EXP-3** Download as a spreadsheet file | 🟡 Partly | `export-format` | – | The download button, and opening the file in Excel or Numbers |
 | **EXP-4** Import my own export again | ✅ Yes | `export-format`, `store.test` | – | – |
 | **EXP-5** Download as plain text | 🟡 Partly | `export-format`, `store.test` | – | The download button, and pasting it into another tool |
-| **EXP-6** Copy the export | 🟡 Partly | `db-modal-export` | – | A browser that refuses to copy |
+| **EXP-6** Copy the export | ✅ Yes | `db-modal-export` | – | – |
 | **EXP-7** Be told there is nothing to export | ✅ Yes | `db-modal-export` | – | – |
 
 ## Image Caching
@@ -131,7 +130,7 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | **LST-3** Remove cards from a list | ✅ Yes | `e2e/deck-builder`, `store.test` | Mac app: the red X took one copy (fixed, not retried) | A retry on the Mac |
 | **LST-4** Switch between lists | ✅ Yes | `e2e/deck-builder`, `store-guards` | iPhone | – |
 | **LST-5** Import a list from text | ✅ Yes | `e2e/deck-builder`, `store-import-text`, `import-parser` | – | – |
-| **LST-6** Export a list as text | 🟡 Partly | `e2e/deck-builder`, `export-format` | – | A browser that refuses to copy |
+| **LST-6** Export a list as text | ✅ Yes | `e2e/deck-builder`, `export-format` | – | – |
 | **LST-7** See owned or missing on each card | ✅ Yes | `e2e/deck-builder`, `store-collection` | iPhone | – |
 | **LST-8** See the total owned or missing | ✅ Yes | `e2e/deck-builder`, `store-collection` | iPhone | – |
 | **LST-9** Choose if any reprint counts | ✅ Yes | `store-collection`, `e2e/compare` | – | – |
@@ -196,8 +195,8 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | **LNK-4** See the file's name and last save | ❌ No | – | – | All of it |
 | **LNK-5** Save now | 🟡 Partly | `store-linked-file` | – | The button |
 | **LNK-6** Unlink the file | 🟡 Partly | `linked-file` | – | The button, and that the file is left as it is |
-| **LNK-7** Change to another file | 🐞 Broken | – | – | All of it |
-| **LNK-8** Notice a change made elsewhere | 🐞 Broken | `store-merge`, `linked-file` | – | The notice on the page, and changes made while the app was closed |
+| **LNK-7** Change to another file | 🟡 Partly | `store-linked-file`, `linked-file`, `e2e/linked-file` | – | The "Change File" button |
+| **LNK-8** Notice a change made elsewhere | ✅ Yes | `store-linked-file`, `store-merge`, `linked-file`, `e2e/linked-file` | – | A folder that a cloud service really syncs |
 | **LNK-9** See that the file is gone | 🟡 Partly | `store-linked-file`, `linked-file` | – | The message on the page |
 | **LNK-10** See that a save failed | 🟡 Partly | `store-linked-file`, `linked-file` | – | The message on the page |
 | **LNK-11** No linking where it cannot work | 🟡 Partly | `linked-file` | – | The page in Safari or Firefox |

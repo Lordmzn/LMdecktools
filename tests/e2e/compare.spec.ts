@@ -181,6 +181,21 @@ test.describe('Compare page toggles', () => {
 		await expect(page.locator('text=0 only in B')).toBeVisible();
 	});
 
+	test('says whether the export was copied (#147)', async ({ page, context }) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.getByRole('button', { name: 'Export', exact: true }).click();
+		const copy = page.getByRole('button', { name: 'Copy', exact: true });
+		await copy.click();
+		await expect(page.getByText('Copied!')).toBeVisible();
+
+		await page.evaluate(() => {
+			navigator.clipboard.writeText = () =>
+				Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
+		});
+		await copy.click();
+		await expect(page.getByText('Nothing was copied: the browser refused.')).toBeVisible();
+	});
+
 	test('a column becomes a list of its own', async ({ page }) => {
 		// 4 in one list and 2 in the other: they share 2.
 		await page.getByRole('button', { name: 'New list from these' }).first().click();

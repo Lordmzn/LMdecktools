@@ -333,6 +333,14 @@ A phone (or any browser) syncs with the desktop app over the local network, afte
 - **The desktop says goodbye** (`bye`) before it closes a connection. A phone's connection checks are answered by whoever has the port, so a connection that just stops looks alive to the phone, and a name that ended is never answered again.
 - Pairings, the device key and the last shared counts live in the metadata store of `LMdecktools` and never sync.
 
+### The Linked File (#145)
+
+`linked-file-store.ts` looks at the file before every write, through `mayWrite()`. It goes by what the file holds, not by its time: the time only says whether there is anything to look at again.
+
+- **Something the app does not have**: `store.linkedFileExternalChange` is set and nothing is written until the user merges or ignores. Whatever dismisses the question without answering it has to bring it back, or saving stays on hold in silence.
+- **Not a file of ours, or a newer format**: refused with the reason, and never written. `linkExistingFile()` throws before the handle is remembered.
+- **Empty, or behind the document**: written over.
+
 ### Restore Validation
 
 Restoring from a file is destructive, and differently so since #47: "restore" now means **adopt the file's lineage wholesale**, guid and all, so the restored database is a replica of the one the file came from rather than a stranger holding the same values. Anything else leaves every other device unable to sync with it.

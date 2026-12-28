@@ -39,6 +39,14 @@ export const common_copy = () => `Copia`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const common_copy_failed = () => `Non è stato copiato nulla: il browser ha rifiutato.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const common_delete = () => `Elimina`
 
 
@@ -1655,6 +1663,14 @@ export const card_quantity_label = () => `Quantità:`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const card_quantity_invalid = () => `Scrivi un numero intero, da 0 in su.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const lists_meta_title = () => `Liste di carte · LM Deck Tools`
 
 
@@ -2010,6 +2026,22 @@ export const linked_toast_merge = () => `Unisci`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const linked_toast_ignore = () => `Ignora`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const linked_toast_choice = () => `Finché non scegli, su questo file non viene salvato nulla. Unisci porta qui le modifiche. Ignora sostituisce il file con quello che c'è qui.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const linked_error_json = () => `Si può collegare solo un file .ydelta. Un file .json si può invece unire o ripristinare. Non è stato modificato nulla.`
 
 
 /**

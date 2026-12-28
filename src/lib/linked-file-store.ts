@@ -7,7 +7,8 @@
  */
 import * as m from './paraglide/messages';
 import { getOrCreateDeviceId } from './copy-registry';
-import { DOC_SCHEMA_VERSION, peekPayload } from './ydoc';
+import { ImportValidationError, parseImportFile } from './import-guard';
+import { alreadyHolds } from './ydoc';
 import {
 	isFileSystemAccessSupported,
 	pickAndLinkNewFile,
@@ -20,8 +21,9 @@ import {
 	enqueueWrite,
 	classifyWriteError,
 	describeWriteError,
-	readFileData,
-	readFileLastModified,
+	readFile,
+	isLastKnownVersion,
+	markFileSeen,
 	scheduleDebouncedWrite,
 	cancelDebouncedWrite,
 	startPolling,
@@ -32,6 +34,7 @@ import {
 	ensureDB,
 	currentDatabase,
 	isFollowerTab,
+	documentGuid,
 	documentUpdate,
 	currentDocument,
 	store,
@@ -77,10 +80,9 @@ function performWrite(handle: FileSystemFileHandle): Promise<void> {
 	store.linkedFileWriting = true;
 	return enqueueWrite(async () => {
 		try {
-			await writeWithRetry(handle, documentUpdate());
-			const ts = Date.now();
-			updateLastKnownModified(ts);
-			applyWriteSuccess(ts);
+			if (await writeWithRetry(handle, documentUpdate(), () => mayWrite(handle))) {
+				applyWriteSuccess(Date.now());
+			}
 		} catch (error) {
 			applyWriteError(error);
 		}
@@ -96,7 +98,7 @@ function performWrite(handle: FileSystemFileHandle): Promise<void> {
  */
 function startPollingAsLeader(handle: FileSystemFileHandle): void {
 	if (isFollowerTab()) return;
-	startPolling(handle, handleExternalChange);
+	startPolling(handle, () => mayWrite(handle));
 }
 
 export function triggerAutoSave(): void {
@@ -105,9 +107,18 @@ export function triggerAutoSave(): void {
 	// it reaches the leader over the tab channel, and the leader's own `update`
 	// handler schedules the write.
 	if (isFollowerTab()) return;
+	// Waits for the user's answer about what is in the file (#145).
+	if (store.linkedFileExternalChange) return;
 
+	const handle = linkedHandle;
 	store.linkedFileWriting = true;
-	scheduleDebouncedWrite(linkedHandle, () => documentUpdate(), applyWriteSuccess, applyWriteError);
+	scheduleDebouncedWrite(
+		handle,
+		() => documentUpdate(),
+		applyWriteSuccess,
+		applyWriteError,
+		() => mayWrite(handle)
+	);
 }
 
 export async function saveNow(): Promise<void> {
@@ -127,30 +138,92 @@ export async function finishSaving(): Promise<void> {
 	if (store.linkedFileWriting) await saveNow();
 }
 
-async function handleExternalChange(): Promise<void> {
-	if (linkedHandle && (await refuseNewerFile(linkedHandle))) return;
-	store.linkedFileExternalChange = true;
+/**
+ * Check that these bytes are a data file of this app that can be linked, which
+ * means written over. Throws `ImportValidationError` for anything else.
+ *
+ * The app's `.json` files are refused too: a save would leave a file whose name
+ * says one format and whose contents are another.
+ */
+function readLinkable(data: Uint8Array) {
+	const payload = parseImportFile(data);
+	if (payload.rawUpdate !== data) throw new ImportValidationError(m.linked_error_json());
+	return payload;
 }
 
 /**
- * Stop using a linked file another device has moved to a newer format (#121).
+ * Whether the file holds something of the user's that a save would lose.
  *
- * Saving over it would replace it with the older one, so the file is left as it
- * is and the status says why. An empty or unreadable file is not a newer one.
+ * Decided on what is in it, not on when it was changed: the app may have been
+ * closed meanwhile, or never got to write its own last change (#145). What came
+ * in without changing any deck or card, such as a saved version, is taken in here
+ * because there is nothing to ask about it.
  */
-async function refuseNewerFile(handle: FileSystemFileHandle): Promise<boolean> {
-	try {
-		const { schema_version } = peekPayload(await readFileData(handle));
-		if ((schema_version ?? 0) <= DOC_SCHEMA_VERSION) return false;
-	} catch {
-		return false;
+async function bringsNews(data: Uint8Array): Promise<boolean> {
+	const doc = currentDocument();
+	if (!doc || data.byteLength === 0) return false;
+
+	const { guid } = readLinkable(data);
+	const replica = guid !== null && guid === documentGuid();
+	if (replica && alreadyHolds(doc, data)) return false;
+	if (!previewPayload(data).unchanged) return true;
+	if (replica) await applyPayloadToDocument(data);
+	return false;
+}
+
+/**
+ * Look at the file before writing over it, and whenever it may have changed.
+ *
+ * False leaves it alone: either it holds something new, which the user is asked
+ * about, or it is not a file this app can read, which the status explains. A file
+ * another device moved to a newer format is one of those (#121).
+ */
+async function mayWrite(handle: FileSystemFileHandle): Promise<boolean> {
+	const file = await handle.getFile();
+	if (!isLastKnownVersion(file.lastModified)) {
+		const data = new Uint8Array(await file.arrayBuffer());
+		// Unlinked, or the database closed, while the file was being read.
+		if (!linkedHandle || !currentDocument()) {
+			store.linkedFileWriting = false;
+			return false;
+		}
+		try {
+			store.linkedFileExternalChange = await bringsNews(data);
+		} catch (error) {
+			refuseFile(error);
+			return false;
+		}
+		updateLastKnownModified(file.lastModified);
 	}
 
+	if (store.linkedFileExternalChange) store.linkedFileWriting = false;
+	return !store.linkedFileExternalChange;
+}
+
+/** Stop using a file that holds something else. It is left as it is. */
+function refuseFile(error: unknown): void {
 	cancelDebouncedWrite();
 	stopPolling();
 	store.linkedFileStatus = 'write-error';
-	store.linkedFileError = m.import_error_newer_format();
+	store.linkedFileError = describeWriteError(error);
+	store.linkedFileExternalChange = false;
 	store.linkedFileWriting = false;
+}
+
+/** Look at the linked file and follow it from here. False if it cannot be used. */
+async function followFile(handle: FileSystemFileHandle): Promise<boolean> {
+	// Only the leader asks about the file. A follower looks before it writes.
+	if (!isFollowerTab()) {
+		try {
+			if (!(await mayWrite(handle)) && !store.linkedFileExternalChange) return false;
+		} catch (error) {
+			applyWriteError(error);
+			return false;
+		}
+	}
+	store.linkedFileStatus = 'active';
+	store.linkedFileError = null;
+	startPollingAsLeader(handle);
 	return true;
 }
 
@@ -169,19 +242,8 @@ export async function initLinkedFile(): Promise<void> {
 
 	try {
 		const perm = await checkPermission(handle);
-		if (perm === 'granted') {
-			if (await refuseNewerFile(handle)) return;
-			store.linkedFileStatus = 'active';
-			try {
-				const modified = await readFileLastModified(handle);
-				updateLastKnownModified(modified);
-			} catch {
-				// File may not exist yet — that's fine
-			}
-			startPollingAsLeader(handle);
-		} else {
-			store.linkedFileStatus = 'reconnect';
-		}
+		if (perm === 'granted') await followFile(handle);
+		else store.linkedFileStatus = 'reconnect';
 	} catch (error) {
 		logAppError('linked-file', error, {
 			operation: 'initLinkedFile',
@@ -200,33 +262,36 @@ export async function linkFile(): Promise<void> {
 	store.linkedFileName = handle.name;
 	store.linkedFileStatus = 'active';
 	store.linkedFileError = null;
+	store.linkedFileExternalChange = false;
 
-	// Write current state to the file immediately
+	// Write current state to the file immediately. If the user picked a file that
+	// was there already, the save window has asked them about replacing it.
+	await markFileSeen(handle);
 	await performWrite(handle);
 
 	startPollingAsLeader(handle);
 }
 
+/** Throws `ImportValidationError`, and links nothing, for a file that is not one of ours. */
 export async function linkExistingFile(): Promise<void> {
 	const _db = await ensureDB();
 
-	const handle = await pickAndLinkExistingFile(_db);
+	let found: Awaited<ReturnType<typeof readFile>> = { data: new Uint8Array(), modified: 0 };
+	const handle = await pickAndLinkExistingFile(_db, async (picked) => {
+		found = await readFile(picked);
+		if (found.data.byteLength > 0) readLinkable(found.data);
+	});
 	linkedHandle = handle;
 	store.linkedFileName = handle.name;
-	if (await refuseNewerFile(handle)) return;
 	store.linkedFileStatus = 'active';
 	store.linkedFileError = null;
+	store.linkedFileExternalChange = false;
 
-	// Read the existing file in, by whichever path its lineage calls for
-	try {
-		await applyPayloadToDocument(await readFileData(handle));
-	} catch {
-		// File may be empty — that's fine, we'll write to it on next save
-	}
+	// Bring in what it holds, by whichever path its lineage calls for
+	if (found.data.byteLength > 0) await applyPayloadToDocument(found.data);
 
-	const modified = await readFileLastModified(handle);
-	updateLastKnownModified(modified);
-	store.linkedFileLastSaved = modified;
+	updateLastKnownModified(found.modified);
+	store.linkedFileLastSaved = found.modified;
 
 	startPollingAsLeader(handle);
 }
@@ -238,6 +303,7 @@ export async function unlinkFile(): Promise<void> {
 	stopPolling();
 	await unlinkFileHandle(_db);
 	linkedHandle = null;
+	updateLastKnownModified(null);
 	store.linkedFileStatus = 'none';
 	store.linkedFileName = null;
 	store.linkedFileLastSaved = null;
@@ -256,10 +322,7 @@ export async function changeFile(): Promise<void> {
 let permissionRequested = false;
 
 export async function retryWrite(): Promise<void> {
-	if (!linkedHandle || (await refuseNewerFile(linkedHandle))) return;
-	store.linkedFileStatus = 'active';
-	store.linkedFileError = null;
-	triggerAutoSave();
+	if (linkedHandle && (await followFile(linkedHandle))) triggerAutoSave();
 }
 
 export async function reconnectFile(): Promise<void> {
@@ -273,19 +336,9 @@ export async function reconnectFile(): Promise<void> {
 	permissionRequested = true;
 	const granted = await requestPermission(linkedHandle);
 	if (granted) {
-		if (await refuseNewerFile(linkedHandle)) return;
-		store.linkedFileStatus = 'active';
-		store.linkedFileError = null;
 		store.linkedFilePermissionDenied = false;
-		try {
-			const modified = await readFileLastModified(linkedHandle);
-			updateLastKnownModified(modified);
-		} catch {
-			// File may not exist yet
-		}
-		startPollingAsLeader(linkedHandle);
 		// Retry the write that previously failed
-		triggerAutoSave();
+		if (await followFile(linkedHandle)) triggerAutoSave();
 	} else {
 		store.linkedFilePermissionDenied = true;
 	}
@@ -307,19 +360,26 @@ export async function reconnectFile(): Promise<void> {
 export async function previewMergeFromFile(): Promise<MergePreview | null> {
 	if (!linkedHandle || !currentDocument()) return null;
 
-	const fileData = await readFileData(linkedHandle);
-	return previewPayload(fileData);
+	return previewPayload((await readFile(linkedHandle)).data);
 }
 
 export async function mergeFromFile(): Promise<void> {
 	if (!linkedHandle || !currentDocument()) return;
 
-	await applyPayloadToDocument(await readFileData(linkedHandle));
+	const { data, modified } = await readFile(linkedHandle);
+	await applyPayloadToDocument(data);
+	updateLastKnownModified(modified);
+	store.linkedFileExternalChange = false;
 
 	// Write the result back. The apply itself does not trigger an autosave —
 	// writing back what just arrived is how a merge loop starts — so the push is
 	// explicit here, through the same queue rather than racing it.
 	cancelDebouncedWrite();
 	await performWrite(linkedHandle);
+}
+
+/** Keep what is here. It replaces what is in the file, as the notice says. */
+export function ignoreExternalChange(): void {
 	store.linkedFileExternalChange = false;
+	triggerAutoSave();
 }

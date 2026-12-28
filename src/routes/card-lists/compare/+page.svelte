@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { store, createListFromCards, reportFailure } from '$lib/store.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import { copyText } from '$lib/clipboard';
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import {
 		cardsForNewList,
@@ -84,7 +85,11 @@
 			data-testid="export-text"
 			class="h-64 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
 		{#snippet footer()}
-			<button onclick={() => navigator.clipboard.writeText(exportText)} class="btn btn-quiet">
+			<button
+				onclick={async () =>
+					notify((await copyText(exportText)) ? m.lists_notify_copied() : m.common_copy_failed())}
+				class="btn btn-quiet"
+			>
 				{m.common_copy()}
 			</button>
 			<button onclick={() => (showExportModal = false)} class="btn btn-primary"

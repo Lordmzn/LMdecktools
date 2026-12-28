@@ -39,6 +39,14 @@ export const common_copy = () => `Copy`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const common_copy_failed = () => `Nothing was copied: the browser refused.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const common_delete = () => `Delete`
 
 
@@ -1655,6 +1663,14 @@ export const card_quantity_label = () => `Quantity:`
  * @returns {string}
  */
 /* @__NO_SIDE_EFFECTS__ */
+export const card_quantity_invalid = () => `Type a whole number, 0 or more.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
 export const lists_meta_title = () => `Card Lists · LM Deck Tools`
 
 
@@ -2010,6 +2026,22 @@ export const linked_toast_merge = () => `Merge`
  */
 /* @__NO_SIDE_EFFECTS__ */
 export const linked_toast_ignore = () => `Ignore`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const linked_toast_choice = () => `Nothing is saved to this file until you choose. Merge brings the changes in. Ignore replaces the file with what is here.`
+
+
+/**
+ * 
+ * @returns {string}
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const linked_error_json = () => `Only a .ydelta file can be linked. A .json file can be merged or restored instead. Nothing was changed.`
 
 
 /**

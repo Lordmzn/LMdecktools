@@ -51,9 +51,13 @@
 		editFoil = Boolean(card.is_foil);
 	}
 
+	/** An emptied box gives null (#146). */
+	const canSave = $derived(Number.isInteger(editQuantity) && editQuantity >= 0);
+
 	async function saveEdit() {
+		if (!canSave) return;
 		if (editQuantity !== card.quantity_owned) {
-			await onUpdate(card, parseInt(editQuantity));
+			await onUpdate(card, editQuantity);
 		}
 		// After the count: the entry has to still be there under its old finish.
 		if (editFoil !== Boolean(card.is_foil)) await onFinish(card, editFoil);
@@ -200,12 +204,19 @@
 			</label>
 		</div>
 
+		{#if !canSave}
+			<p class="text-danger mt-4 text-sm" role="alert">{m.card_quantity_invalid()}</p>
+		{/if}
 		{#if placed > 0}
 			<p class="mt-4 text-sm text-slate-400">{m.collection_edit_placed({ count: placed })}</p>
 		{/if}
 		{#snippet footer()}
 			<button onclick={cancelEdit} class="btn btn-quiet">{m.common_cancel()}</button>
-			<button onclick={saveEdit} class="btn btn-primary">{m.common_save()}</button>
+			<button
+				onclick={saveEdit}
+				disabled={!canSave}
+				class="btn btn-primary disabled:cursor-not-allowed">{m.common_save()}</button
+			>
 		{/snippet}
 	</Modal>
 {/if}

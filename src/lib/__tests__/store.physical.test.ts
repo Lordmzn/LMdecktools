@@ -127,4 +127,12 @@ describe('a physical list', () => {
 		await updateCollectionQuantity(bolt, 0);
 		expect(collection()).toBe(1);
 	});
+
+	it('refuses a count that is not a number (#146)', async () => {
+		await addToCollection(bolt, 2);
+		for (const wrong of [NaN, 2.5, null, '3']) {
+			await expect(updateCollectionQuantity(bolt, wrong as number)).rejects.toThrow('Not a count');
+		}
+		expect(collection()).toBe(2);
+	});
 });

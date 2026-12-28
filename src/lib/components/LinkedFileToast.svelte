@@ -2,7 +2,7 @@
 	import * as m from '$lib/paraglide/messages';
 
 	let {
-		show = $bindable(false),
+		show = false,
 		fileName,
 		onmerge,
 		onignore
@@ -15,14 +15,17 @@
 </script>
 
 {#if show}
-	<div class="animate-slide-in fixed top-4 right-4 z-[9999]">
+	<!-- It stays until it is answered (#145), so it keeps off the page's buttons, which
+	     are at the top, and below any dialog. -->
+	<div class="animate-slide-in fixed bottom-4 left-4 z-40">
 		<div
 			class="border-warning-solid/40 w-80 rounded-xl border bg-slate-900 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
 		>
-			<p class="mb-3 text-sm text-slate-200">
+			<p class="mb-2 text-sm text-slate-200">
 				<span class="text-warning font-semibold">"{fileName}"</span>
 				{m.linked_toast_suffix()}
 			</p>
+			<p class="mb-3 text-sm text-slate-400">{m.linked_toast_choice()}</p>
 			<div class="flex gap-2">
 				<button
 					onclick={onmerge}
@@ -41,11 +44,11 @@
 <style>
 	@keyframes slide-in {
 		from {
-			transform: translateX(100%);
+			transform: translateY(100%);
 			opacity: 0;
 		}
 		to {
-			transform: translateX(0);
+			transform: translateY(0);
 			opacity: 1;
 		}
 	}

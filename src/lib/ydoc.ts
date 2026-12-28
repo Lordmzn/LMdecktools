@@ -701,6 +701,18 @@ export function peekPayload(update: Uint8Array): {
 	};
 }
 
+/** Whether the document already has everything in an update of its own lineage (#145). */
+export function alreadyHolds(doc: Y.Doc, update: Uint8Array): boolean {
+	const probe = new Y.Doc();
+	Y.applyUpdate(probe, Y.encodeStateAsUpdate(doc));
+	let changed = false;
+	probe.on('update', () => (changed = true));
+	Y.applyUpdate(probe, update);
+	const waiting = probe.store.pendingStructs !== null || probe.store.pendingDs !== null;
+	probe.destroy();
+	return !changed && !waiting;
+}
+
 // ==================== OBSERVATION ====================
 
 /**

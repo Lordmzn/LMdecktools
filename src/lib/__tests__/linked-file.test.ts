@@ -11,12 +11,14 @@ import {
 	isWriteQueueBusy,
 	classifyWriteError,
 	describeWriteError,
-	readFileData,
+	readFile,
 	scheduleDebouncedWrite,
 	cancelDebouncedWrite,
 	startPolling,
+	updateLastKnownModified,
 	stopPolling,
 	pickAndLinkNewFile,
+	pickAndLinkExistingFile,
 	_resetState
 } from '../linked-file';
 
@@ -77,6 +79,21 @@ describe('Handle storage with IDB', () => {
 
 		delete (globalThis as any).showSaveFilePicker;
 		delete (globalThis as any).window;
+	});
+
+	it('does not remember a file that is refused (#145)', async () => {
+		vi.stubGlobal('window', globalThis);
+		vi.stubGlobal('showOpenFilePicker', async () => [{ name: 'diary.txt' }]);
+
+		const refused = pickAndLinkExistingFile(db, async () => {
+			throw new Error('not ours');
+		});
+		await expect(refused).rejects.toThrow('not ours');
+		expect(await loadStoredHandle(db)).toBeNull();
+
+		await pickAndLinkExistingFile(db, async () => {});
+		expect(await loadStoredHandle(db)).toEqual({ name: 'diary.txt' });
+		vi.unstubAllGlobals();
 	});
 });
 
@@ -216,7 +233,7 @@ describe('writeWithRetry', () => {
 		const promise = writeWithRetry(mockHandle, new Uint8Array([1]));
 		await vi.advanceTimersByTimeAsync(300);
 
-		await expect(promise).resolves.toBeUndefined();
+		await expect(promise).resolves.toBe(true);
 		expect(createWritable).toHaveBeenCalledTimes(2);
 	});
 
@@ -300,18 +317,41 @@ describe('enqueueWrite', () => {
 	});
 });
 
-describe('readFileData', () => {
-	it('reads file contents as Uint8Array', async () => {
+describe('readFile', () => {
+	it('reads the contents and the time of the same version', async () => {
 		const testData = new Uint8Array([10, 20, 30]);
 		const mockFile = {
+			lastModified: 1234,
 			arrayBuffer: vi.fn().mockResolvedValue(testData.buffer)
 		} as unknown as File;
 		const mockHandle = {
 			getFile: vi.fn().mockResolvedValue(mockFile)
 		} as unknown as FileSystemFileHandle;
 
-		const result = await readFileData(mockHandle);
-		expect(result).toEqual(testData);
+		expect(await readFile(mockHandle)).toEqual({ data: testData, modified: 1234 });
+		expect(mockHandle.getFile).toHaveBeenCalledOnce();
+	});
+});
+
+describe('asking before a write (#145)', () => {
+	it('asks again before every attempt, and stops when the answer changes', async () => {
+		vi.useFakeTimers();
+		const createWritable = vi
+			.fn()
+			.mockRejectedValue(new DOMException('locked', 'NoModificationAllowedError'));
+		const mayWrite = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+
+		const written = writeWithRetry(
+			{ createWritable } as unknown as FileSystemFileHandle,
+			new Uint8Array([1]),
+			mayWrite
+		);
+		await vi.advanceTimersByTimeAsync(4000);
+
+		expect(await written).toBe(false);
+		expect(mayWrite).toHaveBeenCalledTimes(2);
+		expect(createWritable).toHaveBeenCalledOnce();
+		vi.useRealTimers();
 	});
 });
 
@@ -507,9 +547,10 @@ describe('Polling lifecycle', () => {
 		} as unknown as FileSystemFileHandle;
 
 		const onChange = vi.fn();
+		updateLastKnownModified(1000);
 		startPolling(mockHandle, onChange);
 
-		// First poll — sets lastKnownModified
+		// First poll — the version already seen
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(onChange).not.toHaveBeenCalled();
 
@@ -518,6 +559,18 @@ describe('Polling lifecycle', () => {
 		expect(onChange).toHaveBeenCalledOnce();
 
 		stopPolling();
+	});
+
+	it('notices a file with an earlier time than the one it replaced (#145)', async () => {
+		const mockHandle = {
+			getFile: vi.fn().mockResolvedValue({ lastModified: 500 })
+		} as unknown as FileSystemFileHandle;
+		const onChange = vi.fn();
+		updateLastKnownModified(1000);
+		startPolling(mockHandle, onChange);
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(onChange).toHaveBeenCalledOnce();
 	});
 
 	it('cancelDebouncedWrite prevents pending writes', async () => {

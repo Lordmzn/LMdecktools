@@ -95,6 +95,18 @@ describe('collection export', () => {
 		expect(clipboardText!.trimEnd().split('\r\n')).toHaveLength(CARD_COUNT + 1);
 	});
 
+	it('says whether the copy worked (#147)', async () => {
+		const { getByText, findByText } = await openExportTab();
+		await fireEvent.click(getByText('Copy to Clipboard'));
+		await findByText('Copied!');
+
+		vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
+			new DOMException('denied', 'NotAllowedError')
+		);
+		await fireEvent.click(getByText('Copy to Clipboard'));
+		await findByText('Nothing was copied: the browser refused.');
+	});
+
 	it('keeps the preview capped when the format switches', async () => {
 		const { container, getByRole } = await openExportTab();
 		const preview = () => container.querySelector('textarea') as HTMLTextAreaElement;

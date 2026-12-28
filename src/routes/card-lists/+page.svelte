@@ -1,6 +1,7 @@
 <script lang="ts">
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import { copyText } from '$lib/clipboard';
 	import CardSearch from '$lib/components/CardSearch.svelte';
 	import CardListCard from './CardListCard.svelte';
 	import {
@@ -486,8 +487,10 @@
 			class="h-48 w-full overflow-auto rounded-lg border border-slate-700 bg-slate-800 p-3 font-mono text-sm whitespace-pre-wrap text-slate-300">{exportText}</pre>
 		{#snippet footer()}
 			<button
-				onclick={() =>
-					navigator.clipboard.writeText(exportText).then(() => notify(m.lists_notify_copied()))}
+				onclick={async () =>
+					(await copyText(exportText))
+						? notify(m.lists_notify_copied())
+						: notify(m.common_copy_failed(), 'error')}
 				class="btn btn-quiet"
 			>
 				{m.common_copy()}

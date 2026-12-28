@@ -4,6 +4,7 @@
 	"common_cancel": "Cancel",
 	"common_close": "Close",
 	"common_copy": "Copy",
+	"common_copy_failed": "Nothing was copied: the browser refused.",
 	"common_delete": "Delete",
 	"common_save": "Save",
 	"common_import": "Import",
@@ -214,6 +215,7 @@
 	"card_edit_quantity": "Edit quantity",
 	"card_edit_quantity_title": "Edit Quantity",
 	"card_quantity_label": "Quantity:",
+	"card_quantity_invalid": "Type a whole number, 0 or more.",
 
 	"lists_meta_title": "Card Lists · LM Deck Tools",
 	"lists_meta_description": "Build, import and export Magic: The Gathering decks and card lists. Every chart you draw stays on your own devices — no account, no server.",
@@ -261,6 +263,8 @@
 	"linked_toast_suffix": "was modified outside the app.",
 	"linked_toast_merge": "Merge",
 	"linked_toast_ignore": "Ignore",
+	"linked_toast_choice": "Nothing is saved to this file until you choose. Merge brings the changes in. Ignore replaces the file with what is here.",
+	"linked_error_json": "Only a .ydelta file can be linked. A .json file can be merged or restored instead. Nothing was changed.",
 
 	"merge_preview_aria": "Review what the merge will bring in",
 	"merge_preview_title": "Merge from file",

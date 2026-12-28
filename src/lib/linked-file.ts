@@ -50,11 +50,19 @@ export async function pickAndLinkNewFile(
 	return handle;
 }
 
-export async function pickAndLinkExistingFile(db: IDBDatabase): Promise<FileSystemFileHandle> {
+/**
+ * `accept` sees the file before it is remembered, and refuses it by throwing: a
+ * file that was linked would be written over by the next save (#145).
+ */
+export async function pickAndLinkExistingFile(
+	db: IDBDatabase,
+	accept: (handle: FileSystemFileHandle) => Promise<void>
+): Promise<FileSystemFileHandle> {
 	const [handle] = await window.showOpenFilePicker({
 		multiple: false,
 		types: DELTA_FILE_TYPES
 	});
+	await accept(handle);
 	await putMetadata(db, METADATA_KEY, handle);
 	return handle;
 }
@@ -143,17 +151,24 @@ const RETRY_DELAYS_MS = [250, 1000, 2000];
 /**
  * Write with backoff on transient failures. Reports the *first* error, since the
  * root cause is more useful than whatever the last attempt tripped over.
+ *
+ * `mayWrite` is asked before every attempt, not once: a file is often locked
+ * because a cloud-sync client is putting another device's version there (#145).
+ * Returns false if it said no.
  */
 export async function writeWithRetry(
 	handle: FileSystemFileHandle,
-	data: Uint8Array
-): Promise<void> {
+	data: Uint8Array,
+	mayWrite: () => Promise<boolean> = async () => true
+): Promise<boolean> {
 	let firstError: unknown;
 
 	for (let attempt = 0; ; attempt++) {
 		try {
+			if (!(await mayWrite())) return false;
 			await writeToFile(handle, data);
-			return;
+			await markFileSeen(handle);
+			return true;
 		} catch (error) {
 			if (attempt === 0) firstError = error;
 
@@ -192,13 +207,15 @@ export function isWriteQueueBusy(): boolean {
 	return queuedWrites > 0;
 }
 
-export async function readFileData(handle: FileSystemFileHandle): Promise<Uint8Array> {
+/** What the file holds, with the time of exactly that version of it. */
+export async function readFile(
+	handle: FileSystemFileHandle
+): Promise<{ data: Uint8Array; modified: number }> {
 	const file = await handle.getFile();
-	const buffer = await file.arrayBuffer();
-	return new Uint8Array(buffer);
+	return { data: new Uint8Array(await file.arrayBuffer()), modified: file.lastModified };
 }
 
-export async function readFileLastModified(handle: FileSystemFileHandle): Promise<number> {
+async function readFileLastModified(handle: FileSystemFileHandle): Promise<number> {
 	const file = await handle.getFile();
 	return file.lastModified;
 }
@@ -217,7 +234,8 @@ export function scheduleDebouncedWrite(
 	handle: FileSystemFileHandle,
 	getData: () => Uint8Array,
 	onSuccess: (timestamp: number) => void,
-	onError: (error: unknown) => void
+	onError: (error: unknown) => void,
+	mayWrite?: () => Promise<boolean>
 ): void {
 	if (debounceTimer) {
 		clearTimeout(debounceTimer);
@@ -242,10 +260,7 @@ export function scheduleDebouncedWrite(
 			try {
 				// Read at write time, not schedule time, so a write that waited in
 				// the queue still persists the latest state.
-				await writeWithRetry(handle, getData());
-				const ts = Date.now();
-				updateLastKnownModified(ts);
-				onSuccess(ts);
+				if (await writeWithRetry(handle, getData(), mayWrite)) onSuccess(Date.now());
 			} catch (error) {
 				onError(error);
 			}
@@ -266,26 +281,42 @@ export function cancelDebouncedWrite(): void {
 // ==================== POLLING ====================
 
 let pollInterval: ReturnType<typeof setInterval> | null = null;
+/**
+ * The time of the version of the file this app has read or written, or null when
+ * it has seen none. Compared for equality: a sync client can put another device's
+ * file there with an earlier time than the one it replaces.
+ */
 let lastKnownModified: number | null = null;
 
-export function updateLastKnownModified(timestamp: number): void {
+export function updateLastKnownModified(timestamp: number | null): void {
 	lastKnownModified = timestamp;
 }
 
-export function startPolling(handle: FileSystemFileHandle, onExternalChange: () => void): void {
+export function isLastKnownVersion(modified: number): boolean {
+	return modified === lastKnownModified;
+}
+
+/** Take the file as it is now for seen. If that fails, the next write looks at it first. */
+export async function markFileSeen(handle: FileSystemFileHandle): Promise<void> {
+	try {
+		lastKnownModified = await readFileLastModified(handle);
+	} catch {
+		lastKnownModified = null;
+	}
+}
+
+/** `onExternalChange` decides what the change means, and when it counts as seen. */
+export function startPolling(
+	handle: FileSystemFileHandle,
+	onExternalChange: () => void | Promise<unknown>
+): void {
 	stopPolling();
 
 	pollInterval = setInterval(async () => {
 		if (isWriteQueueBusy()) return;
 
 		try {
-			const modified = await readFileLastModified(handle);
-			if (lastKnownModified !== null && modified > lastKnownModified) {
-				onExternalChange();
-				lastKnownModified = modified;
-			} else if (lastKnownModified === null) {
-				lastKnownModified = modified;
-			}
+			if (!isLastKnownVersion(await readFileLastModified(handle))) await onExternalChange();
 		} catch {
 			// File may have been deleted or moved — ignore, status will be
 			// updated on the next write attempt.
