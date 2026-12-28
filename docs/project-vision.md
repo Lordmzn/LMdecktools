@@ -49,7 +49,7 @@ The first working version of LM Deck Tools was a direct result of executing on t
 
 ## 4. Beyond the MVP
 
-Everything in this section is built. The web app is live; the desktop app has not been released yet (#125). What is still open is in the GitHub issues: buy links (#48), and shrinking a document that has grown with its history, which has no issue and is a design in `durability-convergence-transport.md` C4.
+Everything in this section is built. The web app is live; the desktop app has not been released yet (#125). One piece of design is still open and has no issue: shrinking a document that has grown with its history (`durability-convergence-transport.md` C4).
 
 ### 4.1 First additions
 
@@ -120,10 +120,10 @@ By deliberately choosing a focused, backend-less architecture, LM Deck Tools car
 
 The Zero Backend principle rules out any business model that depends on fixed infrastructure costs. All revenue streams must be passive and merit-based.
 
-**Affiliate Marketing**
-Integrate with the TCGplayer Affiliate Program by surfacing "Buy Missing Cards" links on deck lists and on the missing-cards view (the view has shipped; the links are planned). The app already knows which cards a user needs to complete a list; a contextual affiliate link turns that insight into commission revenue with zero extra friction. This is the same model used by Moxfield and other established competitors.
+**No Links to Card Shops** _(decided 28 December 2026, #48)_
+The app does not link to card shops and earns nothing from card purchases. An earlier plan put affiliate links next to missing cards. It was dropped before any link was built: people already have their own ways to buy cards, and the project does not need to earn from them. The missing-cards view and its text export stay, because knowing what a list is short of is useful wherever the cards come from.
 
-The scope boundary that keeps this compatible with the core principles: **static deep links only.** A plain `<a href>` carrying an affiliate parameter, rendered from data the app already holds, marked `rel="sponsored noopener noreferrer"` and disclosed to the user. No third-party script, no tracking pixel, no iframe, and no price or availability lookups — nothing that issues a network request before the user chooses to click. Showing a price that Scryfall already returns with a card is in scope (#95); fetching prices from a marketplace, price history, price alerts and true marketplace integration remain out of scope (see `user-stories.md` → Out of Scope → Card Prices & Market); an outbound link is not an integration.
+Showing a price that Scryfall already returns with a card is a separate feature and stays (#95).
 
 **Community Support (GitHub Sponsors / Ko-fi)**
 WotC's Fan Content Policy generally prohibits charging for access to fan tools that use their IP. A sponsorship model sidesteps this by letting users fund the developer's general work rather than paying for MTG-specific features. The chosen channels are [GitHub Sponsors](https://github.com/sponsors/Lordmzn) (primary — zero fees, developer-native) and [Ko-fi](https://ko-fi.com/lordmzn) (secondary — for supporters outside the GitHub ecosystem). The MTG project itself remains entirely free and open-source. This framing strengthens the community relationship and keeps the tool in the "hobby project" category from a legal standpoint.
@@ -152,7 +152,7 @@ Without a marketing budget, growth must come from the MTG community itself.
 
 Long-term viability requires staying clearly within WotC's Fan Content Policy.
 
-- **Non-Commercial Framing.** Offering the core tool for free keeps the project in the "fan content" category. Monetization via affiliates, donations, and passive ads is generally compatible with this status — direct paywalls on content are not.
+- **Non-Commercial Framing.** Offering the core tool for free keeps the project in the "fan content" category. Monetization via donations and passive ads is generally compatible with this status — direct paywalls on content are not.
 - **Utility Over Assets.** Use the Scryfall API for all card data and imagery rather than hosting card art locally. This avoids the risk of IP claims related to reproducing branded visual assets at scale, and removes any need to maintain a card database.
 - **No Unauthorized Set Data.** Do not scrape or redistribute WotC-owned data (rulings, set contents, legality lists) outside of what Scryfall's API already provides under its own terms of service.
 - **No Unofficial Third-Party APIs.** Only endpoints that are publicly documented and permit cross-origin use by third parties. Moxfield's `api2.moxfield.com` is neither, and the deck-URL import path no longer calls it (#49); deck migration from Moxfield stays supported through their own file export, which needs no API at all.

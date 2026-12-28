@@ -290,10 +290,6 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
   - When nothing is missing, the page says so.
 - **MIS-2** **[done]** As a user, I want to copy or export the missing cards as text, so that I can take the shortfall to a shop, a proxy printer, or another tool.
   - The text can be imported again.
-- **MIS-3** **[planned]** As a user, I want a buy link next to each missing card, so that I can acquire it in one click. _(#48 — a static affiliate deep-link; no price data, no third-party script, no request until clicked. See the carve-out under Out of Scope → Card Prices & Market.)_
-  - Nothing is contacted until I click.
-- **MIS-4** **[planned]** As a user, I want the affiliate relationship disclosed where those links appear, so that I know how the project is funded.
-  - The text stands next to the links.
 
 ---
 
@@ -526,7 +522,7 @@ Status prefix: **[out of scope]** — these features are explicitly excluded bec
 
 - **[out of scope]** As a user, I want price history, or live prices from a marketplace, so that I can follow what my cards are worth — _requires a priced-data backend or third-party integration; outside project scope._ **Carve-out:** showing a price that Scryfall already returns with each card is **in scope** (#95): no new host, no request until the user asks for one.
 - **[out of scope]** As a user, I want to see the estimated total value of my collection, so that I can track its worth — _the prices shown on cards (#95) are per printing and ignore finish, so a total would be misleading; outside project scope._
-- **[out of scope]** As a user, I want marketplace *integration* — carts, stock levels, listings, or price-driven buy decisions — so that I can trade from inside the app — _requires a priced-data feed and a third-party integration; outside project scope._ **Carve-out:** a static affiliate deep-link (a plain `<a href>` built from data the app already holds, no script, no pixel, no price lookup, no request until the user clicks) is **in scope** and is how the project funds itself — see `project-vision.md` §5.1 and the Missing Cards section above.
+- **[out of scope]** As a user, I want marketplace *integration* — carts, stock levels, listings, or price-driven buy decisions — so that I can trade from inside the app — _requires a priced-data feed and a third-party integration; outside project scope. Plain links to card shops are left out too: people buy cards through their own channels (#48, see `project-vision.md` §5.1)._
 - **[out of scope]** As a user, I want price alerts or wish-list notifications, so that I know when a card drops in price — _requires a backend notification service; violates Zero Backend._
 
 ### Deck Legality & Competitive Analysis

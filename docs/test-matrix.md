@@ -8,8 +8,8 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | 🟡 **Partly**: tests check some of it, and the last column says what they leave out | 64 |
 | ❌ **No**: no automated test | 14 |
 | 🐞 **Broken**: a condition of the story was tried and does not hold today | 3 |
-| – **Not built** yet, or not released | 3 |
-| **All stories** | **159** |
+| – **Not built** yet, or not released | 1 |
+| **All stories** | **157** |
 | Of these, something was tried on a real device | 33 |
 
 ## The biggest gaps
@@ -185,8 +185,6 @@ This page answers two questions for every story in [`user-stories.md`](user-stor
 | --- | --- | --- | --- | --- |
 | **MIS-1** See what a list is short of | ✅ Yes | `store-collection`, `e2e/missing-cards` | – | – |
 | **MIS-2** Copy or export the missing cards | ✅ Yes | `store-collection`, `e2e/missing-cards` | – | – |
-| **MIS-3** Buy a missing card | – Not built | – | – | Not built yet |
-| **MIS-4** Know how the project is funded | – Not built | – | – | Not built yet |
 
 ## File-Based Sync
 
