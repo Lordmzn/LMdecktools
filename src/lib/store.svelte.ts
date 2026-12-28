@@ -186,7 +186,8 @@ export {
 	retryWrite,
 	reconnectFile,
 	previewMergeFromFile,
-	mergeFromFile
+	mergeFromFile,
+	ignoreExternalChange
 } from './linked-file-store';
 export { previewPayload, inspectImportFile, loadFromFile, importDatabase } from './import-store';
 export type { MergePreview } from './import-store';
@@ -1769,6 +1770,8 @@ export async function removeFromCollection(card: any, quantity: number = 1) {
  */
 export async function updateCollectionQuantity(card: any, total: number) {
 	assertWritable();
+	// NaN gets through every comparison below, and would be stored (#146).
+	if (!Number.isInteger(total)) throw new TypeError(`Not a count: ${total}`);
 
 	const placed = ownedInLists(liveLists()).get(collectionKey(card)) ?? 0;
 	const quantity = Math.max(total, placed);

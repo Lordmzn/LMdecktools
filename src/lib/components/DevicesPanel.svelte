@@ -16,6 +16,7 @@
 		store,
 		type OtherDevice
 	} from '$lib/store.svelte';
+	import { copyText } from '$lib/clipboard';
 	import { DialError } from '$lib/sync/dial';
 	import { inviteLink, parseInvite } from '$lib/sync/invite';
 	import { absoluteUrl } from '$lib/site';
@@ -100,8 +101,9 @@
 	}
 
 	async function copyCode(link: string) {
-		await navigator.clipboard.writeText(link);
-		copied = true;
+		error = '';
+		copied = await copyText(link);
+		if (!copied) error = m.common_copy_failed();
 		setTimeout(() => (copied = false), 2000);
 	}
 
@@ -207,6 +209,7 @@
 				{copied ? m.devices_code_copied() : m.devices_copy_code()}
 			</button>
 		{/if}
+		{#if error}<p class="text-danger" role="alert">{error}</p>{/if}
 	</div>
 {:else}
 	<div class="space-y-4" data-testid="devices-panel">

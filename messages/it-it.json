@@ -4,6 +4,7 @@
 	"common_cancel": "Annulla",
 	"common_close": "Chiudi",
 	"common_copy": "Copia",
+	"common_copy_failed": "Non è stato copiato nulla: il browser ha rifiutato.",
 	"common_delete": "Elimina",
 	"common_save": "Salva",
 	"common_import": "Importa",
@@ -214,6 +215,7 @@
 	"card_edit_quantity": "Modifica la quantità",
 	"card_edit_quantity_title": "Modifica quantità",
 	"card_quantity_label": "Quantità:",
+	"card_quantity_invalid": "Scrivi un numero intero, da 0 in su.",
 
 	"lists_meta_title": "Liste di carte · LM Deck Tools",
 	"lists_meta_description": "Costruisci, importa ed esporta mazzi e liste di carte di Magic: The Gathering. Ogni rotta che tracci resta sui tuoi dispositivi — niente account, niente server.",
@@ -261,6 +263,8 @@
 	"linked_toast_suffix": "è stato modificato fuori dall'app.",
 	"linked_toast_merge": "Unisci",
 	"linked_toast_ignore": "Ignora",
+	"linked_toast_choice": "Finché non scegli, su questo file non viene salvato nulla. Unisci porta qui le modifiche. Ignora sostituisce il file con quello che c'è qui.",
+	"linked_error_json": "Si può collegare solo un file .ydelta. Un file .json si può invece unire o ripristinare. Non è stato modificato nulla.",
 
 	"merge_preview_aria": "Controlla cosa porterà l'unione",
 	"merge_preview_title": "Unisci dal file",

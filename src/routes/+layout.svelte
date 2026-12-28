@@ -15,6 +15,7 @@
 	import {
 		store,
 		mergeFromFile,
+		ignoreExternalChange,
 		previewMergeFromFile,
 		downloadBackupCopy,
 		startSession,
@@ -56,11 +57,16 @@
 			.map(([, locale]) => locale)
 	);
 
-	let showLinkedFileToast = $state(false);
 	let showMergePreview = $state(false);
 	let mergePreview = $state<MergePreview | null>(null);
 	let mergePreviewLoading = $state(false);
 	let mergePreviewError = $state<string | null>(null);
+	let merging = $state(false);
+	// Nothing is saved to the file until this is answered (#145), so it stays for as
+	// long as the question does.
+	let showLinkedFileToast = $derived(
+		store.linkedFileExternalChange && !showMergePreview && !merging
+	);
 
 	onMount(() => {
 		// The desktop window may be about to reload in the person's language (#92).
@@ -93,12 +99,6 @@
 		return () => window.removeEventListener('unhandledrejection', onRejection);
 	});
 
-	$effect(() => {
-		if (store.linkedFileExternalChange) {
-			showLinkedFileToast = true;
-		}
-	});
-
 	async function handleSaveCopy() {
 		try {
 			await downloadBackupCopy();
@@ -112,7 +112,6 @@
 	 * only committed from there (#77).
 	 */
 	async function handleMerge() {
-		showLinkedFileToast = false;
 		showMergePreview = true;
 		mergePreviewLoading = true;
 		mergePreview = null;
@@ -128,27 +127,25 @@
 	}
 
 	async function handleMergeConfirm() {
+		merging = true;
 		showMergePreview = false;
 		try {
 			await mergeFromFile();
 		} catch (e) {
 			logAppError('import', e, { operation: 'mergeFromFile' });
+		} finally {
+			merging = false;
 		}
 	}
 
 	/**
 	 * Dismissing the preview leaves the file as it was and does not clear the
-	 * external-change flag, so the toast can come back rather than the change
+	 * external-change flag, so the toast comes back rather than the change
 	 * being silently forgotten.
 	 */
 	function handleMergeCancel() {
 		showMergePreview = false;
 		mergePreview = null;
-	}
-
-	function handleIgnore() {
-		store.linkedFileExternalChange = false;
-		showLinkedFileToast = false;
 	}
 </script>
 
@@ -197,10 +194,10 @@
 	</div>
 
 	<LinkedFileToast
-		bind:show={showLinkedFileToast}
+		show={showLinkedFileToast}
 		fileName={store.linkedFileName ?? ''}
 		onmerge={handleMerge}
-		onignore={handleIgnore}
+		onignore={ignoreExternalChange}
 	/>
 
 	<FirstRunCopyNudge onsave={handleSaveCopy} />

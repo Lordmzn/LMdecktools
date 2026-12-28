@@ -62,7 +62,7 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
   - The count cannot go below the copies that sit in physical lists.
 - **COL-4** **[done]** As a user, I want to edit a card's quantity to an exact number, so that I can correct counts without repeated clicking.
   - Zero removes the card.
-  - An empty box or a word changes nothing. **Not true yet:** emptying the box and saving breaks the count (#146).
+  - An empty box, a word or a fraction cannot be saved.
 - **COL-5** **[done]** As a user, I want to see the total number of cards and unique cards in my collection, so that I know the size of my inventory.
   - Total copies and different cards are two numbers.
 - **COL-6** **[done]** As a user, I want to filter my collection by card name or set name, so that I can quickly find specific cards.
@@ -146,7 +146,7 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
   - Each line reads like `4 Lightning Bolt`.
 - **EXP-6** **[done]** As a user, I want to copy my export to the clipboard, so that I can quickly paste it somewhere.
   - The whole collection is copied, not only the preview.
-  - If the browser refuses, the app says so. **Not true yet:** it says nothing (#147).
+  - If the browser refuses, the app says so.
 - **EXP-7** **[done]** As a user with an empty collection, I want the export to say there is nothing in it, so that I don't download an empty file and take it for a backup.
 
 ---
@@ -194,7 +194,7 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
   - Unknown cards are named, and the rest are imported.
   - If Scryfall cannot be reached, my list stays as it was.
 - **LST-6** **[done]** As a user, I want to export a card list as text, so that I can share it with others.
-  - If the browser refuses to copy, the app says so. **Not true yet:** it says nothing (#147).
+  - If the browser refuses to copy, the app says so.
 - **LST-7** **[done]** As a user, I want to see a per-card owned/missing indicator, so that I know which cards I still need.
   - One copy is never counted for two rows.
 - **LST-8** **[done]** As a user, I want an overall "✓ Owned / ✗ Missing N" banner, so that I can see list completion at a glance.
@@ -310,10 +310,11 @@ Status legend: **[done]** = implemented | **[built]** = in the desktop app, whic
 - **LNK-6** **[done]** As a user, I want to unlink the current file, so that auto-save stops and I return to browser-only storage without deleting any of my data.
   - My data stays in the browser.
 - **LNK-7** **[done]** As a user, I want to change the linked file (re-link to a different location), so that I can move my data file without losing the auto-save connection.
-  - A file that is not from this app is refused. **Not true yet:** the wrong file is accepted, and the next save writes over it (#145).
-- **LNK-8** **[done]** As a user, I want the app to detect when the linked file has been changed externally (e.g., synced from another device) and show a toast notification with "Reload" and "Ignore" options, so that I can pull in changes made elsewhere without risk of data loss.
-  - I can take the change in or ignore it.
-  - A change made while the app was closed is noticed too. **Not true yet:** it is missed, and the next save writes over it (#145).
+  - A file that is not from this app is refused with the reason, and is not changed. An empty file is accepted.
+- **LNK-8** **[done]** As a user, I want the app to detect when the linked file has been changed externally (e.g., synced from another device) and show a toast notification with "Merge" and "Ignore" options, so that I can pull in changes made elsewhere without risk of data loss.
+  - I can take the change in or ignore it. Until I choose, nothing is saved to the file. Ignoring replaces the file with what is in the app.
+  - A change made while the app was closed is noticed too.
+  - I am not asked when the file holds nothing that the app does not have.
 - **LNK-9** **[done]** As a user, I want to see a clear error state in the DB modal when the linked file can no longer be found (e.g., it was moved or deleted), so that I understand what happened and can unlink or re-link.
   - I can link it again or unlink it.
 - **LNK-10** **[done]** As a user, I want to see a clear error state when a write to the linked file fails mid-session (e.g., disk full, permissions revoked), so that I know my last change may not have been persisted and can act accordingly.

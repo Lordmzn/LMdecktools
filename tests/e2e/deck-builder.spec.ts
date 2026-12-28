@@ -401,6 +401,14 @@ test.describe('Card Lists', () => {
 		await expect(exportPre).toBeVisible();
 		const text = await exportPre.textContent();
 		expect(text).toContain('Lightning Bolt');
+
+		// The browser can say no to the clipboard, and the page has to say so (#147).
+		await page.evaluate(() => {
+			navigator.clipboard.writeText = () =>
+				Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
+		});
+		await page.getByRole('button', { name: 'Copy', exact: true }).click();
+		await expect(page.getByText('Nothing was copied: the browser refused.')).toBeVisible();
 	});
 });
 
